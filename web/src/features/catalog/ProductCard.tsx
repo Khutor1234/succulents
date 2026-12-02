@@ -50,7 +50,8 @@ export function ProductCard({
   const photosRef = useRef<HTMLDivElement>(null)
   const photoCount = product.images.length
   // Фото живця — одне з фото товару; маленьким у куті показуємо, лише коли воно не головне
-  const cuttingIndex = product.cuttingPhoto ? product.images.indexOf(product.cuttingPhoto) : -1
+  // Кругле фото живця — лише коли товар позначено ножицями «Живець»; зняли позначку — фото лишається серед фото, але кружечка немає
+  const cuttingIndex = product.cuttingPhoto && product.tags?.includes('cutting') ? product.images.indexOf(product.cuttingPhoto) : -1
   const showPhoto = (i: number) => {
     const el = photosRef.current
     if (el) el.scrollTo({ left: Math.max(0, Math.min(i, photoCount - 1)) * el.clientWidth, behavior: 'smooth' })

@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Ban, Check, CornerDownRight, Copy, CopyPlus, Eye, EyeOff, Link2, Tag, X, Trash2 } from 'lucide-react'
+import { Ban, Check, CornerDownRight, Copy, CopyPlus, Eye, EyeOff, Link2, Scissors, Tag, X, Trash2 } from 'lucide-react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { detectGenus, nameKey, parseForms, withCuttingMark, withForms, withoutStates } from '../../lib/plantName'
 import { ICON } from '../../shared/icon'
@@ -13,7 +13,7 @@ import { slugify } from '../../lib/slug'
 import type { Product } from '../../lib/types'
 import { Button, Input, Section, Select, StepperInput, Textarea } from '../../shared/ui'
 import { useCategories } from '../catalog/categories'
-import { isSlugTaken, useAllProducts, useDeleteProduct, useProductById, useSaveProduct, useToggleForSale, useToggleProductActive } from './api'
+import { isSlugTaken, useAllProducts, useDeleteProduct, useProductById, useSaveProduct, useToggleCutting, useToggleForSale, useToggleProductActive } from './api'
 import { DisableButton, HomePin } from '../catalog/ProductCard'
 import { ListButton } from '../catalog/ListButton'
 import { canGoBack, useFrom } from '../../shared/navigation'
@@ -173,6 +173,21 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
     // Поле вже не в розмітці (галочки прибрано) — тож і значення, і «збережене» значення ставимо явно
     setValue(field, next)
     resetField(field, { defaultValue: next })
+  }
+
+  // Живець — іконкою-ножицями біля назви (не серед особливостей). Збережений товар — одразу, як і решта іконок; новий — разом із формою
+  const toggleCutting = useToggleCutting()
+  async function flipCutting() {
+    const withCut = (tags: PlantTag[], on: boolean) => (on ? [...new Set([...tags, 'cutting' as const])] : tags.filter((tg) => tg !== 'cutting'))
+    const next = !isCutting
+    const value = withCut(currentTags(), next)
+    if (!product) return setValue('tags', value, { shouldDirty: true })
+    await toggleCutting.mutateAsync({ id: product.id, cutting: next, tags: product.tags })
+    const saved = withCut((product.tags ?? []) as PlantTag[], next)
+    // Інших правок в особливостях немає — це і є збережене значення; є — лишаємо їх незбереженими
+    const same = saved.length === value.length && saved.every((tg) => value.includes(tg))
+    if (same) resetField('tags', { defaultValue: value })
+    else setValue('tags', value, { shouldDirty: true })
   }
 
   // «Зберегти як новий товар»: зберігаємо форму як новий товар, а цей лишаємо без змін
@@ -408,7 +423,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
           {errors.name?.uk && <p className="mt-1 text-sm text-red-700">{t(errors.name.uk.message ?? 'errors.required')}</p>}
         </div>
         {/* Іконки праворуч від назви — у тому ж порядку, що й у списку товарів: показати, у продажу, на головну, до списку, вимкнути, видалити */}
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex w-full gap-1.5 max-sm:[&>*]:flex-1 max-sm:[&>span>button]:w-full sm:w-auto sm:flex-wrap">
           <FlagButton
             on={!!isActive}
             onClick={() => flip('isActive')}
@@ -425,6 +440,21 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
           />
           {product && <HomePin product={product} name={product.name.uk} className="!h-11 !w-11" compact />}
           {product && <ListButton product={product} name={product.name.uk} big />}
+          {isPlant && (
+            <button
+              type="button"
+              onClick={flipCutting}
+              disabled={toggleCutting.isPending}
+              aria-pressed={isCutting}
+              title={t(isCutting ? 'admin.cuttingOff' : 'admin.cuttingOn', { name: fullName || '' })}
+              aria-label={t(isCutting ? 'admin.cuttingOff' : 'admin.cuttingOn', { name: fullName || '' })}
+              className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 transition-colors disabled:opacity-50 ${
+                isCutting ? 'border-[#c2603a] bg-[#c2603a] text-sand-50 hover:opacity-90' : 'border-sand-700 text-sand-700 hover:border-[#c2603a] hover:text-[#c2603a]'
+              }`}
+            >
+              <Scissors {...ICON} />
+            </button>
+          )}
           {product && <DisableButton product={product} name={product.name.uk} big onDone={(active) => { setValue('isActive', active); resetField('isActive', { defaultValue: active }) }} />}
           {product && (
             <button
@@ -544,12 +574,13 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
             error={err(errors.name?.uk?.message)}
           />
         )}
-        {categoryTags.length > 0 && (
+        {categoryTags.some((tag) => tag !== 'cutting') && (
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-sand-700">{t('admin.fields.tags')}</legend>
             {/* П'ять тегів рослини — в один рядок на всю ширину: кожен розтягується, скільки є місця */}
             <div className="flex flex-wrap gap-1.5">
-              {categoryTags.map((tag) => (
+              {/* Живець — не тут, а ножицями біля назви вгорі */}
+              {categoryTags.filter((tag) => tag !== 'cutting').map((tag) => (
                 <label
                   key={tag}
                   className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-transparent px-2 text-[13px] font-bold whitespace-nowrap has-checked:border-brand-600 ${TAG_STYLES[tag]}`}
@@ -561,7 +592,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
                     {...register('tags', {
                       onChange: (e) => {
                         syncPlantName()
-                        if (e.target.checked && e.target.value !== 'cutting') applyFormOrigin()
+                        if (e.target.checked) applyFormOrigin()
                       },
                     })}
                   />
@@ -726,8 +757,8 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
         </p>
       )}
       {save.isError && <p className="text-red-700">{t('admin.saveError')}</p>}
-      {/* На телефоні кнопки прикріплені до низу екрана — не треба гортати довгу форму до кінця */}
-      <div className="sticky bottom-0 z-30 -mx-4 flex gap-3 border-t-2 border-sand-200 bg-sand-100/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+      {/* Кнопки прикріплені до низу екрана (і на телефоні, і на комп'ютері) — не треба гортати довгу форму до кінця */}
+      <div className="sticky bottom-0 z-30 -mx-4 flex gap-3 border-t-2 border-sand-200 bg-sand-100/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md sm:bottom-4 sm:mx-0 sm:w-fit sm:rounded-2xl sm:border-2 sm:p-2 sm:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.45)]">
         <Button type="submit" disabled={isSubmitting || uploading} className="min-w-0 flex-1 basis-0 whitespace-nowrap sm:flex-none sm:basis-auto">
           <Check {...ICON} />
           {isSubmitting ? t('admin.saving') : t('admin.save')}

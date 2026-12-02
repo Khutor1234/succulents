@@ -233,7 +233,8 @@ export function TagBadges({
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>
       {children}
-      {ALL_TAGS.filter((tag) => tags.includes(tag)).map((tag) => (
+      {/* «Живець» плашкою не показуємо — він уже є в назві «(живець)» */}
+      {ALL_TAGS.filter((tag) => tag !== 'cutting' && tags.includes(tag)).map((tag) => (
         <span key={tag} className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TAG_STYLES[tag]}`}>
           {t(`tags.${tag}`)}
         </span>
