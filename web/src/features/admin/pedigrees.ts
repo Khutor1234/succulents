@@ -74,6 +74,8 @@ export function buildPedigrees(products: Product[]) {
   for (const child of [...plants].sort((a, b) => forms(a).length - forms(b).length || better(a, b))) {
     // Мутація (відбір) — це форма своєї рослини, її показує вкладка «Форми»
     if (child.origin === 'cultivar') continue
+    // Вимкнена рослина (тимчасово немає) сама трійок не дає, але як батько знаходиться — і веде на свою сторінку
+    if (child.disabled) continue
     const names = (child.parents ?? []).map((x) => x.trim()).filter(Boolean)
     if (names.length === 0) continue
     const found = names.map((n) => find(n, child))
@@ -105,7 +107,8 @@ export function buildPedigrees(products: Product[]) {
   }
 
   const formGroups: FormGroup[] = []
-  for (const items of byFamily.values()) {
+  for (const all of byFamily.values()) {
+    const items = all.filter((p) => !p.disabled)
     // Потрібні справді різні рослини родини, а не просто кілька однакових товарів
     if (new Set(items.map((p) => nameKey(p.name.uk))).size < 2) continue
     const sorted = [...items].sort(plainFirst)

@@ -25,7 +25,8 @@ const FAMILY_CARD = 'w-(--w) shrink-0'
  */
 export function PedigreesPage() {
   const { t } = useTranslation()
-  const { data, isLoading, isError } = useAllProducts()
+  // Разом із вимкненими: батько, якого тимчасово немає, — посилання на його сторінку, а не «Створити»
+  const { data, isLoading, isError } = useAllProducts(true)
   const [tab, setTab] = useTab<Tab>(TABS, 'view')
   const [search, setSearch] = useState('')
   const all = useMemo(() => buildPedigrees(data ?? []), [data])
@@ -228,7 +229,7 @@ function TrioPhoto({ n, child, parents }: { n: PlantNode; child?: boolean; paren
         )}
         {!p.isActive && (
           <span className="absolute inset-x-1 top-1 truncate rounded-full bg-lavender-700/90 px-1.5 py-0.5 text-center text-[10px] font-bold text-sand-50">
-            {t('product.hidden')}
+            {t(p.disabled ? 'product.disabledShort' : 'product.hidden')}
           </span>
         )}
         {p.isActive && p.stock === 0 && (
@@ -274,7 +275,7 @@ function Mini({ p, highlight }: { p: Product; highlight?: boolean }) {
         )}
         {!p.isActive && (
           <span className="absolute inset-x-1 top-1 truncate rounded-full bg-lavender-700/90 px-1.5 py-0.5 text-center text-[10px] font-bold text-sand-50">
-            {t('product.hidden')}
+            {t(p.disabled ? 'product.disabledShort' : 'product.hidden')}
           </span>
         )}
         {p.isActive && p.stock === 0 && (
