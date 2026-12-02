@@ -86,7 +86,6 @@ export function CartPage() {
                     onClick={() => setQty(item.productId, item.qty + 1)}
                     disabled={item.qty >= item.maxQty}
                     aria-label={item.qty >= item.maxQty ? t('cart.noMore') : t('cart.increase')}
-                    title={item.qty >= item.maxQty ? t('cart.noMore') : undefined}
                   >
                     +
                   </button>
@@ -95,7 +94,6 @@ export function CartPage() {
                   {formatPrice(item.price * item.qty, lang)}
                 </span>
               </div>
-              {item.qty >= item.maxQty && <p className="col-start-2 -mt-2 text-xs font-bold text-sand-700">{t('cart.noMore')}</p>}
               {/* Живець — нагадуємо ще раз перед оформленням, що це одна маленька рослинка без коріння */}
               {item.cutting && (
                 <p className="col-span-2 flex gap-2 rounded-xl bg-sunset-100/70 px-3 py-2 text-xs leading-relaxed text-ink">

@@ -80,7 +80,6 @@ export function AddToCart({ product, size = 'md' }: { product: Product; size?: '
           onClick={addOne}
           disabled={qty >= product.stock}
           aria-label={qty >= product.stock ? t('cart.noMore') : t('cart.increase')}
-          title={qty >= product.stock ? t('cart.noMore') : undefined}
         >
           <Plus {...ICON} />
         </button>
