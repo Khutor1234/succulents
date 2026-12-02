@@ -90,10 +90,11 @@ export function useProductByName(name: string | undefined, withHidden = false) {
  * Увесь видимий каталог — для пошуку (товарів сотні, тож простіше шукати прямо в браузері).
  * `withHidden` — для продавця: разом із прихованими товарами.
  */
-export function useAllProducts(withHidden = false) {
+/** `withDisabled` — продавцю ще й вимкнені (пов'язані рослини: показуємо з позначкою «Вимкнено»). */
+export function useAllProducts(withHidden = false, withDisabled = false) {
   return useQuery({
-    queryKey: ['products', 'all', withHidden],
-    queryFn: () => (withHidden ? fetchSeller() : fetchProducts()),
+    queryKey: ['products', 'all', withHidden, withDisabled],
+    queryFn: () => (withHidden ? (withDisabled ? fetchAny() : fetchSeller()) : fetchProducts()),
     staleTime: 5 * 60 * 1000,
   })
 }

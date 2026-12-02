@@ -46,7 +46,7 @@ const BADGE: Record<Relation, string> = {
 }
 
 // Для продавця всередині кожного виду зв’язку: спершу в наявності, далі немає, у кінці приховані
-const rank = (p: Product) => (!p.isActive ? 2 : p.stock === 0 ? 1 : 0)
+const rank = (p: Product) => (p.disabled ? 3 : !p.isActive ? 2 : p.stock === 0 ? 1 : 0)
 
 /**
  * Пов’язані рослини під карткою товару. Покупцям — лише ті, що є в наявності;
@@ -55,7 +55,8 @@ const rank = (p: Product) => (!p.isActive ? 2 : p.stock === 0 ? 1 : 0)
 export function RelatedPlants({ product }: { product: Product }) {
   const { t } = useTranslation()
   const isSeller = useAuth((s) => s.role === 'seller')
-  const { data } = useAllProducts(isSeller)
+  // Продавцю — і вимкнені (рослини тимчасово немає), з позначкою «Вимкнено»
+  const { data } = useAllProducts(isSeller, isSeller)
   const { isVisible } = useCategories()
   if (!data) return null
   // Описки в назвах батьків виправляємо за назвами товарів, які бачить цей відвідувач

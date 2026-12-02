@@ -154,7 +154,7 @@ export function useToggleDisabled() {
     onSuccess: (_, { product, disabled }) => {
       // Із вітрини (каталог, пошук) — одразу прибираємо; у списках адмінки товар лишається й переходить у «Вимкнені»
       if (disabled)
-        queryClient.setQueriesData({ queryKey: ['products'] }, (data: unknown) =>
+        queryClient.setQueriesData({ predicate: (q) => q.queryKey[0] === 'products' && q.queryKey[3] !== true }, (data: unknown) =>
           Array.isArray(data) ? data.filter((p: Product) => p?.id !== product.id) : data,
         )
       return patchProduct(

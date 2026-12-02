@@ -81,8 +81,8 @@ export function ProductCard({
         <TagBadges tags={product.tags} className="pointer-events-none absolute top-2 right-14 left-2">
           {isSeller && !product.isActive && (
             <span className={`${SELLER_BADGE} bg-lavender-700/90 text-sand-50`}>
-              <EyeOff size={12} strokeWidth={2.75} aria-hidden />
-              {t('product.hidden')}
+              {product.disabled ? <PowerOff size={12} strokeWidth={2.75} aria-hidden /> : <EyeOff size={12} strokeWidth={2.75} aria-hidden />}
+              {t(product.disabled ? 'product.disabledShort' : 'product.hidden')}
             </span>
           )}
           {isSeller && (
