@@ -108,7 +108,7 @@ export function ProductCard({
             base={product.tags?.includes('hybridName') ? (product.base ?? null) : undefined}
             // Назви батьків не обрізаємо — довга просто переноситься в наступний рядок
             fullNames
-            className={`absolute bottom-2 left-2 rounded-xl bg-sand-50/95 p-1 shadow-sm ${cuttingIndex > 0 ? 'max-w-[calc(70%-1.25rem)]' : 'max-w-[calc(100%-1rem)]'}`}
+            className={`absolute bottom-2 left-2 rounded-xl bg-sand-50/95 p-1 shadow-sm ${cuttingIndex > 0 ? 'max-w-[calc(70%-1.25rem)]' : 'max-w-[65%]'}`}
           />
         )}
         {/* Праворуч унизу фото — завжди на тому самому місці — кругле фото живця (натиснули — картка гортає на нього) */}
