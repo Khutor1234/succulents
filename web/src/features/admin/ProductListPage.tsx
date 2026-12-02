@@ -212,7 +212,10 @@ function Row({ product }: { product: Product }) {
         </div>
       </div>
       {/* Іконки: на телефоні — окремим рядком на всю ширину, кожна однакова й трохи більша; на комп'ютері — як були */}
-      <div className="flex w-full items-center gap-1.5 max-sm:[&>.h-9]:h-11 max-sm:[&>.h-9]:w-full max-sm:[&>span>button.h-9]:h-11 max-sm:[&>span>button.h-9]:w-full max-sm:[&>*>svg]:size-5 max-sm:[&>span>button>svg]:size-5 max-sm:[&>*]:flex-1 sm:w-auto sm:gap-1">
+      <div
+        // Телефон: сітка з однаковими колонками — кожна кнопка рівно однієї ширини
+        style={{ gridTemplateColumns: `repeat(${product.category === PLANT_CATEGORY ? 8 : 7}, minmax(0, 1fr))` }}
+        className="grid w-full items-center gap-1.5 max-sm:[&>*]:w-full max-sm:[&>.h-9]:h-11 max-sm:[&>.h-9]:w-full max-sm:[&>span>button.h-9]:h-11 max-sm:[&>span>button.h-9]:w-full max-sm:[&>*>svg]:size-5 max-sm:[&>span>button>svg]:size-5 sm:flex sm:w-auto sm:gap-1">
         <Link
           to={`/admin/products/${product.id}`}
           state={{ from: here }}
