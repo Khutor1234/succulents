@@ -170,27 +170,30 @@ function Row({ product }: { product: Product }) {
   const name = pick(product.name, lang)
   const here = useHere()
   return (
-    // На широкому екрані — один рядок; на телефоні кнопки переносяться під назву. Прихований — лавандовим фоном
-    <li className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 px-2.5 py-1.5 first:rounded-t-2xl last:rounded-b-2xl ${product.isActive ? '' : 'bg-lavender-50'}`}>
-      <div className="flex min-w-0 flex-1 basis-60 items-center gap-1">
+    // На широкому екрані — один рядок; на телефоні два: фото, праворуч назва й під нею ціна з кількістю; нижче іконки на всю ширину. Прихований — лавандовим фоном
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:gap-y-1.5 sm:py-1.5 first:rounded-t-2xl last:rounded-b-2xl ${product.isActive ? '' : 'bg-lavender-50'}`}>
+      <div className="flex min-w-0 flex-1 basis-full items-center gap-1 sm:basis-96">
         {/* На початку рядка — щоб у всіх товарів була на одному місці */}
         <CopyName name={name} />
-        <Link to={`/product/${product.slug}`} className="flex min-w-0 items-center gap-2.5">
+        <Link to={`/product/${product.slug}`} tabIndex={-1} aria-hidden className="mr-1.5 shrink-0">
           {product.images[0] ? (
             // Навели мишку на фото — поруч воно ж, але велике (щоб роздивитися рослину)
             <span className="group/photo relative shrink-0">
-              <SmallImage src={product.images[0]} alt="" className="h-14 w-14 rounded-lg object-cover" />
-              <span className="pointer-events-none absolute top-1/2 left-16 z-30 hidden w-72 -translate-y-1/2 overflow-hidden rounded-2xl border-4 border-sand-50 bg-sand-50 shadow-2xl group-hover/photo:block">
+              <SmallImage src={product.images[0]} alt="" className="h-20 w-20 rounded-xl object-cover sm:h-14 sm:w-14 sm:rounded-lg" />
+              <span className="pointer-events-none absolute top-1/2 left-24 sm:left-16 z-30 hidden w-72 -translate-y-1/2 overflow-hidden rounded-2xl border-4 border-sand-50 bg-sand-50 shadow-2xl group-hover/photo:block">
                 <SmallImage src={product.images[0]} alt="" className="block aspect-square w-full object-cover" />
               </span>
             </span>
           ) : (
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-sand-200 text-brand-600">
+            <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-xl bg-sand-200 sm:h-14 sm:w-14 sm:rounded-lg text-brand-600">
               <SucculentIcon className="w-7" />
             </span>
           )}
-          <span className="min-w-0">
-            <span className="block truncate font-bold hover:text-brand-600">
+        </Link>
+        {/* Назва, а під нею (на комп'ютері — праворуч) ціна й кількість */}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
+          <Link to={`/product/${product.slug}`} className="max-w-full min-w-0 sm:flex-1">
+            <span className="line-clamp-2 font-bold break-words hover:text-brand-600 sm:block sm:truncate">
               {withCuttingMark(name, product.tags?.includes('cutting'), t('product.cuttingMark'))}
             </span>
             {/* Інші назви — під назвою, дрібно */}
@@ -201,12 +204,15 @@ function Row({ product }: { product: Product }) {
                 {t('product.hidden')}
               </span>
             )}
-          </span>
-        </Link>
+          </Link>
+          <div className="flex items-center gap-2 sm:gap-1">
+            <SellerPrice product={product} />
+            <SellerStock product={product} compact />
+          </div>
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <SellerPrice product={product} />
-        <SellerStock product={product} compact />
+      {/* Іконки: на телефоні — окремим рядком на всю ширину, кожна однакова й трохи більша; на комп'ютері — як були */}
+      <div className="flex w-full items-center gap-1.5 max-sm:[&>.h-9]:h-11 max-sm:[&>.h-9]:w-full max-sm:[&>span>button.h-9]:h-11 max-sm:[&>span>button.h-9]:w-full max-sm:[&>*>svg]:size-5 max-sm:[&>span>button>svg]:size-5 max-sm:[&>*]:flex-1 sm:w-auto sm:gap-1">
         <Link
           to={`/admin/products/${product.id}`}
           state={{ from: here }}
@@ -245,7 +251,7 @@ function SellerPrice({ product }: { product: Product }) {
     setValue(shown)
   }
   const commit = () => {
-    const uah = Number(value.replace(',', '.').replace(/s/g, ''))
+    const uah = Number(value.replace(',', '.').replace(/\s/g, ''))
     if (!value.trim() || !Number.isFinite(uah) || uah < 0) return setValue(shown)
     const price = Math.round(uah * 100)
     setValue(String(price / 100))

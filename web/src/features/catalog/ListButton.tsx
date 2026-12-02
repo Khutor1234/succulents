@@ -15,7 +15,7 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
   const toggle = useToggleInList()
   const create = useCreateList()
   const [open, setOpen] = useState(false)
-  const [place, setPlace] = useState({ up: false, right: false })
+  const [place, setPlace] = useState({ up: false, shift: 0 })
   const [newName, setNewName] = useState('')
   const root = useRef<HTMLSpanElement>(null)
   const mine = lists.filter((l) => l.items.includes(product.id))
@@ -36,7 +36,12 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
   function toggleOpen() {
     // Меню — туди, де є місце: вгору, якщо кнопка внизу екрана; вліво, якщо біля правого краю
     const r = root.current?.getBoundingClientRect()
-    if (r) setPlace({ up: r.bottom + 320 > window.innerHeight && r.top > 320, right: r.left + 260 > window.innerWidth })
+    // Зсув по горизонталі — щоб меню (240 px) не вилазило за краї вузького екрана
+    if (r) {
+      const w = Math.min(240, window.innerWidth - 32)
+      const left = Math.min(Math.max(16, r.left), window.innerWidth - 16 - w)
+      setPlace({ up: r.bottom + 320 > window.innerHeight && r.top > 320, shift: left - r.left })
+    }
     setOpen(!open)
   }
 
@@ -72,7 +77,8 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
         <div
           className={`absolute z-50 w-60 max-w-[calc(100vw-2rem)] animate-menu-in rounded-2xl border-2 border-sand-200 bg-sand-50 p-1.5 text-left shadow-[0_18px_40px_-12px_rgba(43,33,24,0.35)] ${
             place.up ? 'bottom-[calc(100%+6px)] origin-bottom' : 'top-[calc(100%+6px)] origin-top'
-          } ${place.right ? 'right-0' : 'left-0'}`}
+          } left-0`}
+          style={{ left: place.shift }}
           onClick={(e) => e.stopPropagation()}
         >
           <p className="px-3 pt-1 pb-1 text-xs font-bold tracking-wide text-sand-700 uppercase">{t('admin.lists.addToShort')}</p>
