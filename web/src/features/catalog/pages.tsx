@@ -623,7 +623,7 @@ export function ProductPage() {
         </p>
       )}
       <div className="mt-5 grid gap-8 md:grid-cols-2">
-        <ProductGallery images={product.images} alt={name} />
+        <ProductGallery images={product.images} alt={name} cuttingPhoto={product.cuttingPhoto} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded-full bg-sand-200 px-4 py-1.5 text-sm font-bold">

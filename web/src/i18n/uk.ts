@@ -21,6 +21,8 @@ export const uk = {
     addToCart: 'У кошик',
     // Дописується до назви живця в дужках: «Echeveria 'Lola' (живець)»
     cuttingMark: 'живець',
+    cuttingPhoto: 'Фото живця',
+    showCuttingPhoto: 'Показати фото живця',
     outOfStock: 'Немає в наявності',
     inStock: 'В наявності: {{count}} шт.',
     notFound: 'Товар не знайдено',
@@ -948,6 +950,8 @@ export const uk = {
       uploading: 'Завантаження фото…',
       mainPhoto: 'Головне',
       makeMain: 'Зробити головним',
+      makeCuttingPhoto: 'Зробити фото живця',
+      unmakeCuttingPhoto: 'Це фото живця — зняти позначку',
       removePhoto: 'Видалити фото',
       viewPhoto: 'Переглянути фото {{n}}',
       prevPhoto: 'Попереднє фото',

@@ -7,7 +7,7 @@ import { formatPrice, pick } from '../../lib/format'
 import { withCuttingMark } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import type { Product } from '../../lib/types'
-import { ProductImage } from '../../shared/ui'
+import { ProductImage, SmallImage } from '../../shared/ui'
 import { useHere } from '../../shared/navigation'
 import { useProgressive } from '../../shared/useProgressive'
 import { useAuth } from '../auth/authStore'
@@ -52,6 +52,8 @@ export function ProductCard({
   const [photo, setPhoto] = useState(0)
   const photosRef = useRef<HTMLDivElement>(null)
   const photoCount = product.images.length
+  // Фото живця — одне з фото товару; маленьким у куті показуємо, лише коли воно не головне
+  const cuttingIndex = product.cuttingPhoto ? product.images.indexOf(product.cuttingPhoto) : -1
   const showPhoto = (i: number) => {
     const el = photosRef.current
     if (el) el.scrollTo({ left: Math.max(0, Math.min(i, photoCount - 1)) * el.clientWidth, behavior: 'smooth' })
@@ -100,17 +102,40 @@ export function ProductCard({
         {realSeller && !isSeller && <HomePin product={product} name={name} className="absolute top-14 right-2" />}
         {/* Походження — плашкою внизу фото: під назвою не займає місця, тож картки з батьками й без однакові.
             Кожен батько — окреме посилання в пошук. */}
-        {product.category === PLANT_CATEGORY && (
-          <ParentsLinks
-            parents={product.parents}
-            origin={product.origin}
-            habitat={product.habitat}
-            // «Orion hybrid» з одним батьком — «від Echeveria Orion», а не «Orion × невідомий»
-            base={product.tags?.includes('hybridName') ? (product.base ?? null) : undefined}
-            fullNames={fullNames}
-            className="absolute inset-x-2 bottom-2 rounded-2xl bg-sand-50/95 p-1.5 shadow-sm"
-          />
-        )}
+        {/* Низ фото: праворуч — маленьке фото живця (натиснули — картка гортає на нього), під ним — плашка походження */}
+        <div className="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-end gap-1.5 [&>*]:pointer-events-auto">
+          {cuttingIndex > 0 && photo !== cuttingIndex && (
+            <button
+              type="button"
+              onClick={() => showPhoto(cuttingIndex)}
+              aria-label={t('product.showCuttingPhoto')}
+              title={t('product.cuttingPhoto')}
+              className="relative w-[30%] max-w-24 transition-transform hover:scale-105"
+            >
+              {/* Кругле фото живця в білій рамці, під ним по центру — плашка «✂ живець» */}
+              <SmallImage
+                src={product.cuttingPhoto!}
+                alt=""
+                className="block aspect-square w-full rounded-full border-[3px] border-sand-50 bg-sand-50 object-cover shadow-[0_6px_16px_-6px_rgba(43,33,24,0.55)]"
+              />
+              <span className="absolute -bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-sand-50 bg-sunset-600 py-px pr-1.5 pl-1 text-[10px] leading-tight font-bold whitespace-nowrap text-sand-50 shadow-sm">
+                <Scissors size={10} strokeWidth={3} aria-hidden />
+                {t('product.cuttingMark')}
+              </span>
+            </button>
+          )}
+          {product.category === PLANT_CATEGORY && (
+            <ParentsLinks
+              parents={product.parents}
+              origin={product.origin}
+              habitat={product.habitat}
+              // «Orion hybrid» з одним батьком — «від Echeveria Orion», а не «Orion × невідомий»
+              base={product.tags?.includes('hybridName') ? (product.base ?? null) : undefined}
+              fullNames={fullNames}
+              className="w-full rounded-2xl bg-sand-50/95 p-1.5 shadow-sm"
+            />
+          )}
+        </div>
         {/* Стрілки — для миші (на телефоні гортають пальцем), з’являються при наведенні */}
         {photoCount > 1 &&
           ([-1, 1] as const).map((dir) => {

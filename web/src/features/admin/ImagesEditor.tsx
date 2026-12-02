@@ -1,5 +1,5 @@
 import { httpsCallable } from 'firebase/functions'
-import { RotateCcw, RotateCw, Star, Trash2 } from 'lucide-react'
+import { RotateCcw, RotateCw, Scissors, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { functions, imageUrl } from '../../firebase/config'
@@ -17,9 +17,13 @@ interface Props {
   images: string[]
   onChange: (images: string[]) => void
   onUploadingChange: (uploading: boolean) => void
+  /** Фото живця (адреса одного з images, '' — немає): на картці воно маленьке в куті головного фото */
+  cuttingPhoto: string
+  onCuttingPhoto: (url: string) => void
 }
 
-export function ImagesEditor({ images, onChange, onUploadingChange }: Props) {
+export function ImagesEditor({ images, onChange, onUploadingChange, cuttingPhoto, onCuttingPhoto }: Props) {
+  const toggleCutting = (url: string) => onCuttingPhoto(url === cuttingPhoto ? '' : url)
   const { t } = useTranslation()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(false)
@@ -141,6 +145,20 @@ export function ImagesEditor({ images, onChange, onUploadingChange }: Props) {
             >
               <Trash2 size={18} strokeWidth={2.25} aria-hidden />
             </button>
+            {/* Ножиці внизу — «це фото живця»: на картці воно з'явиться маленьким у куті головного фото */}
+            <button
+              type="button"
+              onClick={() => toggleCutting(url)}
+              aria-pressed={url === cuttingPhoto}
+              title={t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
+              aria-label={t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
+              className={`absolute bottom-1 left-1 flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-bold shadow-sm transition-colors ${
+                url === cuttingPhoto ? 'bg-sunset-600 text-sand-50 hover:bg-sunset-700' : 'w-9 justify-center bg-sand-50/90 px-0 text-sunset-700 hover:bg-sand-50'
+              }`}
+            >
+              <Scissors size={16} strokeWidth={2.5} aria-hidden />
+              {url === cuttingPhoto && t('product.cuttingPhoto')}
+            </button>
           </div>
         ))}
         <label className="flex aspect-square cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-sand-300 p-2 text-center text-sm text-sand-700 hover:border-brand-500">
@@ -157,6 +175,8 @@ export function ImagesEditor({ images, onChange, onUploadingChange }: Props) {
           onIndex={setViewing}
           rotating={uploading}
           onRotate={rotate}
+          cuttingPhoto={cuttingPhoto}
+          onToggleCutting={toggleCutting}
           onClose={() => setViewing(null)}
           onMakeMain={(url) => {
             makeMain(url)
@@ -183,10 +203,12 @@ interface ViewerProps {
   onRotate: (url: string, dir: 1 | -1) => void
   /** Поки сервер повертає фото — кнопки неактивні */
   rotating: boolean
+  cuttingPhoto: string
+  onToggleCutting: (url: string) => void
 }
 
 /** Перегляд фото на весь екран. <dialog> сам закривається клавішею Esc і тримає фокус усередині. */
-function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, onRotate, rotating }: ViewerProps) {
+function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, onRotate, rotating, cuttingPhoto, onToggleCutting }: ViewerProps) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   const url = images[index]
@@ -261,6 +283,15 @@ function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, on
               {t('admin.fields.makeMain')}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onToggleCutting(url)}
+            aria-pressed={url === cuttingPhoto}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold ${url === cuttingPhoto ? 'bg-sunset-600 text-sand-50 hover:bg-sunset-700' : 'bg-sand-50 text-ink hover:bg-sand-200'}`}
+          >
+            <Scissors size={18} strokeWidth={2.5} aria-hidden />
+            {t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
+          </button>
           <button type="button" onClick={() => onRemove(url)} className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-sand-50 hover:bg-red-800">
             {t('admin.fields.removePhoto')}
           </button>

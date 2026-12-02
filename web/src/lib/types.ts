@@ -35,6 +35,8 @@ export interface Product {
   price: number
   stock: number
   images: string[]
+  /** Яке з фото (адреса з images) — фото живця: на картці показуємо його маленьким у куті. Порожньо — немає. */
+  cuttingPhoto?: string
   isActive: boolean
   /**
    * Вимкнено (рослини тимчасово немає): не видно ніде — ні покупцям, ні продавцю в каталозі, пошуку, адмінці, —

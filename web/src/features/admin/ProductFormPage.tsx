@@ -67,6 +67,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
   const navigate = useNavigate()
   const save = useSaveProduct()
   const [images, setImages] = useState<string[]>(product?.images ?? source?.images ?? [])
+  const [cuttingPhoto, setCuttingPhoto] = useState(product?.cuttingPhoto ?? source?.cuttingPhoto ?? '')
   const [uploading, setUploading] = useState(false)
   const { all: categories } = useCategories()
   const [searchParams] = useSearchParams()
@@ -178,7 +179,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
   const formRef = useRef<HTMLFormElement>(null)
   const asNewRef = useRef(false)
   // Копія без жодної зміни — просто дубль, тож кнопка активна лише після правок (полів або фото)
-  const changed = isDirty || images.join('|') !== (product?.images ?? []).join('|')
+  const changed = isDirty || images.join('|') !== (product?.images ?? []).join('|') || cuttingPhoto !== (product?.cuttingPhoto ?? '')
   function saveAsNew() {
     if (!changed) return
     asNewRef.current = true
@@ -210,7 +211,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
       parents: (data.category === PLANT_CATEGORY ? data.parents : ['', '']) as [string, string],
       tags: data.tags.filter((tg) => allowed.includes(tg)),
     }
-    await save.mutateAsync({ id: target?.id, data: toProductInput(clean, images) })
+    await save.mutateAsync({ id: target?.id, data: toProductInput(clean, images, cuttingPhoto) })
     // Зберегли (і «як новий» теж) — одразу на сторінку цього товару, щоб побачити результат.
     // replace: «Назад» зі сторінки товару веде туди, звідки відкривали форму, а не знову у форму.
     navigate(`/product/${data.slug}`, { replace: true })
@@ -667,7 +668,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
 
       <div className="order-first space-y-4 lg:order-none lg:col-start-2 lg:row-start-1">
       <Section title={t('admin.fields.photos')}>
-        <ImagesEditor images={images} onChange={setImages} onUploadingChange={setUploading} />
+        <ImagesEditor images={images} onChange={setImages} onUploadingChange={setUploading} cuttingPhoto={cuttingPhoto} onCuttingPhoto={setCuttingPhoto} />
       </Section>
 
       <Section title={t('admin.price')}>
