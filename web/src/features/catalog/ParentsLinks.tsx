@@ -304,17 +304,24 @@ export function ParentsLinks({
           )}
           {!natural && !cultivar && !hybridOf && (
             <>
-              {/* Батьки одне під одним: зверху перший, між ними «×», нижче другий — кожна назва в один рядок, не стиснута.
-                  Як і на сторінці товару: є в магазині — на сторінку рослини, немає — без посилання */}
-              <div className="flex min-w-0 flex-1 flex-col items-stretch">
-                <PlantChip full={fullNames} name={names[0]} />
+              {/* Батьки одне під одним, майже впритул; «×» — зліва перед ними, по центру, щоб не заважав назвам.
+                  Невідомий батько — маленький напис, не на всю ширину. Як і на сторінці товару: є в магазині — на сторінку рослини, немає — без посилання */}
+              <div className="flex min-w-0 flex-1 items-center">
+                {/* «×» трохи заходить на початок плашок батьків */}
                 <span
                   aria-label="×"
-                  className="flex h-3 w-3 items-center justify-center self-center rounded-full bg-sunset-100 font-display text-[10px] leading-none font-extrabold text-sunset-600"
+                  className="relative z-10 -mr-1.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-sunset-100 font-display text-xs leading-none font-extrabold text-sunset-600 ring-2 ring-sand-50"
                 >
                   ×
                 </span>
-                {names[1] ? <PlantChip full={fullNames} name={names[1]} /> : unknown}
+                <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                  <PlantChip full={fullNames} name={names[0]} />
+                  {names[1] ? (
+                    <PlantChip full={fullNames} name={names[1]} />
+                  ) : (
+                    <span className="rounded-md border border-dashed border-sand-300 px-1.5 text-[10px] leading-tight text-sand-700 italic">{t('search.unknownParent')}</span>
+                  )}
+                </div>
               </div>
             </>
           )}
