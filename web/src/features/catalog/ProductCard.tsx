@@ -28,19 +28,16 @@ const SELLER_BADGE =
 const PAGE = 24
 
 /**
- * `fullNames` — не обрізати довгі назви батьків на фото (для дрібних карток «Пов’язані рослини»);
  * `asBuyer` — і продавцю показати картку так, як її бачить покупець (вітрина «Нові надходження» на головній);
  *   лишається тільки шпилька «на головну» — щоб прибрати рослину з вітрини прямо там.
  */
 export function ProductCard({
   product,
   index = 0,
-  fullNames = false,
   asBuyer = false,
 }: {
   product: Product
   index?: number
-  fullNames?: boolean
   asBuyer?: boolean
 }) {
   const { t } = useTranslation()
@@ -100,42 +97,41 @@ export function ProductCard({
         {/* На фото — лише сердечко; кнопки продавця — у ряду внизу картки. Виняток — вітрина «Нові надходження»
             (asBuyer): там продавцю лишається тільки шпилька «на головну», щоб прибрати рослину з вітрини */}
         {realSeller && !isSeller && <HomePin product={product} name={name} className="absolute top-14 right-2" />}
-        {/* Походження — плашкою внизу фото: під назвою не займає місця, тож картки з батьками й без однакові.
-            Кожен батько — окреме посилання в пошук. */}
-        {/* Низ фото: праворуч — маленьке фото живця (натиснули — картка гортає на нього), під ним — плашка походження */}
-        <div className="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-end gap-1.5 [&>*]:pointer-events-auto">
-          {cuttingIndex > 0 && photo !== cuttingIndex && (
-            <button
-              type="button"
-              onClick={() => showPhoto(cuttingIndex)}
-              aria-label={t('product.showCuttingPhoto')}
-              title={t('product.cuttingPhoto')}
-              className="relative w-[30%] max-w-24 transition-transform hover:scale-105"
-            >
-              {/* Кругле фото живця в білій рамці, під ним по центру — плашка «✂ живець» */}
-              <SmallImage
-                src={product.cuttingPhoto!}
-                alt=""
-                className="block aspect-square w-full rounded-full border-[3px] border-sand-50 bg-sand-50 object-cover shadow-[0_6px_16px_-6px_rgba(43,33,24,0.55)]"
-              />
-              <span className="absolute -bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-sand-50 bg-sunset-600 py-px pr-1.5 pl-1 text-[10px] leading-tight font-bold whitespace-nowrap text-sand-50 shadow-sm">
-                <Scissors size={10} strokeWidth={3} aria-hidden />
-                {t('product.cuttingMark')}
-              </span>
-            </button>
-          )}
-          {product.category === PLANT_CATEGORY && (
-            <ParentsLinks
-              parents={product.parents}
-              origin={product.origin}
-              habitat={product.habitat}
-              // «Orion hybrid» з одним батьком — «від Echeveria Orion», а не «Orion × невідомий»
-              base={product.tags?.includes('hybridName') ? (product.base ?? null) : undefined}
-              fullNames={fullNames}
-              className="w-full rounded-2xl bg-sand-50/95 p-1.5 shadow-sm"
+        {/* Походження — невеликою плашкою зліва внизу фото (кожен батько — окреме посилання в пошук);
+            праворуч лишаємо місце для фото живця, тож воно завжди на тому самому місці */}
+        {product.category === PLANT_CATEGORY && (
+          <ParentsLinks
+            parents={product.parents}
+            origin={product.origin}
+            habitat={product.habitat}
+            // «Orion hybrid» з одним батьком — «від Echeveria Orion», а не «Orion × невідомий»
+            base={product.tags?.includes('hybridName') ? (product.base ?? null) : undefined}
+            // Назви батьків не обрізаємо — довга просто переноситься в наступний рядок
+            fullNames
+            className={`absolute bottom-2 left-2 rounded-xl bg-sand-50/95 p-1 shadow-sm ${cuttingIndex > 0 ? 'max-w-[calc(70%-1.25rem)]' : 'max-w-[calc(100%-1rem)]'}`}
+          />
+        )}
+        {/* Праворуч унизу фото — завжди на тому самому місці — кругле фото живця (натиснули — картка гортає на нього) */}
+        {cuttingIndex > 0 && photo !== cuttingIndex && (
+          <button
+            type="button"
+            onClick={() => showPhoto(cuttingIndex)}
+            aria-label={t('product.showCuttingPhoto')}
+            title={t('product.cuttingPhoto')}
+            className="absolute right-2 bottom-3 w-[30%] max-w-24 transition-transform hover:scale-105"
+          >
+            {/* Кругле фото живця в білій рамці, під ним по центру — плашка «✂ живець» */}
+            <SmallImage
+              src={product.cuttingPhoto!}
+              alt=""
+              className="block aspect-square w-full rounded-full border-[3px] border-sand-50 bg-sand-50 object-cover shadow-[0_6px_16px_-6px_rgba(43,33,24,0.55)]"
             />
-          )}
-        </div>
+            <span className="absolute -bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-sand-50 bg-sunset-600 py-px pr-1.5 pl-1 text-[10px] leading-tight font-bold whitespace-nowrap text-sand-50 shadow-sm">
+              <Scissors size={10} strokeWidth={3} aria-hidden />
+              {t('product.cuttingMark')}
+            </span>
+          </button>
+        )}
         {/* Стрілки — для миші (на телефоні гортають пальцем), з’являються при наведенні */}
         {photoCount > 1 &&
           ([-1, 1] as const).map((dir) => {

@@ -11,7 +11,7 @@ import { useHere } from '../../shared/navigation'
 // Є в магазині — зелена й клікабельна; немає — пунктирна, без посилання.
 const pillBase = (big?: boolean) =>
   `inline-flex max-w-full items-center justify-center border text-center font-semibold ${
-    big ? 'min-h-11 gap-1.5 rounded-2xl px-3.5 py-2 text-sm leading-snug' : 'min-w-0 gap-1 rounded-lg px-1.5 py-0.5 text-[11px] leading-tight'
+    big ? 'min-h-11 gap-1.5 rounded-2xl px-3.5 py-2 text-sm leading-snug' : 'min-w-0 gap-1 rounded-lg px-1.5 py-0.5 text-xs leading-tight'
   }`
 const PILL_LINK = 'border-brand-500/25 bg-brand-100/70 text-brand-700 transition-colors hover:border-brand-600 hover:bg-brand-600 hover:text-sand-50'
 const PILL_MISSING = 'border-dashed border-sand-300 bg-sand-100/60 text-sand-700'
@@ -286,8 +286,8 @@ export function ParentsLinks({
         {/* Для гібрида значок не потрібен — «×» між батьками і так це показує, а місце назвам потрібніше */}
         <span title={kind} className={natural || cultivar ? 'flex shrink-0 items-center gap-1 text-sand-700' : 'sr-only'}>
           <Icon size={13} strokeWidth={2.5} className={natural || cultivar ? '' : 'rotate-180'} aria-hidden />
-          {/* Для природного виду слово видно (поруч лише країна), для гібрида — лише для екранних читалок */}
-          <span className={natural ? 'text-xs font-semibold' : 'sr-only'}>{kind}</span>
+          {/* Слово («Природний вид»…) — лише для екранних читалок і в підказці: на картці досить значка */}
+          <span className="sr-only">{kind}</span>
         </span>
         {/* На всю ширину плашки; чипи однакової висоти, навіть якщо одна назва у два рядки */}
         <div className="flex min-w-0 flex-1 items-stretch gap-1.5">
@@ -304,11 +304,18 @@ export function ParentsLinks({
           )}
           {!natural && !cultivar && !hybridOf && (
             <>
-              {/* Дві назви ділять рядок порівну */}
-              {/* Як і на сторінці товару: є в магазині — на сторінку рослини, немає — без посилання */}
-              <PlantChip full={fullNames} name={names[0]} grow />
-              {cross}
-              {names[1] ? <PlantChip full={fullNames} name={names[1]} grow /> : unknown}
+              {/* Батьки одне під одним: зверху перший, між ними «×», нижче другий — кожна назва в один рядок, не стиснута.
+                  Як і на сторінці товару: є в магазині — на сторінку рослини, немає — без посилання */}
+              <div className="flex min-w-0 flex-1 flex-col items-stretch">
+                <PlantChip full={fullNames} name={names[0]} />
+                <span
+                  aria-label="×"
+                  className="flex h-3 w-3 items-center justify-center self-center rounded-full bg-sunset-100 font-display text-[10px] leading-none font-extrabold text-sunset-600"
+                >
+                  ×
+                </span>
+                {names[1] ? <PlantChip full={fullNames} name={names[1]} /> : unknown}
+              </div>
             </>
           )}
         </div>
