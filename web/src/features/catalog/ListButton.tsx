@@ -1,5 +1,6 @@
 import { Check, ListPlus, ListChecks, Plus } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import type { Product } from '../../lib/types'
 import { useCreateList, useSellerLists, useToggleInList } from '../admin/lists'
@@ -15,32 +16,43 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
   const toggle = useToggleInList()
   const create = useCreateList()
   const [open, setOpen] = useState(false)
-  const [place, setPlace] = useState({ up: false, shift: 0 })
+  // Меню рисуємо поверх усієї сторінки (portal у body, position: fixed) — інакше сусідня картка в каталозі його перекриває
+  const [place, setPlace] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0 })
   const [newName, setNewName] = useState('')
   const root = useRef<HTMLSpanElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
   const mine = lists.filter((l) => l.items.includes(product.id))
   const on = mine.length > 0
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const inside = (n: Node) => root.current?.contains(n) || menu.current?.contains(n)
+    const onDown = (e: MouseEvent) => !inside(e.target as Node) && setOpen(false)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    // Меню стоїть на місці екрана — сторінку прокрутили (не саме меню) чи змінили розмір вікна — закриваємо
+    const onScroll = (e: Event) => !(e.target instanceof Node && menu.current?.contains(e.target)) && setOpen(false)
+    const close = () => setOpen(false)
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', close)
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', close)
     }
   }, [open])
 
   function toggleOpen() {
     // Меню — туди, де є місце: вгору, якщо кнопка внизу екрана; вліво, якщо біля правого краю
     const r = root.current?.getBoundingClientRect()
-    // Зсув по горизонталі — щоб меню (240 px) не вилазило за краї вузького екрана
+    // По горизонталі — щоб меню (240 px) не вилазило за краї вузького екрана
     if (r) {
       const w = Math.min(240, window.innerWidth - 32)
       const left = Math.min(Math.max(16, r.left), window.innerWidth - 16 - w)
-      setPlace({ up: r.bottom + 320 > window.innerHeight && r.top > 320, shift: left - r.left })
+      const up = r.bottom + 320 > window.innerHeight && r.top > 320
+      setPlace(up ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 })
     }
     setOpen(!open)
   }
@@ -73,12 +85,13 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
       >
         {on ? <ListChecks size={18} strokeWidth={2.25} aria-hidden /> : <ListPlus size={18} strokeWidth={2.25} aria-hidden />}
       </button>
-      {open && (
+      {open && createPortal(
         <div
-          className={`absolute z-50 w-60 max-w-[calc(100vw-2rem)] animate-menu-in rounded-2xl border-2 border-sand-200 bg-sand-50 p-1.5 text-left shadow-[0_18px_40px_-12px_rgba(43,33,24,0.35)] ${
-            place.up ? 'bottom-[calc(100%+6px)] origin-bottom' : 'top-[calc(100%+6px)] origin-top'
-          } left-0`}
-          style={{ left: place.shift }}
+          ref={menu}
+          className={`fixed z-[60] w-60 max-w-[calc(100vw-2rem)] animate-menu-in rounded-2xl border-2 border-sand-200 bg-sand-50 p-1.5 text-left shadow-[0_18px_40px_-12px_rgba(43,33,24,0.35)] ${
+            place.bottom !== undefined ? 'origin-bottom' : 'origin-top'
+          }`}
+          style={place}
           onClick={(e) => e.stopPropagation()}
         >
           <p className="px-3 pt-1 pb-1 text-xs font-bold tracking-wide text-sand-700 uppercase">{t('admin.lists.addToShort')}</p>
@@ -132,7 +145,8 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
               <Plus size={18} strokeWidth={2.5} aria-hidden />
             </button>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </span>
   )
