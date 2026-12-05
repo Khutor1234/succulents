@@ -1,5 +1,5 @@
 import { Check, ChevronDown, EyeOff, List, ListChecks, Pencil, Plus, PowerOff, Tags } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
@@ -165,7 +165,11 @@ export function ProductListPage() {
   )
 }
 
-function Row({ product }: { product: Product }) {
+/**
+ * Рядок товару з усіма кнопками продавця. Той самий рядок — і в «Товари → Списки»: там `lead` — галочка «зроблено»
+ * перед фото, `trail` — «прибрати зі списку» в кінці, `done` — зроблене блідіше й закреслене.
+ */
+export function Row({ product, lead, trail, done = false }: { product: Product; lead?: ReactNode; trail?: ReactNode; done?: boolean }) {
   const { t } = useTranslation()
   const lang = useLang()
   const name = pick(product.name, lang)
@@ -173,8 +177,9 @@ function Row({ product }: { product: Product }) {
   const markName = useMarkName()
   return (
     // На широкому екрані — один рядок; на телефоні два: фото, праворуч назва й під нею ціна з кількістю; нижче іконки на всю ширину. Прихований — лавандовим фоном
-    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:gap-y-1.5 sm:py-1.5 first:rounded-t-2xl last:rounded-b-2xl ${product.isActive ? '' : 'bg-lavender-50'}`}>
+    <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:gap-y-1.5 sm:py-1.5 first:rounded-t-2xl last:rounded-b-2xl ${product.isActive ? '' : 'bg-lavender-50'} ${done ? 'opacity-55' : ''}`}>
       <div className="flex min-w-0 flex-1 basis-full items-center gap-1 sm:basis-96">
+        {lead}
         <Link to={`/product/${product.slug}`} tabIndex={-1} aria-hidden className="mr-1.5 shrink-0">
           {product.images[0] ? (
             // Навели мишку на фото — поруч воно ж, але велике (щоб роздивитися рослину)
@@ -193,7 +198,7 @@ function Row({ product }: { product: Product }) {
         {/* Назва, а під нею (на комп'ютері — праворуч) ціна й кількість */}
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <Link to={`/product/${product.slug}`} className="max-w-full min-w-0 sm:flex-1">
-            <span className="line-clamp-2 font-bold break-words hover:text-brand-600 sm:block sm:truncate">
+            <span className={`line-clamp-2 font-bold break-words hover:text-brand-600 sm:block sm:truncate ${done ? 'line-through' : ''}`}>
               {markName(name, product.tags)}
             </span>
             {/* Інші назви — під назвою, дрібно */}
@@ -205,11 +210,12 @@ function Row({ product }: { product: Product }) {
               </span>
             )}
           </Link>
-          <div className="flex items-center gap-2 sm:gap-1">
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-1">
             <SellerPrice product={product} />
             <SellerStock product={product} compact />
           </div>
         </div>
+        {trail}
       </div>
       {/* Іконки: на телефоні — окремим рядком на всю ширину, квадратні й однакові, як на картці в каталозі; на комп'ютері — як були */}
       <div

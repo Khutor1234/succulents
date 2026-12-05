@@ -1,11 +1,9 @@
 import { Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
-import { useMarkName } from '../../shared/kinds'
 import type { Product } from '../../lib/types'
-import { SmallImage, SucculentIcon } from '../../shared/ui'
 import { useAllProducts } from './api'
+import { Row } from './ProductListPage'
 import { useClearDone, useCreateList, useDeleteList, useRenameList, useReorderLists, useSellerLists, useToggleDone, useToggleInList, type SellerList } from './lists'
 
 /**
@@ -33,7 +31,7 @@ export function ListsPage() {
 
   return (
     <div className="space-y-4">
-      <div ref={drag.wrap} className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {shown.map((l) => {
           const on = l.id === current?.id
           const left = l.items.filter((x) => !l.done.includes(x)).length
@@ -107,76 +105,101 @@ function useDragOrder(ids: string[]) {
   const reorder = useReorderLists()
   const [dragging, setDragging] = useState<string | null>(null)
   const [order, setOrder] = useState<string[] | null>(null)
-  const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null)
-  const dropped = useRef(0)
-  const wrap = useRef<HTMLDivElement>(null)
-  const active = useRef(false)
-
-  // Поки плашку тягнуть — сторінка під пальцем не прокручується
+  // Усе, що потрібно під час руху, — у ref: рух і відпускання слухаємо на всій сторінці (а не на плашці —
+  // плашка під пальцем переїжджає на інше місце, і браузер перестає слати їй події)
+  const st = useRef<{ press: { id: string; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null; active: string | null; order: string[] | null; dropped: number }>({
+    press: null,
+    active: null,
+    order: null,
+    dropped: 0,
+  })
+  const idsRef = useRef(ids)
+  const save = useRef(reorder.mutate)
   useEffect(() => {
-    const el = wrap.current
-    if (!el) return
-    const stop = (e: TouchEvent) => active.current && e.preventDefault()
-    el.addEventListener('touchmove', stop, { passive: false })
-    return () => el.removeEventListener('touchmove', stop)
+    idsRef.current = ids
+    save.current = reorder.mutate
+  })
+
+  useEffect(() => {
+    const s = st.current
+    const cancelPress = () => {
+      if (s.press) clearTimeout(s.press.timer)
+      s.press = null
+    }
+    const move = (e: { clientX: number; clientY: number }) => {
+      if (!s.active) {
+        // Рушили, поки плашка ще не піднялась, — це прокрутка, а не перетягування
+        if (s.press && Math.hypot(e.clientX - s.press.x, e.clientY - s.press.y) > 8) cancelPress()
+        return
+      }
+      const id = s.active
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-list-id]')?.dataset.listId
+      if (!over || over === id || !s.order) return
+      const next = s.order.filter((x) => x !== id)
+      next.splice(s.order.indexOf(over), 0, id)
+      s.order = next
+      setOrder(next)
+    }
+    const up = () => {
+      cancelPress()
+      if (!s.active) return
+      if (s.order && s.order.join() !== idsRef.current.join()) save.current(s.order)
+      s.active = null
+      s.order = null
+      s.dropped = Date.now()
+      setDragging(null)
+      setOrder(null)
+    }
+    // Телефон: поки плашку тягнуть — сторінка під пальцем не прокручується, а рух беремо й із дотиків
+    // (деякі браузери після довгого натискання перестають слати події вказівника — тоді виручають дотики)
+    const touchMove = (e: TouchEvent) => {
+      if (!s.active) return
+      e.preventDefault()
+      if (e.touches[0]) move(e.touches[0])
+    }
+    // Скасування від браузера посеред перетягування не зупиняє його — закінчує лише відпущений палець
+    const cancel = () => (s.active ? undefined : cancelPress())
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+    window.addEventListener('pointercancel', cancel)
+    window.addEventListener('touchmove', touchMove, { passive: false })
+    window.addEventListener('touchend', up)
+    window.addEventListener('touchcancel', up)
+    return () => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointercancel', cancel)
+      window.removeEventListener('touchmove', touchMove)
+      window.removeEventListener('touchend', up)
+      window.removeEventListener('touchcancel', up)
+      cancelPress()
+    }
   }, [])
 
-  const cancelPress = () => {
-    if (press.current) clearTimeout(press.current.timer)
-    press.current = null
-  }
-  const finish = () => {
-    cancelPress()
-    if (active.current && order && order.join() !== ids.join()) reorder.mutate(order)
-    if (active.current) dropped.current = Date.now()
-    active.current = false
-    setDragging(null)
-    setOrder(null)
-  }
-
   return {
-    wrap,
     dragging,
     order,
     // Відпустили після перетягування — цей «клік» не вибирає список
-    justDropped: () => Date.now() - dropped.current < 400,
+    justDropped: () => Date.now() - st.current.dropped < 400,
     handlers: (id: string) => ({
       onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
         if (e.button !== 0) return
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId)
-        } catch {
-          // Буває, що вказівник уже не активний — тоді й без захоплення працює
-        }
-        cancelPress()
-        press.current = {
+        const s = st.current
+        if (s.press) clearTimeout(s.press.timer)
+        s.press = {
+          id,
           x: e.clientX,
           y: e.clientY,
           timer: setTimeout(() => {
-            active.current = true
+            s.press = null
+            s.active = id
+            s.order = idsRef.current
             setDragging(id)
-            setOrder(ids)
+            setOrder(idsRef.current)
             navigator.vibrate?.(25)
           }, 400),
         }
       },
-      onPointerMove: (e: PointerEvent<HTMLButtonElement>) => {
-        if (!active.current) {
-          // Рушили, поки плашка ще не піднялась, — це не перетягування
-          if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 8) cancelPress()
-          return
-        }
-        const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-list-id]')?.dataset.listId
-        if (!over || over === id) return
-        setOrder((cur) => {
-          if (!cur) return cur
-          const next = cur.filter((x) => x !== id)
-          next.splice(cur.indexOf(over), 0, id)
-          return next
-        })
-      },
-      onPointerUp: finish,
-      onPointerCancel: finish,
       // Довге натискання на телефоні — без меню «копіювати / виділити»
       onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
     }),
@@ -223,7 +246,7 @@ function ListView({ list }: { list: SellerList }) {
           </form>
         ) : (
           <>
-            <h2 className="min-w-0 flex-1 font-display text-xl font-extrabold break-words text-lavender-700">{list.name}</h2>
+            <h2 className="min-w-0 flex-1 basis-full font-display text-xl font-extrabold break-words text-lavender-700 sm:basis-auto">{list.name}</h2>
             <button
               type="button"
               onClick={() => setEditing(true)}
@@ -259,7 +282,7 @@ function ListView({ list }: { list: SellerList }) {
       {ids.length === 0 ? (
         <p className="text-sm text-sand-700">{t('admin.lists.emptyList')}</p>
       ) : (
-        <ul className="divide-y-2 divide-sand-200">
+        <ul className="-mx-3 divide-y-2 divide-sand-200 sm:-mx-4">
           {ids.map((id) => (
             <Item
               key={id}
@@ -275,51 +298,45 @@ function ListView({ list }: { list: SellerList }) {
   )
 }
 
-/** Рядок списку: велика галочка «зроблено» (зручно пальцем у теплиці), фото, назва, скільки на складі, прибрати. */
+/**
+ * Рядок списку — такий самий, як у «Товари → Список» (фото, назва, ціна, кількість, усі кнопки),
+ * плюс велика галочка «зроблено» на початку (зручно пальцем у теплиці) і «прибрати зі списку» в кінці.
+ */
 function Item({ product, done, onDone, onRemove }: { product?: Product; done: boolean; onDone: (done: boolean) => void; onRemove: () => void }) {
   const { t } = useTranslation()
-  const markName = useMarkName()
-  const name = product ? markName(product.name.uk, product.tags) : t('admin.lists.deleted')
-  return (
-    <li className={`flex items-center gap-3 py-2 ${done ? 'opacity-55' : ''}`}>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={done}
-        aria-label={t('admin.lists.done')}
-        onClick={() => onDone(!done)}
-        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 transition-colors ${
-          done ? 'border-brand-600 bg-brand-600 text-sand-50' : 'border-sand-300 text-transparent hover:border-brand-600'
-        }`}
-      >
-        <Check size={18} strokeWidth={3} aria-hidden />
-      </button>
-      {product?.images[0] ? (
-        <SmallImage src={product.images[0]} alt="" className="h-12 w-12 shrink-0 rounded-lg object-cover" />
-      ) : (
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-sand-200 text-brand-600">
-          <SucculentIcon className="w-6" />
-        </span>
-      )}
-      <div className="min-w-0 flex-1">
-        {product ? (
-          <Link to={`/product/${product.slug}`} className={`block font-bold break-words hover:text-brand-600 ${done ? 'line-through' : ''}`}>
-            {name}
-          </Link>
-        ) : (
-          <span className="block text-sand-700 italic">{name}</span>
-        )}
-        {product && <span className="text-xs text-sand-700">{t('admin.lists.stock', { count: product.stock })}</span>}
-      </div>
-      <button
-        type="button"
-        onClick={onRemove}
-        aria-label={t('admin.lists.remove')}
-        title={t('admin.lists.remove')}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sand-700 hover:bg-sand-200"
-      >
-        <X size={18} strokeWidth={2.25} aria-hidden />
-      </button>
-    </li>
+  const check = (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={done}
+      aria-label={t('admin.lists.done')}
+      onClick={() => onDone(!done)}
+      className={`mr-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 transition-colors ${
+        done ? 'border-brand-600 bg-brand-600 text-sand-50' : 'border-sand-300 text-transparent hover:border-brand-600'
+      }`}
+    >
+      <Check size={18} strokeWidth={3} aria-hidden />
+    </button>
   )
+  const removeBtn = (
+    <button
+      type="button"
+      onClick={onRemove}
+      aria-label={t('admin.lists.remove')}
+      title={t('admin.lists.remove')}
+      className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-xl text-sand-700 hover:bg-sand-200 sm:self-center"
+    >
+      <X size={18} strokeWidth={2.25} aria-hidden />
+    </button>
+  )
+  // Рослину видалили з магазину — лишається лише назва-нагадування й «прибрати»
+  if (!product)
+    return (
+      <li className="flex items-center gap-3 px-2.5 py-2">
+        {check}
+        <span className="min-w-0 flex-1 text-sand-700 italic">{t('admin.lists.deleted')}</span>
+        {removeBtn}
+      </li>
+    )
+  return <Row product={product} lead={check} trail={removeBtn} done={done} />
 }
