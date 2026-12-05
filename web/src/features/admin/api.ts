@@ -21,6 +21,7 @@ import {
 } from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import type { Order, OrderStatus, Product } from '../../lib/types'
+import type { KindTag } from '../../lib/plants'
 import { notDisabled, withKnownTags } from '../catalog/api'
 
 const skipDisabled = (list: Product[]) => list.filter(notDisabled)
@@ -196,14 +197,14 @@ export function useToggleForSale() {
   })
 }
 
-/** «Живець» — тег 'cutting': швидко з картки, без форми. Інші теги не чіпаємо. */
-export function useToggleCutting() {
+/** «Живець» (тег 'cutting') чи «Дітка» ('baby'): швидко з картки, без форми. Інші теги не чіпаємо. */
+export function useToggleKind() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, cutting }: { id: string; cutting: boolean; tags?: Product['tags'] }) =>
-      updateDoc(doc(db, 'products', id), { tags: cutting ? arrayUnion('cutting') : arrayRemove('cutting'), updatedAt: serverTimestamp() }),
-    onSuccess: (_, { id, cutting, tags }) =>
-      patchProduct(queryClient, id, { tags: cutting ? [...new Set([...(tags ?? []), 'cutting' as const])] : (tags ?? []).filter((t) => t !== 'cutting') }),
+    mutationFn: ({ id, kind, on }: { id: string; kind: KindTag; on: boolean; tags?: Product['tags'] }) =>
+      updateDoc(doc(db, 'products', id), { tags: on ? arrayUnion(kind) : arrayRemove(kind), updatedAt: serverTimestamp() }),
+    onSuccess: (_, { id, kind, on, tags }) =>
+      patchProduct(queryClient, id, { tags: on ? [...new Set([...(tags ?? []), kind])] : (tags ?? []).filter((t) => t !== kind) }),
   })
 }
 

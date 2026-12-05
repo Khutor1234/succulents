@@ -73,6 +73,7 @@ export function AdminHome() {
           text={t('admin.home.catalogText')}
           tabs={[
             { to: '/admin/products', label: t('admin.list.tabs.list') },
+            { to: '/admin/products?tab=lists', label: t('admin.list.tabs.lists') },
             { to: '/admin/products?tab=categories', label: t('admin.list.tabs.categories') },
             { to: '/admin/products/new', label: t('admin.addProduct') },
           ]}

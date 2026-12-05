@@ -198,7 +198,7 @@ function toBase(data: ProductFormData): ProductInput['base'] {
   return origin === 'natural' ? { origin, parents, habitat: baseHabitat } : { origin, parents }
 }
 
-export function toProductInput(form: ProductFormData, images: string[], cuttingPhoto = ''): ProductInput {
+export function toProductInput(form: ProductFormData, images: string[], kindPhotos: { cutting?: string; baby?: string } = {}): ProductInput {
   const { cultivar: _cultivar, selection: _selection, baseOrigin: _origin, baseParents: _parents, baseHabitat: _habitat, ...data } = form
   return {
     ...data,
@@ -215,7 +215,8 @@ export function toProductInput(form: ProductFormData, images: string[], cuttingP
     // Ціна в базі — у копійках, щоб не було помилок округлення.
     price: Math.round(data.price * 100),
     images,
-    // Фото живця — лише якщо воно ще серед фото товару (його могли видалити)
-    cuttingPhoto: images.includes(cuttingPhoto) ? cuttingPhoto : '',
+    // Фото живця й дітки — лише якщо вони ще серед фото товару (їх могли видалити)
+    cuttingPhoto: kindPhotos.cutting && images.includes(kindPhotos.cutting) ? kindPhotos.cutting : '',
+    babyPhoto: kindPhotos.baby && images.includes(kindPhotos.baby) ? kindPhotos.baby : '',
   }
 }

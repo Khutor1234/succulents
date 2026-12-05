@@ -36,15 +36,15 @@ export const POTS_CATEGORY = 'pots'
 
 /**
  * Усі теги товарів. Які з них доступні — залежить від категорії (див. TAGS_BY_CATEGORY):
- * - рослини: «Живець» (продається живець, а не вкорінена рослина) і форми — variegata, cristata, monstrose
+ * - рослини: «Живець» і «Дітка» (продається живець чи дітка, а не доросла рослина — див. KIND_TAGS) і форми — variegata, cristata, monstrose
  *   і «hybrid» — теж слово в кінці назви для гібрида без власної назви («Echeveria Orion hybrid»). Тег — 'hybridName':
  *   старий тег 'hybrid' (гібрид як походження, тепер поле origin) досі лежить у товарах і ігнорується;
  * - горщики й інструменти: «Б/У» (вживане).
  */
-export const ALL_TAGS = ['cutting', 'variegata', 'cristata', 'monstrose', 'hybridName', 'used'] as const
+export const ALL_TAGS = ['cutting', 'baby', 'variegata', 'cristata', 'monstrose', 'hybridName', 'used'] as const
 export type PlantTag = (typeof ALL_TAGS)[number]
 
-export const PLANT_TAGS: PlantTag[] = ['cutting', 'variegata', 'cristata', 'monstrose', 'hybridName']
+export const PLANT_TAGS: PlantTag[] = ['cutting', 'baby', 'variegata', 'cristata', 'monstrose', 'hybridName']
 
 /** Теги, доступні в категорії; для решти категорій тегів немає. */
 export const TAGS_BY_CATEGORY: Record<string, PlantTag[]> = {
@@ -53,6 +53,14 @@ export const TAGS_BY_CATEGORY: Record<string, PlantTag[]> = {
   tools: ['used'],
 }
 export const tagsFor = (category: string): PlantTag[] => TAGS_BY_CATEGORY[category] ?? []
+
+/**
+ * Що продається замість дорослої рослини: живець або дітка. У кожного — галочка-іконка (ножиці / немовля),
+ * своє фото (cuttingPhoto / babyPhoto — кругле на картці), «(живець)» / «(дітка)» до назви на екрані й примітка покупцю.
+ * Решта (іконки, кольори, назва з позначкою) — у shared/kinds.tsx.
+ */
+export const KIND_TAGS = ['cutting', 'baby'] as const satisfies readonly PlantTag[]
+export type KindTag = (typeof KIND_TAGS)[number]
 
 /** Форми, що пишуться латиною в кінці назви (variegata …). «Живець» — лише українською, у назву не йде. */
 export const STATE_TAGS: PlantTag[] = ['variegata', 'cristata', 'monstrose']
@@ -73,6 +81,7 @@ export const knownTags = (tags?: string[]): PlantTag[] =>
 /** Насичені кольори кружечків у фільтрах — тих самих відтінків, що й бейджі, але помітні на світлому фоні. */
 export const TAG_DOTS: Record<PlantTag, string> = {
   cutting: 'bg-[#c2603a]',
+  baby: 'bg-[#b8487a]',
   variegata: 'bg-[#d9b400]',
   cristata: 'bg-brand-500',
   monstrose: 'bg-[#8e4aa8]',
@@ -83,6 +92,7 @@ export const TAG_DOTS: Record<PlantTag, string> = {
 /** Кольори бейджів: живець — помітний теракотовий, Hybrid — нейтральний пісок, стани — помітні. */
 export const TAG_STYLES: Record<PlantTag, string> = {
   cutting: 'bg-[#f6dccf] text-[#7a3317]',
+  baby: 'bg-[#f6d6e4] text-[#6e1f44]',
   variegata: 'bg-[#f3e7a8] text-[#5c4a00]',
   cristata: 'bg-brand-100 text-brand-700',
   monstrose: 'bg-[#ead7f0] text-[#5a2a6e]',

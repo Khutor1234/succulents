@@ -36,7 +36,7 @@ import { FavoriteButton } from "../favorites/FavoriteButton";
 import { forBuyer, useHomePicks, useProduct, useProducts } from "./api";
 import { PLANT_CATEGORY } from "../../lib/plants";
 import type { Product } from "../../lib/types";
-import { withCuttingMark } from "../../lib/plantName";
+import { KIND_NOTE, kindsOf, useMarkName } from "../../shared/kinds";
 import { useCategories } from "./categories";
 import { ParentsLinks } from "./ParentsLinks";
 import { PlantFilters, TagBadges } from "./PlantFilters";
@@ -47,11 +47,11 @@ import {
 } from "./usePlantFilters";
 import {
   CopyName,
-  CuttingToggle,
   DeleteButton,
   DisableButton,
   ForSaleButton,
   HomePin,
+  KindToggles,
   ProductGrid,
   SellerStock,
   VisibilityButton,
@@ -542,6 +542,7 @@ const BACK =
 
 export function ProductPage() {
   const { t } = useTranslation();
+  const markName = useMarkName();
   const lang = useLang();
   const { slug = "" } = useParams();
   const isSeller = useAuth((s) => s.role === "seller");
@@ -623,7 +624,7 @@ export function ProductPage() {
         </p>
       )}
       <div className="mt-5 grid gap-8 md:grid-cols-2">
-        <ProductGallery images={product.images} alt={name} cuttingPhoto={product.cuttingPhoto} />
+        <ProductGallery images={product.images} alt={name} cuttingPhoto={product.cuttingPhoto} babyPhoto={product.babyPhoto} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-block rounded-full bg-sand-200 px-4 py-1.5 text-sm font-bold">
@@ -639,17 +640,22 @@ export function ProductPage() {
             )}
           </div>
           <h1 className="mt-4 font-display text-4xl leading-tight font-extrabold text-brand-600 sm:text-5xl">
-            {withCuttingMark(
-              name,
-              product.tags?.includes("cutting"),
-              t("product.cuttingMark"),
-            )}
+            {markName(name, product.tags)}
           </h1>
-          {/* Продавцю — ті самі швидкі кнопки, що й на картці: кількість, редагувати, показати, у продажу, на головну, видалити */}
+          {/* Продавцю — ті самі швидкі кнопки, що й на картці: кількість, потім кнопки в тому самому порядку, що й скрізь */}
           {isSeller && (
             <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <CopyName name={name} />
               <SellerStock product={product} compact />
+              {/* Скопіювати назву — першою серед кнопок-іконок */}
+              <CopyName name={name} boxed />
+              <VisibilityButton product={product} name={name} compact />
+              <ForSaleButton product={product} name={name} compact />
+              <HomePin product={product} name={name} compact />
+              <ListButton product={product} name={name} />
+              {product.category === PLANT_CATEGORY && (
+                <KindToggles product={product} name={name} />
+              )}
+              <DisableButton product={product} name={name} />
               <Link
                 to={`/admin/products/${product.id}`}
                 state={{ from: here }}
@@ -659,14 +665,6 @@ export function ProductPage() {
               >
                 <Pencil size={18} strokeWidth={2.25} aria-hidden />
               </Link>
-              <VisibilityButton product={product} name={name} compact />
-              <ForSaleButton product={product} name={name} compact />
-              <HomePin product={product} name={name} compact />
-              <ListButton product={product} name={name} />
-              {product.category === PLANT_CATEGORY && (
-                <CuttingToggle product={product} name={name} compact />
-              )}
-              <DisableButton product={product} name={name} />
               <DeleteButton
                 product={product}
                 name={name}
@@ -690,21 +688,21 @@ export function ProductPage() {
               ? t("product.inStock", { count: product.stock })
               : t("product.outOfStock")}
           </p>
-          {/* Живець: покупець має знати, що отримає одну маленьку розетку, а не те, що може здатися з фото */}
-          {product.tags?.includes("cutting") && (
-            <p className="mt-4 flex gap-2.5 rounded-2xl border-2 border-sunset-500/40 bg-sunset-100/60 p-4 text-sm leading-relaxed">
+          {/* Живець чи дітка: покупець має знати, що отримає одну маленьку рослинку, а не те, що може здатися з фото */}
+          {kindsOf(product.tags).map((kind) => (
+            <p key={kind} className={`mt-4 flex gap-2.5 rounded-2xl border-2 p-4 text-sm leading-relaxed ${KIND_NOTE[kind].box}`}>
               <Info
                 size={18}
                 strokeWidth={2.25}
-                className="mt-0.5 shrink-0 text-sunset-600"
+                className={`mt-0.5 shrink-0 ${KIND_NOTE[kind].icon}`}
                 aria-hidden
               />
               <span>
-                <strong>{t("product.cuttingTitle")}</strong>{" "}
-                {t("product.cuttingNote")}
+                <strong>{t(`product.${kind}Title`)}</strong>{" "}
+                {t(`product.${kind}Note`)}
               </span>
             </p>
-          )}
+          ))}
           {/* Кошик — для покупця (продавець редагує товар кнопкою вгорі); улюблене — для всіх, продавцю ще й з кількістю лайків */}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {!isSeller && <AddToCart product={product} size="lg" />}

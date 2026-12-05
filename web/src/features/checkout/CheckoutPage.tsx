@@ -4,7 +4,7 @@ import { httpsCallable } from 'firebase/functions'
 import { useEffect, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { withCuttingMark } from '../../lib/plantName'
+import { useMarkName } from '../../shared/kinds'
 import { Link, Navigate } from 'react-router'
 import { CarTaxiFront, CreditCard, Truck, User } from 'lucide-react'
 import { reportError, track } from '../../lib/monitoring'
@@ -17,7 +17,7 @@ import { formatPrice, pick } from '../../lib/format'
 import { Button, Input, PageTitle, Section } from '../../shared/ui'
 import { useAuth } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
-import { selectTotal, useCart } from '../cart/cartStore'
+import { itemKinds, selectTotal, useCart } from '../cart/cartStore'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
 import { isLviv, MIN_ORDER } from '../../lib/shop'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
@@ -71,6 +71,7 @@ const createOrder = httpsCallable<CreateOrderRequest, CreateOrderResponse>(funct
 
 export function CheckoutPage() {
   const { t } = useTranslation()
+  const markName = useMarkName()
   const lang = useLang()
   const queryClient = useQueryClient()
   const { items, clear } = useCart()
@@ -285,7 +286,7 @@ export function CheckoutPage() {
           {items.map((i) => (
             <li key={i.productId} className="flex justify-between gap-2">
               <span>
-                {withCuttingMark(pick(i.name, lang), i.cutting, t('product.cuttingMark'))} × {i.qty}
+                {markName(pick(i.name, lang), itemKinds(i))} × {i.qty}
               </span>
               <span className="shrink-0">{formatPrice(i.price * i.qty, lang)}</span>
             </li>

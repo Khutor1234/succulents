@@ -1,17 +1,17 @@
-import { Ban, Check, CheckSquare, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Package, Pencil, Pin, Plus, Power, PowerOff, Scissors, Tag, Trash2 } from 'lucide-react'
+import { Ban, Check, CheckSquare, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Pencil, Pin, Plus, Power, PowerOff, Scissors, Tag, Trash2 } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { withCuttingMark } from '../../lib/plantName'
-import { PLANT_CATEGORY } from '../../lib/plants'
+import { KIND_TAGS, PLANT_CATEGORY, type KindTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { ProductImage, SmallImage } from '../../shared/ui'
+import { KIND_BG, KIND_HOVER, KIND_ICONS, KIND_ON, PHOTO_FIELD, kindsOf, useMarkName } from '../../shared/kinds'
 import { useHere } from '../../shared/navigation'
 import { useProgressive } from '../../shared/useProgressive'
 import { useAuth } from '../auth/authStore'
-import { useDeleteProduct, useSetStock, useToggleCutting, useToggleForSale, useToggleOnHome, useToggleProductActive, useToggleDisabled } from '../admin/api'
+import { useDeleteProduct, useSetStock, useToggleKind, useToggleForSale, useToggleOnHome, useToggleProductActive, useToggleDisabled } from '../admin/api'
 import { BulkBar } from '../admin/BulkBar'
 import { AddToCart } from '../cart/AddToCart'
 import { FavoriteButton } from '../favorites/FavoriteButton'
@@ -45,13 +45,18 @@ export function ProductCard({
   const name = pick(product.name, lang)
   const realSeller = useAuth((s) => s.role === 'seller')
   const isSeller = realSeller && !asBuyer
+  const markName = useMarkName()
   // Кілька фото — гортаються пальцем (або стрілками на комп’ютері); крапки під фото показують, котре зараз
   const [photo, setPhoto] = useState(0)
   const photosRef = useRef<HTMLDivElement>(null)
   const photoCount = product.images.length
   // Фото живця — одне з фото товару; маленьким у куті показуємо, лише коли воно не головне
   // Кругле фото живця — лише коли товар позначено ножицями «Живець»; зняли позначку — фото лишається серед фото, але кружечка немає
-  const cuttingIndex = product.cuttingPhoto && product.tags?.includes('cutting') ? product.images.indexOf(product.cuttingPhoto) : -1
+  // Так само з діткою (тег 'baby', babyPhoto). Позначено обидва — показуємо живець
+  const kind = kindsOf(product.tags).find((k) => product[PHOTO_FIELD[k]])
+  const kindUrl = kind ? product[PHOTO_FIELD[kind]] : undefined
+  const cuttingIndex = kindUrl ? product.images.indexOf(kindUrl) : -1
+  const KindIcon = kind ? KIND_ICONS[kind] : Scissors
   const showPhoto = (i: number) => {
     const el = photosRef.current
     if (el) el.scrollTo({ left: Math.max(0, Math.min(i, photoCount - 1)) * el.clientWidth, behavior: 'smooth' })
@@ -85,19 +90,13 @@ export function ProductCard({
               {t(product.disabled ? 'product.disabledShort' : 'product.hidden')}
             </span>
           )}
-          {isSeller && (
-            <span className={`${SELLER_BADGE} text-sand-50 ${product.stock > 0 ? 'bg-brand-700/90' : 'bg-red-700/90'}`}>
-              <Package size={12} strokeWidth={2.75} aria-hidden />
-              {product.stock > 0 ? t('admin.stockBadge', { count: product.stock }) : t('admin.noStockBadge')}
-            </span>
-          )}
           {/* Продавцю — скільки покупців додали рослину в улюблене (у продавця немає сердечка-кнопки) */}
         </TagBadges>
         {/* Сердечко й кількість лайків поруч — для всіх */}
         <FavoriteButton product={product} className="absolute top-2 right-2" />
-        {/* На фото — лише сердечко; кнопки продавця — у ряду внизу картки. Виняток — вітрина «Нові надходження»
-            (asBuyer): там продавцю лишається тільки шпилька «на головну», щоб прибрати рослину з вітрини */}
-        {realSeller && !isSeller && <HomePin product={product} name={name} className="absolute top-14 right-2" />}
+        {/* Продавцю під сердечком — шпилька «на головну» (і у вітрині «Нові надходження», щоб прибрати рослину звідти);
+            решта кнопок продавця — у ряду внизу картки */}
+        {realSeller && <HomePin product={product} name={name} className="absolute top-14 right-2" />}
         {/* Походження — невеликою плашкою зліва внизу фото (кожен батько — окреме посилання в пошук);
             праворуч лишаємо місце для фото живця, тож воно завжди на тому самому місці */}
         {product.category === PLANT_CATEGORY && (
@@ -117,19 +116,19 @@ export function ProductCard({
           <button
             type="button"
             onClick={() => showPhoto(cuttingIndex)}
-            aria-label={t('product.showCuttingPhoto')}
-            title={t('product.cuttingPhoto')}
+            aria-label={t(kind === 'baby' ? 'product.showBabyPhoto' : 'product.showCuttingPhoto')}
+            title={t(kind === 'baby' ? 'product.babyPhoto' : 'product.cuttingPhoto')}
             className="absolute right-2 bottom-3 w-[30%] max-w-24 transition-transform hover:scale-105"
           >
             {/* Кругле фото живця в білій рамці, під ним по центру — плашка «✂ живець» */}
             <SmallImage
-              src={product.cuttingPhoto!}
+              src={kindUrl!}
               alt=""
               className="block aspect-square w-full rounded-full border-[3px] border-sand-50 bg-sand-50 object-cover shadow-[0_6px_16px_-6px_rgba(43,33,24,0.55)]"
             />
-            <span className="absolute -bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-sand-50 bg-sunset-600 py-px pr-1.5 pl-1 text-[10px] leading-tight font-bold whitespace-nowrap text-sand-50 shadow-sm">
-              <Scissors size={10} strokeWidth={3} aria-hidden />
-              {t('product.cuttingMark')}
+            <span className={`absolute -bottom-1.5 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border-2 border-sand-50 ${KIND_BG[kind!]} py-px pr-1.5 pl-1 text-[10px] leading-tight font-bold whitespace-nowrap text-sand-50 shadow-sm`}>
+              <KindIcon size={10} strokeWidth={3} aria-hidden />
+              {t(kind === 'baby' ? 'product.babyMark' : 'product.cuttingMark')}
             </span>
           </button>
         )}
@@ -179,13 +178,10 @@ export function ProductCard({
       {/* flex-1: кнопки «У кошик» стоять на одній лінії, навіть якщо назви різної довжини.
           Вид окремо не пишемо — він і так перше слово назви («Echeveria Lola») */}
       <div className="group mx-1.5 mt-2.5 flex flex-1 justify-between gap-3">
-        {/* Продавцю — перед назвою «скопіювати назву» (напр., щоб вставити в таблицю чи переписку):
-            на початку рядка вона на всіх картках на одному місці, хоч які довгі назви */}
         <div className="flex min-w-0 items-start gap-1">
-          {isSeller && <CopyName name={name} className="-ml-1.5" />}
           <h3 className="leading-snug font-bold">
             <Link to={`/product/${product.slug}`} className="hover:text-brand-600">
-              {withCuttingMark(name, product.tags?.includes('cutting'), t('product.cuttingMark'))}
+              {markName(name, product.tags)}
             </Link>
           </h3>
         </div>
@@ -197,12 +193,16 @@ export function ProductCard({
           {formatPrice(product.price, lang)}
         </Link>
       </div>
-      {/* Покупцю — «У кошик»; продавцю — ряд кнопок-іконок (кількість на складі тут не змінюється — лише плашка на фото) */}
-      {/* Продавцю — квадратні кнопки до 44 px, кожна посередині рівної колонки: однакові відстані, хоч 5 кнопок, хоч 6 */}
+      {/* Продавцю — «На складі − N +»: кількість змінюється прямо на картці */}
+      {isSeller && <SellerStock product={product} />}
+      {/* Покупцю — «У кошик»; продавцю — ряд кнопок-іконок */}
+      {/* Продавцю — квадратні кнопки до 44 px, кожна посередині рівної колонки: однакові відстані, хоч 5 кнопок, хоч 8.
+          Кути — у відсотках (30%): кнопка однаково заокруглена хоч на 24 px, хоч на 44 px (з rounded-xl дрібні ставали кружечками);
+          іконка — 45% кнопки, щоб довкола неї завжди було вдосталь місця, як у колишніх 44-піксельних кнопках */}
       <div
         className={`mt-2.5 ${
           isSeller
-            ? 'grid auto-cols-fr grid-flow-col gap-1.5 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full'
+            ? 'grid auto-cols-fr grid-flow-col gap-1 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full [&>*]:!rounded-[30%] [&>span>button]:!rounded-[30%] [&_svg]:!size-[45%]'
             : 'flex gap-2'
         }`}
       >
@@ -425,12 +425,26 @@ export function HomePin({ product, name, className = '', compact = false }: { pr
   )
 }
 
-/** «Живець» (тег 'cutting'): позначений — теракотовий, як бейдж «Живець». Лише для рослин. */
-export function CuttingToggle({ product, name, className = '', compact = false }: { product: Product; name: string; className?: string; compact?: boolean }) {
+/**
+ * «Живець» (ножиці) і «Дітка» (немовля) — дві кнопки-позначки для рослин; позначена — зафарбована своїм кольором.
+ * Порядок і вигляд однакові скрізь (картка, сторінка товару, список товарів).
+ */
+export function KindToggles({ product, name }: { product: Product; name: string }) {
+  return (
+    <>
+      {KIND_TAGS.map((kind) => (
+        <KindToggle key={kind} product={product} name={name} kind={kind} />
+      ))}
+    </>
+  )
+}
+
+function KindToggle({ product, name, kind }: { product: Product; name: string; kind: KindTag }) {
   const { t } = useTranslation()
-  const toggle = useToggleCutting()
-  const on = !!product.tags?.includes('cutting')
-  const label = t(on ? 'admin.cuttingOff' : 'admin.cuttingOn', { name })
+  const toggle = useToggleKind()
+  const on = !!product.tags?.includes(kind)
+  const label = t(on ? `admin.${kind}Off` : `admin.${kind}On`, { name })
+  const Icon = KIND_ICONS[kind]
   return (
     <button
       type="button"
@@ -438,27 +452,21 @@ export function CuttingToggle({ product, name, className = '', compact = false }
         // Кнопка лежить на фото-посиланні — не відкриваємо товар
         e.preventDefault()
         e.stopPropagation()
-        toggle.mutate({ id: product.id, cutting: !on, tags: product.tags })
+        toggle.mutate({ id: product.id, kind, on: !on, tags: product.tags })
       }}
       disabled={toggle.isPending}
       aria-pressed={on}
       aria-label={label}
       title={label}
-      className={
-        compact
-          ? `${iconBtn(true)} ${on ? 'border-[#c2603a] bg-[#c2603a] text-sand-50 hover:opacity-90' : 'border-sand-300 text-sand-700 hover:border-[#c2603a]'} ${className}`
-          : `flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-transform hover:scale-110 active:scale-95 disabled:opacity-60 ${
-              on ? 'bg-[#c2603a] text-sand-50' : 'bg-sand-50/95 text-ink'
-            } ${className}`
-      }
+      className={`${iconBtn(true)} ${on ? KIND_ON[kind] : `border-sand-300 text-sand-700 ${KIND_HOVER[kind]}`}`}
     >
-      <Scissors size={18} strokeWidth={2.25} aria-hidden />
+      <Icon size={18} strokeWidth={2.25} aria-hidden />
     </button>
   )
 }
 
 /** Копіює назву рослини в буфер обміну; на мить показує галочку «Скопійовано». */
-export function CopyName({ name, className = '' }: { name: string; className?: string }) {
+export function CopyName({ name, className = '', boxed = false }: { name: string; className?: string; boxed?: boolean }) {
   const { t } = useTranslation()
   const [copied, setCopied] = useState(false)
   async function copy() {
@@ -484,8 +492,9 @@ export function CopyName({ name, className = '' }: { name: string; className?: s
       aria-label={t(copied ? 'admin.nameCopied' : 'admin.copyName', { name })}
       title={t(copied ? 'admin.nameCopied' : 'admin.copyName', { name })}
       // Невелика, перед назвою (висотою з рядок назви)
-      className={`-my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors active:scale-95 ${
-        copied ? 'bg-brand-100 text-brand-700' : 'text-sand-700 hover:bg-sand-200 hover:text-ink'
+      // boxed — квадратна кнопка з рамкою, як інші в ряду кнопок продавця на картці
+      className={`${boxed ? `${iconBtn(true)} border-sand-300` : '-my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg'} transition-colors active:scale-95 ${
+        copied ? 'bg-brand-100 text-brand-700' : `text-sand-700 hover:text-ink ${boxed ? 'hover:border-brand-600' : 'hover:bg-sand-200'}`
       } ${className}`}
     >
       {copied ? <Check size={16} strokeWidth={2.75} aria-hidden /> : <Copy size={16} strokeWidth={2.25} aria-hidden />}
@@ -550,6 +559,14 @@ function SellerActions({ product, name }: { product: Product; name: string }) {
   const here = useHere()
   return (
     <>
+      {/* Скопіювати назву (напр., щоб вставити в таблицю чи переписку) */}
+      <CopyName name={name} boxed />
+      <VisibilityButton product={product} name={name} compact />
+      {/* У продажу / не продається */}
+      <ForSaleButton product={product} name={name} compact />
+      <ListButton product={product} name={name} />
+      {product.category === PLANT_CATEGORY && <KindToggles product={product} name={name} />}
+      <DisableButton product={product} name={name} />
       <Link
         to={`/admin/products/${product.id}`}
         state={{ from: here }}
@@ -559,12 +576,6 @@ function SellerActions({ product, name }: { product: Product; name: string }) {
       >
         <Pencil size={18} strokeWidth={2.25} aria-hidden />
       </Link>
-      <VisibilityButton product={product} name={name} compact />
-      {/* У продажу / не продається */}
-      <ForSaleButton product={product} name={name} compact />
-      <HomePin product={product} name={name} compact />
-      <ListButton product={product} name={name} />
-      {product.category === PLANT_CATEGORY && <CuttingToggle product={product} name={name} compact />}
       <DeleteButton product={product} name={name} compact />
     </>
   )

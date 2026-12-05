@@ -2,6 +2,7 @@ import { Award, ChevronDown, Globe2, Leaf, SlidersHorizontal, Sparkles, Sprout }
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ICON } from '../../shared/icon'
+import { isKind } from '../../shared/kinds'
 import { ALL_TAGS, tagsFor, TAG_DOTS, TAG_STYLES, type PlantTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { habitatsOf, ORIGINS, originOf, type PlantFiltersState as Filters } from './usePlantFilters'
@@ -233,8 +234,8 @@ export function TagBadges({
   return (
     <div className={`flex flex-wrap gap-1.5 ${className}`}>
       {children}
-      {/* «Живець» плашкою не показуємо — він уже є в назві «(живець)» */}
-      {ALL_TAGS.filter((tag) => tag !== 'cutting' && tags.includes(tag)).map((tag) => (
+      {/* «Живець» і «Дітка» плашкою не показуємо — вони вже є в назві «(живець)» / «(дітка)» */}
+      {ALL_TAGS.filter((tag) => !isKind(tag) && tags.includes(tag)).map((tag) => (
         <span key={tag} className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${TAG_STYLES[tag]}`}>
           {t(`tags.${tag}`)}
         </span>

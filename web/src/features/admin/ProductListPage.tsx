@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { pick } from '../../lib/format'
-import { withCuttingMark } from '../../lib/plantName'
+import { useMarkName } from '../../shared/kinds'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import { searchProducts } from '../../lib/search'
 import type { Product } from '../../lib/types'
@@ -12,7 +12,7 @@ import { useHere } from '../../shared/navigation'
 import { Select, SmallImage, SucculentIcon } from '../../shared/ui'
 import { useProgressive } from '../../shared/useProgressive'
 import { useCategories } from '../catalog/categories'
-import { CopyName, CuttingToggle, DeleteButton, DisableButton, ForSaleButton, HomePin, SellerStock, VisibilityButton } from '../catalog/ProductCard'
+import { CopyName, DeleteButton, DisableButton, ForSaleButton, HomePin, KindToggles, SellerStock, VisibilityButton } from '../catalog/ProductCard'
 import { ORIGINS, originOf } from '../catalog/usePlantFilters'
 import { useAllProducts, useSetPrice } from './api'
 import { CategoriesPage } from './CategoriesPage'
@@ -24,7 +24,7 @@ const TABS = ['list', 'lists', 'disabled', 'categories'] as const
 const TAB_ICONS = { list: List, lists: ListChecks, disabled: PowerOff, categories: Tags }
 
 /** Фільтр «Показати»: усі, лише в наявності, у продажу, не продаються, видимі покупцям, приховані. */
-const SHOWS = ['all', 'inStock', 'outOfStock', 'withPhoto', 'noPhoto', 'forSale', 'notForSale', 'visible', 'hidden', 'onHome', 'cutting'] as const
+const SHOWS = ['all', 'inStock', 'outOfStock', 'withPhoto', 'noPhoto', 'forSale', 'notForSale', 'visible', 'hidden', 'onHome', 'cutting', 'baby'] as const
 type Show = (typeof SHOWS)[number]
 // «У продажу» — як зафарбована іконка-цінник: позначено «у продажу» і покупцю справді є що купити (не 0)
 const sellable = (p: Product) => p.forSale !== false && p.stock > 0
@@ -40,6 +40,7 @@ const SHOW_TEST: Record<Show, (p: Product) => boolean> = {
   hidden: (p) => !p.isActive,
   onHome: (p) => !!p.onHome,
   cutting: (p) => !!p.tags?.includes('cutting'),
+  baby: (p) => !!p.tags?.includes('baby'),
 }
 
 type Sort = 'name' | 'new' | 'old' | 'priceDesc' | 'priceAsc' | 'stock' | 'stockAsc'
@@ -169,12 +170,11 @@ function Row({ product }: { product: Product }) {
   const lang = useLang()
   const name = pick(product.name, lang)
   const here = useHere()
+  const markName = useMarkName()
   return (
     // На широкому екрані — один рядок; на телефоні два: фото, праворуч назва й під нею ціна з кількістю; нижче іконки на всю ширину. Прихований — лавандовим фоном
     <li className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:gap-y-1.5 sm:py-1.5 first:rounded-t-2xl last:rounded-b-2xl ${product.isActive ? '' : 'bg-lavender-50'}`}>
       <div className="flex min-w-0 flex-1 basis-full items-center gap-1 sm:basis-96">
-        {/* На початку рядка — щоб у всіх товарів була на одному місці */}
-        <CopyName name={name} />
         <Link to={`/product/${product.slug}`} tabIndex={-1} aria-hidden className="mr-1.5 shrink-0">
           {product.images[0] ? (
             // Навели мишку на фото — поруч воно ж, але велике (щоб роздивитися рослину)
@@ -194,7 +194,7 @@ function Row({ product }: { product: Product }) {
         <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
           <Link to={`/product/${product.slug}`} className="max-w-full min-w-0 sm:flex-1">
             <span className="line-clamp-2 font-bold break-words hover:text-brand-600 sm:block sm:truncate">
-              {withCuttingMark(name, product.tags?.includes('cutting'), t('product.cuttingMark'))}
+              {markName(name, product.tags)}
             </span>
             {/* Інші назви — під назвою, дрібно */}
             {!!product.aliases?.length && <span className="block truncate text-xs text-sand-700">{product.aliases.join(', ')}</span>}
@@ -211,11 +211,19 @@ function Row({ product }: { product: Product }) {
           </div>
         </div>
       </div>
-      {/* Іконки: на телефоні — окремим рядком на всю ширину, кожна однакова й трохи більша; на комп'ютері — як були */}
+      {/* Іконки: на телефоні — окремим рядком на всю ширину, квадратні й однакові, як на картці в каталозі; на комп'ютері — як були */}
       <div
         // Телефон: сітка з однаковими колонками — кожна кнопка рівно однієї ширини
-        style={{ gridTemplateColumns: `repeat(${product.category === PLANT_CATEGORY ? 8 : 7}, minmax(0, 1fr))` }}
-        className="grid w-full items-center gap-1.5 max-sm:[&>*]:w-full max-sm:[&>.h-9]:h-11 max-sm:[&>.h-9]:w-full max-sm:[&>span>button.h-9]:h-11 max-sm:[&>span>button.h-9]:w-full max-sm:[&>*>svg]:size-5 max-sm:[&>span>button>svg]:size-5 sm:flex sm:w-auto sm:gap-1">
+        style={{ gridTemplateColumns: `repeat(${product.category === PLANT_CATEGORY ? 10 : 8}, minmax(0, 1fr))` }}
+        className="grid w-full items-center gap-1 max-sm:[&>*]:w-full max-sm:[&>*]:aspect-square max-sm:[&>*]:!h-auto max-sm:[&>*]:max-w-11 max-sm:[&>*]:justify-self-center max-sm:[&>span>button]:!h-full max-sm:[&>span>button]:!w-full max-sm:[&>*]:!rounded-[30%] max-sm:[&>span>button]:!rounded-[30%] max-sm:[&_svg]:!size-[45%] sm:flex sm:w-auto sm:gap-1">
+        {/* Порядок кнопок — однаковий скрізь (картка, сторінка товару, форма): копіювати … вимкнути, редагувати, видалити */}
+        <CopyName name={name} boxed />
+        <VisibilityButton product={product} name={name} compact />
+        <ForSaleButton product={product} name={name} compact />
+        <HomePin product={product} name={name} compact />
+        <ListButton product={product} name={name} />
+        {product.category === PLANT_CATEGORY && <KindToggles product={product} name={name} />}
+        <DisableButton product={product} name={name} />
         <Link
           to={`/admin/products/${product.id}`}
           state={{ from: here }}
@@ -225,12 +233,6 @@ function Row({ product }: { product: Product }) {
         >
           <Pencil size={18} strokeWidth={2.25} aria-hidden />
         </Link>
-        <VisibilityButton product={product} name={name} compact />
-        <ForSaleButton product={product} name={name} compact />
-        <HomePin product={product} name={name} compact />
-        <ListButton product={product} name={name} />
-        {product.category === PLANT_CATEGORY && <CuttingToggle product={product} name={name} compact />}
-        <DisableButton product={product} name={name} />
         <DeleteButton product={product} name={name} compact />
       </div>
     </li>

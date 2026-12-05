@@ -1,9 +1,11 @@
 import { httpsCallable } from 'firebase/functions'
-import { RotateCcw, RotateCw, Scissors, Star, Trash2 } from 'lucide-react'
+import { RotateCcw, RotateCw, Star, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { functions, imageUrl } from '../../firebase/config'
 import { ImageCropper } from '../../shared/ImageCropper'
+import { KIND_TAGS, type KindTag } from '../../lib/plants'
+import { KIND_BG, KIND_ICONS } from '../../shared/kinds'
 import { SmallImage } from '../../shared/ui'
 import { uploadProductImage } from './imageUpload'
 
@@ -17,13 +19,21 @@ interface Props {
   images: string[]
   onChange: (images: string[]) => void
   onUploadingChange: (uploading: boolean) => void
-  /** Фото живця (адреса одного з images, '' — немає): на картці воно маленьке в куті головного фото */
-  cuttingPhoto: string
-  onCuttingPhoto: (url: string) => void
+  /** Фото живця й дітки (адреси з images, '' — немає): на картці воно кругле в куті головного фото */
+  kindPhotos: Record<KindTag, string>
+  onKindPhoto: (kind: KindTag, url: string) => void
 }
 
-export function ImagesEditor({ images, onChange, onUploadingChange, cuttingPhoto, onCuttingPhoto }: Props) {
-  const toggleCutting = (url: string) => onCuttingPhoto(url === cuttingPhoto ? '' : url)
+/** Плашки «Фото живця / дітки» на фото й у перегляді: позначене — кольорове, з підписом */
+const KIND_TEXT: Record<KindTag, string> = { cutting: 'text-sunset-700', baby: 'text-[#b8487a]' }
+
+export function ImagesEditor({ images, onChange, onUploadingChange, kindPhotos, onKindPhoto }: Props) {
+  // Одне фото — або живця, або дітки: позначили іншим — з попереднього позначка знімається
+  const toggleKind = (kind: KindTag, url: string) => {
+    if (url === kindPhotos[kind]) return onKindPhoto(kind, '')
+    onKindPhoto(kind, url)
+    for (const other of KIND_TAGS) if (other !== kind && kindPhotos[other] === url) onKindPhoto(other, '')
+  }
   const { t } = useTranslation()
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState(false)
@@ -145,20 +155,32 @@ export function ImagesEditor({ images, onChange, onUploadingChange, cuttingPhoto
             >
               <Trash2 size={18} strokeWidth={2.25} aria-hidden />
             </button>
-            {/* Ножиці внизу — «це фото живця»: на картці воно з'явиться маленьким у куті головного фото */}
-            <button
-              type="button"
-              onClick={() => toggleCutting(url)}
-              aria-pressed={url === cuttingPhoto}
-              title={t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
-              aria-label={t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
-              className={`absolute bottom-1 left-1 flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-bold shadow-sm transition-colors ${
-                url === cuttingPhoto ? 'bg-sunset-600 text-sand-50 hover:bg-sunset-700' : 'w-9 justify-center bg-sand-50/90 px-0 text-sunset-700 hover:bg-sand-50'
-              }`}
-            >
-              <Scissors size={16} strokeWidth={2.5} aria-hidden />
-              {url === cuttingPhoto && t('product.cuttingPhoto')}
-            </button>
+            {/* Унизу — «це фото живця» (ножиці) і «це фото дітки» (немовля): на картці воно з'явиться круглим у куті головного фото */}
+            <div className="absolute bottom-1 left-1 flex gap-1">
+              {KIND_TAGS.map((kind) => {
+                const on = url === kindPhotos[kind]
+                const Icon = KIND_ICONS[kind]
+                const label = t(on ? `admin.fields.unmake${kind === 'baby' ? 'Baby' : 'Cutting'}Photo` : `admin.fields.make${kind === 'baby' ? 'Baby' : 'Cutting'}Photo`)
+                // Позначене фото — лише його кнопка з підписом (дві поряд на малому фото не вмістились би)
+                if (!on && KIND_TAGS.some((k) => url === kindPhotos[k])) return null
+                return (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={() => toggleKind(kind, url)}
+                    aria-pressed={on}
+                    title={label}
+                    aria-label={label}
+                    className={`flex h-9 items-center gap-1 rounded-full px-2.5 text-xs font-bold shadow-sm transition-colors ${
+                      on ? `${KIND_BG[kind]} text-sand-50 hover:opacity-90` : `w-9 justify-center bg-sand-50/90 px-0 hover:bg-sand-50 ${KIND_TEXT[kind]}`
+                    }`}
+                  >
+                    <Icon size={16} strokeWidth={2.5} aria-hidden />
+                    {on && t(`product.${kind}Photo`)}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         ))}
         <label className="flex aspect-square cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-sand-300 p-2 text-center text-sm text-sand-700 hover:border-brand-500">
@@ -175,8 +197,8 @@ export function ImagesEditor({ images, onChange, onUploadingChange, cuttingPhoto
           onIndex={setViewing}
           rotating={uploading}
           onRotate={rotate}
-          cuttingPhoto={cuttingPhoto}
-          onToggleCutting={toggleCutting}
+          kindPhotos={kindPhotos}
+          onToggleKind={toggleKind}
           onClose={() => setViewing(null)}
           onMakeMain={(url) => {
             makeMain(url)
@@ -203,12 +225,12 @@ interface ViewerProps {
   onRotate: (url: string, dir: 1 | -1) => void
   /** Поки сервер повертає фото — кнопки неактивні */
   rotating: boolean
-  cuttingPhoto: string
-  onToggleCutting: (url: string) => void
+  kindPhotos: Record<KindTag, string>
+  onToggleKind: (kind: KindTag, url: string) => void
 }
 
 /** Перегляд фото на весь екран. <dialog> сам закривається клавішею Esc і тримає фокус усередині. */
-function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, onRotate, rotating, cuttingPhoto, onToggleCutting }: ViewerProps) {
+function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, onRotate, rotating, kindPhotos, onToggleKind }: ViewerProps) {
   const { t } = useTranslation()
   const ref = useRef<HTMLDialogElement>(null)
   const url = images[index]
@@ -283,15 +305,23 @@ function PhotoViewer({ images, index, onIndex, onClose, onMakeMain, onRemove, on
               {t('admin.fields.makeMain')}
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onToggleCutting(url)}
-            aria-pressed={url === cuttingPhoto}
-            className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold ${url === cuttingPhoto ? 'bg-sunset-600 text-sand-50 hover:bg-sunset-700' : 'bg-sand-50 text-ink hover:bg-sand-200'}`}
-          >
-            <Scissors size={18} strokeWidth={2.5} aria-hidden />
-            {t(url === cuttingPhoto ? 'admin.fields.unmakeCuttingPhoto' : 'admin.fields.makeCuttingPhoto')}
-          </button>
+          {KIND_TAGS.map((kind) => {
+            const on = url === kindPhotos[kind]
+            const Icon = KIND_ICONS[kind]
+            const key = kind === 'baby' ? 'Baby' : 'Cutting'
+            return (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => onToggleKind(kind, url)}
+                aria-pressed={on}
+                className={`inline-flex min-h-11 items-center gap-2 rounded-xl px-4 font-bold ${on ? `${KIND_BG[kind]} text-sand-50 hover:opacity-90` : 'bg-sand-50 text-ink hover:bg-sand-200'}`}
+              >
+                <Icon size={18} strokeWidth={2.5} aria-hidden />
+                {t(on ? `admin.fields.unmake${key}Photo` : `admin.fields.make${key}Photo`)}
+              </button>
+            )
+          })}
           <button type="button" onClick={() => onRemove(url)} className="min-h-11 rounded-xl bg-red-700 px-4 font-bold text-sand-50 hover:bg-red-800">
             {t('admin.fields.removePhoto')}
           </button>

@@ -13,7 +13,12 @@ export interface CartItem {
   maxQty: number
   /** Живець (тег «cutting») — у кошику підказка, що це одна маленька рослинка без коріння. */
   cutting?: boolean
+  /** Дітка (тег «baby») — так само підказка, що це одна маленька рослинка. */
+  baby?: boolean
 }
+
+/** Теги-позначки позиції кошика — для «(живець)» / «(дітка)» до назви */
+export const itemKinds = (item: Pick<CartItem, 'cutting' | 'baby'>) => [item.cutting && 'cutting', item.baby && 'baby'].filter((k): k is string => !!k)
 
 interface CartState {
   items: CartItem[]

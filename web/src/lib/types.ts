@@ -37,6 +37,8 @@ export interface Product {
   images: string[]
   /** Яке з фото (адреса з images) — фото живця: на картці показуємо його маленьким у куті. Порожньо — немає. */
   cuttingPhoto?: string
+  /** Так само — фото дітки (тег 'baby'). */
+  babyPhoto?: string
   isActive: boolean
   /**
    * Вимкнено (рослини тимчасово немає): не видно ніде — ні покупцям, ні продавцю в каталозі, пошуку, адмінці, —
@@ -51,7 +53,7 @@ export interface Product {
   forSale?: boolean
   /** Вид (рід) рослини латиною, напр. «Echeveria». Для не-рослин порожньо. */
   genus?: string
-  /** Теги: 'cutting' (живець) і стани 'variegata' | 'cristata' | 'monstrose'. */
+  /** Теги: 'cutting' (живець), 'baby' (дітка) і стани 'variegata' | 'cristata' | 'monstrose'. */
   tags?: PlantTag[]
   /** Інші назви, під якими рослину теж знають: «Sedum morganianum», «Ослячий хвіст». Шукаються пошуком. */
   aliases?: string[]

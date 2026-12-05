@@ -3,18 +3,19 @@ import { useRef, useState } from 'react'
 import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { Ban, Check, CornerDownRight, Copy, CopyPlus, Eye, EyeOff, Link2, Scissors, Tag, X, Trash2 } from 'lucide-react'
+import { Ban, Check, CornerDownRight, Copy, CopyPlus, Eye, EyeOff, Link2, Tag, X, Trash2 } from 'lucide-react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
-import { detectGenus, nameKey, parseForms, withCuttingMark, withForms, withoutStates } from '../../lib/plantName'
+import { detectGenus, nameKey, parseForms, withForms, withoutStates } from '../../lib/plantName'
 import { ICON } from '../../shared/icon'
 import { HABITATS, ORIGINS } from '../../lib/types'
-import { DEFAULT_GENUS, GENERA, PLANT_CATEGORY, STATE_TAGS, TAG_STYLES, tagsFor, type PlantTag } from '../../lib/plants'
+import { DEFAULT_GENUS, GENERA, KIND_TAGS, PLANT_CATEGORY, STATE_TAGS, TAG_STYLES, tagsFor, type KindTag, type PlantTag } from '../../lib/plants'
+import { KIND_HOVER, KIND_ICONS, KIND_ON, isKind, useMarkName } from '../../shared/kinds'
 import { slugify } from '../../lib/slug'
 import type { Product } from '../../lib/types'
 import { Button, Input, Section, Select, StepperInput, Textarea } from '../../shared/ui'
 import { useCategories } from '../catalog/categories'
-import { isSlugTaken, useAllProducts, useDeleteProduct, useProductById, useSaveProduct, useToggleCutting, useToggleForSale, useToggleProductActive } from './api'
-import { DisableButton, HomePin } from '../catalog/ProductCard'
+import { isSlugTaken, useAllProducts, useDeleteProduct, useProductById, useSaveProduct, useToggleKind, useToggleForSale, useToggleProductActive } from './api'
+import { CopyName, DisableButton, HomePin } from '../catalog/ProductCard'
 import { ListButton } from '../catalog/ListButton'
 import { canGoBack, useFrom } from '../../shared/navigation'
 import { BackLink } from './BackLink'
@@ -67,7 +68,11 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
   const navigate = useNavigate()
   const save = useSaveProduct()
   const [images, setImages] = useState<string[]>(product?.images ?? source?.images ?? [])
-  const [cuttingPhoto, setCuttingPhoto] = useState(product?.cuttingPhoto ?? source?.cuttingPhoto ?? '')
+  // Фото живця й дітки (адреси з images, '' — немає)
+  const [kindPhotos, setKindPhotos] = useState<Record<KindTag, string>>({
+    cutting: product?.cuttingPhoto ?? source?.cuttingPhoto ?? '',
+    baby: product?.babyPhoto ?? source?.babyPhoto ?? '',
+  })
   const [uploading, setUploading] = useState(false)
   const { all: categories } = useCategories()
   const [searchParams] = useSearchParams()
@@ -117,9 +122,10 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
     setAddingGenus(false)
   }
   const fullName = useWatch({ control, name: 'name.uk' })
-  // Галочка «Живець» — у підсумку назви, як і на сайті, ще «(живець)» у дужках (у саму назву не записується)
+  // Живець / дітка — у підсумку назви, як і на сайті, ще «(живець)» / «(дітка)» у дужках (у саму назву не записується)
   const watchedTags = useWatch({ control, name: 'tags' }) as unknown
-  const isCutting = (Array.isArray(watchedTags) ? watchedTags : watchedTags ? [watchedTags] : []).includes('cutting')
+  const shownTags = (Array.isArray(watchedTags) ? watchedTags : watchedTags ? [watchedTags] : []) as PlantTag[]
+  const markName = useMarkName()
   const slugValue = useWatch({ control, name: 'slug' })
   const [slugEditing, setSlugEditing] = useState(false)
   const origin = useWatch({ control, name: 'origin' })
@@ -175,15 +181,15 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
     resetField(field, { defaultValue: next })
   }
 
-  // Живець — іконкою-ножицями біля назви (не серед особливостей). Збережений товар — одразу, як і решта іконок; новий — разом із формою
-  const toggleCutting = useToggleCutting()
-  async function flipCutting() {
-    const withCut = (tags: PlantTag[], on: boolean) => (on ? [...new Set([...tags, 'cutting' as const])] : tags.filter((tg) => tg !== 'cutting'))
-    const next = !isCutting
-    const value = withCut(currentTags(), next)
+  // Живець і дітка — іконками біля назви (ножиці й немовля, не серед особливостей). Збережений товар — одразу, як і решта іконок; новий — разом із формою
+  const toggleKind = useToggleKind()
+  async function flipKind(kind: KindTag) {
+    const withKind = (tags: PlantTag[], on: boolean) => (on ? [...new Set([...tags, kind])] : tags.filter((tg) => tg !== kind))
+    const next = !shownTags.includes(kind)
+    const value = withKind(currentTags(), next)
     if (!product) return setValue('tags', value, { shouldDirty: true })
-    await toggleCutting.mutateAsync({ id: product.id, cutting: next, tags: product.tags })
-    const saved = withCut((product.tags ?? []) as PlantTag[], next)
+    await toggleKind.mutateAsync({ id: product.id, kind, on: next, tags: product.tags })
+    const saved = withKind((product.tags ?? []) as PlantTag[], next)
     // Інших правок в особливостях немає — це і є збережене значення; є — лишаємо їх незбереженими
     const same = saved.length === value.length && saved.every((tg) => value.includes(tg))
     if (same) resetField('tags', { defaultValue: value })
@@ -194,7 +200,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
   const formRef = useRef<HTMLFormElement>(null)
   const asNewRef = useRef(false)
   // Копія без жодної зміни — просто дубль, тож кнопка активна лише після правок (полів або фото)
-  const changed = isDirty || images.join('|') !== (product?.images ?? []).join('|') || cuttingPhoto !== (product?.cuttingPhoto ?? '')
+  const changed = isDirty || images.join('|') !== (product?.images ?? []).join('|') || kindPhotos.cutting !== (product?.cuttingPhoto ?? '') || kindPhotos.baby !== (product?.babyPhoto ?? '')
   function saveAsNew() {
     if (!changed) return
     asNewRef.current = true
@@ -226,7 +232,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
       parents: (data.category === PLANT_CATEGORY ? data.parents : ['', '']) as [string, string],
       tags: data.tags.filter((tg) => allowed.includes(tg)),
     }
-    await save.mutateAsync({ id: target?.id, data: toProductInput(clean, images, cuttingPhoto) })
+    await save.mutateAsync({ id: target?.id, data: toProductInput(clean, images, kindPhotos) })
     // Зберегли (і «як новий» теж) — одразу на сторінку цього товару, щоб побачити результат.
     // replace: «Назад» зі сторінки товару веде туди, звідки відкривали форму, а не знову у форму.
     navigate(`/product/${data.slug}`, { replace: true })
@@ -418,12 +424,13 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
         <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
           <p className="text-xs font-bold tracking-wider text-sand-700 uppercase">{product ? t('admin.editProduct') : t('admin.createProduct')}</p>
           <h1 aria-live="polite" className="mt-1 font-display text-2xl leading-tight font-extrabold break-words text-brand-600 sm:text-4xl">
-            {fullName?.trim() ? withCuttingMark(fullName, isCutting, t('product.cuttingMark')) : <span className="text-sand-400">{t('admin.fields.noName')}</span>}
+            {fullName?.trim() ? markName(fullName, shownTags) : <span className="text-sand-400">{t('admin.fields.noName')}</span>}
           </h1>
           {errors.name?.uk && <p className="mt-1 text-sm text-red-700">{t(errors.name.uk.message ?? 'errors.required')}</p>}
         </div>
-        {/* Іконки праворуч від назви — у тому ж порядку, що й у списку товарів: показати, у продажу, на головну, до списку, вимкнути, видалити */}
+        {/* Іконки праворуч від назви — у тому ж порядку, що й скрізь: копіювати, показати, у продажу, на головну, до списку, живець, вимкнути, видалити */}
         <div className="flex w-full gap-1.5 max-sm:[&>*]:flex-1 max-sm:[&>span>button]:w-full sm:w-auto sm:flex-wrap">
+          {fullName && <CopyName name={fullName} boxed className="!h-11 !w-11" />}
           <FlagButton
             on={!!isActive}
             onClick={() => flip('isActive')}
@@ -440,21 +447,28 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
           />
           {product && <HomePin product={product} name={product.name.uk} className="!h-11 !w-11" compact />}
           {product && <ListButton product={product} name={product.name.uk} big />}
-          {isPlant && (
-            <button
-              type="button"
-              onClick={flipCutting}
-              disabled={toggleCutting.isPending}
-              aria-pressed={isCutting}
-              title={t(isCutting ? 'admin.cuttingOff' : 'admin.cuttingOn', { name: fullName || '' })}
-              aria-label={t(isCutting ? 'admin.cuttingOff' : 'admin.cuttingOn', { name: fullName || '' })}
-              className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 transition-colors disabled:opacity-50 ${
-                isCutting ? 'border-[#c2603a] bg-[#c2603a] text-sand-50 hover:opacity-90' : 'border-sand-700 text-sand-700 hover:border-[#c2603a] hover:text-[#c2603a]'
-              }`}
-            >
-              <Scissors {...ICON} />
-            </button>
-          )}
+          {isPlant &&
+            KIND_TAGS.map((kind) => {
+              const on = shownTags.includes(kind)
+              const Icon = KIND_ICONS[kind]
+              const label = t(on ? `admin.${kind}Off` : `admin.${kind}On`, { name: fullName || '' })
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => flipKind(kind)}
+                  disabled={toggleKind.isPending}
+                  aria-pressed={on}
+                  title={label}
+                  aria-label={label}
+                  className={`flex h-11 w-11 items-center justify-center rounded-xl border-2 transition-colors disabled:opacity-50 ${
+                    on ? KIND_ON[kind] : `border-sand-700 text-sand-700 ${KIND_HOVER[kind]}`
+                  }`}
+                >
+                  <Icon {...ICON} />
+                </button>
+              )
+            })}
           {product && <DisableButton product={product} name={product.name.uk} big onDone={(active) => { setValue('isActive', active); resetField('isActive', { defaultValue: active }) }} />}
           {product && (
             <button
@@ -574,13 +588,13 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
             error={err(errors.name?.uk?.message)}
           />
         )}
-        {categoryTags.some((tag) => tag !== 'cutting') && (
+        {categoryTags.some((tag) => !isKind(tag)) && (
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-sand-700">{t('admin.fields.tags')}</legend>
             {/* П'ять тегів рослини — в один рядок на всю ширину: кожен розтягується, скільки є місця */}
             <div className="flex flex-wrap gap-1.5">
-              {/* Живець — не тут, а ножицями біля назви вгорі */}
-              {categoryTags.filter((tag) => tag !== 'cutting').map((tag) => (
+              {/* Живець і дітка — не тут, а іконками біля назви вгорі */}
+              {categoryTags.filter((tag) => !isKind(tag)).map((tag) => (
                 <label
                   key={tag}
                   className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-transparent px-2 text-[13px] font-bold whitespace-nowrap has-checked:border-brand-600 ${TAG_STYLES[tag]}`}
@@ -699,7 +713,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
 
       <div className="order-first space-y-4 lg:order-none lg:col-start-2 lg:row-start-1">
       <Section title={t('admin.fields.photos')}>
-        <ImagesEditor images={images} onChange={setImages} onUploadingChange={setUploading} cuttingPhoto={cuttingPhoto} onCuttingPhoto={setCuttingPhoto} />
+        <ImagesEditor images={images} onChange={setImages} onUploadingChange={setUploading} kindPhotos={kindPhotos} onKindPhoto={(kind, url) => setKindPhotos((p) => ({ ...p, [kind]: url }))} />
       </Section>
 
       <Section title={t('admin.price')}>

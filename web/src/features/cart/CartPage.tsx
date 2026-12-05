@@ -1,6 +1,6 @@
 import { ArrowRight, Gift, Info, Trash } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { withCuttingMark } from '../../lib/plantName'
+import { KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
 import { ICON } from '../../shared/icon'
 import { BONUS_RATE } from '../account/api'
 import { useAuth } from '../auth/authStore'
@@ -10,11 +10,12 @@ import { formatPrice, pick } from '../../lib/format'
 import { MIN_ORDER } from '../../lib/shop'
 import { PageTitle, ProductImage } from '../../shared/ui'
 import { CartChanges } from './CartChanges'
-import { selectTotal, useCart } from './cartStore'
+import { itemKinds, selectTotal, useCart } from './cartStore'
 import { useCartSync } from './useCartSync'
 
 export function CartPage() {
   const { t } = useTranslation()
+  const markName = useMarkName()
   const lang = useLang()
   const { items, setQty, remove } = useCart()
   const total = useCart(selectTotal)
@@ -56,7 +57,7 @@ export function CartPage() {
 
               <div className="min-w-0">
                 <Link to={`/product/${item.slug}`} className="line-clamp-2 leading-snug font-bold hover:text-brand-600">
-                  {withCuttingMark(name, item.cutting, t('product.cuttingMark'))}
+                  {markName(name, itemKinds(item))}
                 </Link>
                 <p className="mt-0.5 text-sm text-sand-700">{t('cart.perItem', { price: formatPrice(item.price, lang) })}</p>
               </div>
@@ -94,15 +95,15 @@ export function CartPage() {
                   {formatPrice(item.price * item.qty, lang)}
                 </span>
               </div>
-              {/* Живець — нагадуємо ще раз перед оформленням, що це одна маленька рослинка без коріння */}
-              {item.cutting && (
-                <p className="col-span-2 flex gap-2 rounded-xl bg-sunset-100/70 px-3 py-2 text-xs leading-relaxed text-ink">
-                  <Info size={15} strokeWidth={2.4} className="mt-px shrink-0 text-sunset-600" aria-hidden />
+              {/* Живець чи дітка — нагадуємо ще раз перед оформленням, що це одна маленька рослинка */}
+              {kindsOf(itemKinds(item)).map((kind) => (
+                <p key={kind} className={`col-span-2 flex gap-2 rounded-xl px-3 py-2 text-xs leading-relaxed text-ink ${KIND_NOTE[kind].box}`}>
+                  <Info size={15} strokeWidth={2.4} className={`mt-px shrink-0 ${KIND_NOTE[kind].icon}`} aria-hidden />
                   <span>
-                    <strong>{t('tags.cutting')}:</strong> {t('cart.cuttingNote', { count: item.qty })}
+                    <strong>{t(`tags.${kind}`)}:</strong> {t(`cart.${kind}Note`, { count: item.qty })}
                   </span>
                 </p>
-              )}
+              ))}
             </li>
           )
         })}

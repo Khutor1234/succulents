@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight, Scissors, X, ZoomIn } from 'lucide-react'
+import { ChevronLeft, ChevronRight, X, ZoomIn } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent, type TouchEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { imageUrl } from '../../firebase/config'
+import { KIND_BG, KIND_ICONS } from '../../shared/kinds'
 import { ProductImage, SmallImage } from '../../shared/ui'
 
 /** На скільки наближати фото під курсором і в перегляді. */
@@ -13,8 +14,10 @@ const ZOOM = 2.2
  * - натиснули — фото відкривається на весь екран: гортання стрілками, свайпом чи клавішами, мініатюри внизу;
  * - кілька фото — мініатюри під основним фото.
  */
-export function ProductGallery({ images, alt, cuttingPhoto }: { images: string[]; alt: string; cuttingPhoto?: string }) {
+export function ProductGallery({ images, alt, cuttingPhoto, babyPhoto }: { images: string[]; alt: string; cuttingPhoto?: string; babyPhoto?: string }) {
   const { t } = useTranslation()
+  // Фото живця чи дітки — з підписом, щоб не сплутати з дорослою рослиною
+  const kindOf = (url: string) => (cuttingPhoto && url === cuttingPhoto ? 'cutting' : babyPhoto && url === babyPhoto ? 'baby' : null)
   const [active, setActive] = useState(0)
   const [viewing, setViewing] = useState<number | null>(null)
   const [origin, setOrigin] = useState<string | null>(null)
@@ -61,13 +64,17 @@ export function ProductGallery({ images, alt, cuttingPhoto }: { images: string[]
           className="aspect-square w-full object-cover transition-transform duration-200 ease-out"
           style={origin ? { transform: `scale(${ZOOM})`, transformOrigin: origin } : undefined}
         />
-        {/* Фото живця — з підписом, щоб не сплутати з дорослою рослиною */}
-        {cuttingPhoto && images[current] === cuttingPhoto && (
-          <span className="pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-sunset-600 px-3 py-1 text-sm font-bold text-sand-50 shadow">
-            <Scissors size={15} strokeWidth={2.5} aria-hidden />
-            {t('product.cuttingPhoto')}
-          </span>
-        )}
+        {(() => {
+          const kind = kindOf(images[current])
+          if (!kind) return null
+          const Icon = KIND_ICONS[kind]
+          return (
+            <span className={`pointer-events-none absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-bold text-sand-50 shadow ${KIND_BG[kind]}`}>
+              <Icon size={15} strokeWidth={2.5} aria-hidden />
+              {t(`product.${kind}Photo`)}
+            </span>
+          )
+        })()}
         <span className="pointer-events-none absolute right-3 bottom-3 flex h-10 w-10 items-center justify-center rounded-full bg-sand-50/85 text-ink opacity-80 shadow transition-opacity group-hover:opacity-0">
           <ZoomIn size={18} strokeWidth={2.25} aria-hidden />
         </span>
@@ -87,11 +94,16 @@ export function ProductGallery({ images, alt, cuttingPhoto }: { images: string[]
               }`}
             >
               <SmallImage src={url} alt="" className="h-full w-full object-cover" />
-              {url === cuttingPhoto && (
-                <span className="absolute inset-x-0 bottom-0 flex justify-center bg-sunset-600/90 py-0.5 text-sand-50" title={t('product.cuttingPhoto')}>
-                  <Scissors size={11} strokeWidth={3} aria-hidden />
-                </span>
-              )}
+              {(() => {
+                const kind = kindOf(url)
+                if (!kind) return null
+                const Icon = KIND_ICONS[kind]
+                return (
+                  <span className={`absolute inset-x-0 bottom-0 flex justify-center py-0.5 text-sand-50 opacity-90 ${KIND_BG[kind]}`} title={t(`product.${kind}Photo`)}>
+                    <Icon size={11} strokeWidth={3} aria-hidden />
+                  </span>
+                )
+              })()}
             </button>
           ))}
         </div>

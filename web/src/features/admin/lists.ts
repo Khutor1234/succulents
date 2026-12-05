@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import { useAuth } from '../auth/authStore'
 
 /**
  * Робочі списки продавця («Перевірити кількість», «Пересадити»…): у список додають рослини кнопкою на картці,
  * а в «Товари → Списки» видно, що з чим зробити, і можна відмічати зроблене. Покупці їх не бачать (лише продавець у Rules).
- * sellerLists/{id}: name, items — id товарів у порядку додавання, done — id уже зроблених.
+ * sellerLists/{id}: name, items — id товарів у порядку додавання, done — id уже зроблених,
+ * order — місце списку (продавець перетягує плашки довгим натисканням); без нього — у порядку створення, після впорядкованих.
  */
 export interface SellerList {
   id: string
@@ -14,6 +15,7 @@ export interface SellerList {
   items: string[]
   done: string[]
   createdAt: number
+  order?: number
 }
 
 const KEY = ['admin', 'sellerLists']
@@ -23,7 +25,7 @@ export function useSellerLists() {
   return useQuery({
     queryKey: KEY,
     enabled: isSeller,
-    queryFn: async () =>
+    queryFn: async (): Promise<SellerList[]> =>
       (await getDocs(collection(db, 'sellerLists'))).docs
         .map((d) => {
           const x = d.data()
@@ -33,9 +35,25 @@ export function useSellerLists() {
             items: (x.items ?? []) as string[],
             done: (x.done ?? []) as string[],
             createdAt: x.createdAt?.toMillis?.() ?? Date.now(),
+            order: typeof x.order === 'number' ? x.order : undefined,
           }
         })
-        .sort((a, b) => a.createdAt - b.createdAt),
+        .sort(byOrder),
+  })
+}
+
+const byOrder = (a: SellerList, b: SellerList) => (a.order ?? Infinity) - (b.order ?? Infinity) || a.createdAt - b.createdAt
+
+/** Новий порядок списків (id у потрібному порядку) — після перетягування плашок. */
+export function useReorderLists() {
+  const edit = useEditLists()
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      const batch = writeBatch(db)
+      ids.forEach((id, i) => batch.update(doc(db, 'sellerLists', id), { order: i }))
+      await batch.commit()
+    },
+    onMutate: (ids) => edit((old) => old.map((l) => (ids.includes(l.id) ? { ...l, order: ids.indexOf(l.id) } : l)).sort(byOrder)),
   })
 }
 

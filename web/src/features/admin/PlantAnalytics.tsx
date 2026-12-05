@@ -94,6 +94,7 @@ export function PlantAnalytics() {
       states.forEach((s) => count(forms, s))
     }
     const cuttings = plants.filter((p) => p.tags?.includes('cutting')).length
+    const babies = plants.filter((p) => p.tags?.includes('baby')).length
 
     const origins = new Map<string, number>()
     plants.forEach((p) => count(origins, originOf(p) ?? 'unknown'))
@@ -214,6 +215,7 @@ export function PlantAnalytics() {
       plain: plainCount,
       doubleForm,
       cuttings,
+      babies,
       origins,
       genera: top(genera, 10),
       generaCount: genera.size,
@@ -334,11 +336,12 @@ export function PlantAnalytics() {
                   { key: 'plain', label: t('plantStats.plain'), value: stats.plain, text: `${stats.plain} · ${pct(stats.plain)}%` },
                 ]}
               />
-              {(stats.doubleForm > 0 || stats.cuttings > 0) && (
+              {(stats.doubleForm > 0 || stats.cuttings > 0 || stats.babies > 0) && (
                 <p className="mt-3 text-xs text-sand-700">
                   {[
                     stats.doubleForm > 0 && t('plantStats.doubleForm', { count: stats.doubleForm }),
                     stats.cuttings > 0 && t('plantStats.cuttings', { count: stats.cuttings }),
+                    stats.babies > 0 && t('plantStats.babies', { count: stats.babies }),
                   ]
                     .filter(Boolean)
                     .join(' · ')}
