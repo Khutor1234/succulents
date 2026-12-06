@@ -167,7 +167,7 @@ export function ProductListPage() {
 
 /**
  * Рядок товару з усіма кнопками продавця. Той самий рядок — і в «Товари → Списки»: там `lead` — галочка «зроблено»
- * перед фото, `trail` — «прибрати зі списку» в кінці, `done` — зроблене блідіше й закреслене.
+ * перед фото, `trail` — «прибрати зі списку» останньою іконкою, `done` — зроблене блідіше й закреслене.
  */
 export function Row({ product, lead, trail, done = false }: { product: Product; lead?: ReactNode; trail?: ReactNode; done?: boolean }) {
   const { t } = useTranslation()
@@ -215,12 +215,11 @@ export function Row({ product, lead, trail, done = false }: { product: Product; 
             <SellerStock product={product} compact />
           </div>
         </div>
-        {trail}
       </div>
       {/* Іконки: на телефоні — окремим рядком на всю ширину, квадратні й однакові, як на картці в каталозі; на комп'ютері — як були */}
       <div
         // Телефон: сітка з однаковими колонками — кожна кнопка рівно однієї ширини
-        style={{ gridTemplateColumns: `repeat(${product.category === PLANT_CATEGORY ? 10 : 8}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: `repeat(${(product.category === PLANT_CATEGORY ? 10 : 8) + (trail ? 1 : 0)}, minmax(0, 1fr))` }}
         className="grid w-full items-center gap-1 max-sm:[&>*]:w-full max-sm:[&>*]:aspect-square max-sm:[&>*]:!h-auto max-sm:[&>*]:max-w-11 max-sm:[&>*]:justify-self-center max-sm:[&>span>button]:!h-full max-sm:[&>span>button]:!w-full max-sm:[&>*]:!rounded-[30%] max-sm:[&>span>button]:!rounded-[30%] max-sm:[&_svg]:!size-[45%] sm:flex sm:w-auto sm:gap-1">
         {/* Порядок кнопок — однаковий скрізь (картка, сторінка товару, форма): копіювати … вимкнути, редагувати, видалити */}
         <CopyName name={name} boxed />
@@ -240,6 +239,8 @@ export function Row({ product, lead, trail, done = false }: { product: Product; 
           <Pencil size={18} strokeWidth={2.25} aria-hidden />
         </Link>
         <DeleteButton product={product} name={name} compact />
+        {/* У списках — «прибрати зі списку», останньою іконкою */}
+        {trail}
       </div>
     </li>
   )

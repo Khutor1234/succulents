@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
 import type { Product } from '../../lib/types'
 import { useAllProducts } from './api'
 import { Row } from './ProductListPage'
@@ -11,11 +12,26 @@ import { useClearDone, useCreateList, useDeleteList, useRenameList, useReorderLi
  * під ними — рослини вибраного списку: відмітити «зроблено», прибрати зі списку, відкрити рослину.
  * Рослини додають у список кнопкою на картці (у магазині, у списку товарів, на сторінці товару, у формі).
  */
+const PICKED_KEY = 'succulents.pickedList'
+
 export function ListsPage() {
   const { t } = useTranslation()
   const { data: lists = [], isLoading } = useSellerLists()
   const create = useCreateList()
-  const [picked, setPicked] = useState('')
+  // Вибраний список — в адресі (?list=…) і в пам'яті браузера: «Назад» чи перезавантаження лишають той самий список
+  const [params, setParams] = useSearchParams()
+  const picked = params.get('list') ?? localStorage.getItem(PICKED_KEY) ?? ''
+  function setPicked(id: string) {
+    localStorage.setItem(PICKED_KEY, id)
+    setParams(
+      (p) => {
+        const next = new URLSearchParams(p)
+        next.set('list', id)
+        return next
+      },
+      { replace: true },
+    )
+  }
   const [newName, setNewName] = useState('')
   const current = lists.find((l) => l.id === picked) ?? lists[0]
   const reorder = useReorderLists()
@@ -248,7 +264,7 @@ function Item({ product, done, onDone, onRemove }: { product?: Product; done: bo
       onClick={onRemove}
       aria-label={t('admin.lists.remove')}
       title={t('admin.lists.remove')}
-      className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-xl text-sand-700 hover:bg-sand-200 sm:self-center"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 border-sand-300 text-sand-700 hover:border-red-700 hover:text-red-700"
     >
       <X size={18} strokeWidth={2.25} aria-hidden />
     </button>
