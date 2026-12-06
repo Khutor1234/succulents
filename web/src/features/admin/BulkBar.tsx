@@ -8,9 +8,11 @@ import { parseForms, withForms } from '../../lib/plantName'
 import { NAME_TAGS, PLANT_CATEGORY, PLANT_TAGS, type PlantTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { isProductQuery } from './api'
+import { trashInBatch } from './trash'
 
 /** Firestore приймає до 500 записів за раз — ділимо з запасом. */
-const CHUNK = 400
+// Видалення — два записи на товар (копія у «Видалені» + видалення), а Firestore приймає до 500 за раз
+const CHUNK = 200
 
 type Action =
   | { kind: 'tag'; tag: PlantTag; add: boolean }
@@ -53,6 +55,7 @@ function useBulk() {
         for (const p of products.slice(i, i + CHUNK)) {
           const ref = doc(db, 'products', p.id)
           if (action.kind === 'delete') {
+            await trashInBatch(batch, p.id)
             batch.delete(ref)
             done++
             continue

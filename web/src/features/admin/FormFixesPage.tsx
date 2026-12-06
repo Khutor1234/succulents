@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
-import { FileSpreadsheet, SearchCheck, Sparkles, Wand2 } from 'lucide-react'
+import { ArchiveRestore, FileSpreadsheet, SearchCheck, Sparkles, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { db } from '../../firebase/config'
 import { Button, SmallImage } from '../../shared/ui'
 import { useAllProducts, useOriginChecks } from './api'
+import { DeletedTab } from './DeletedTab'
 import { FixesTab } from './FixesTab'
 import { useFixPlan } from './allFixes'
 import { ImportPage } from './ImportPage'
@@ -33,18 +34,19 @@ export function useApplyFixes<T extends { id: string }>(patch: (fix: T) => Recor
   })
 }
 
-const TABS = ['import', 'fixes', 'origins'] as const
+const TABS = ['import', 'fixes', 'origins', 'deleted'] as const
 /** Колишні вкладки, тепер — одна «Виправлення» */
 const OLD_TABS = ['forms', 'names', 'cultivars']
 type Tab = (typeof TABS)[number]
-const TAB_ICONS = { import: FileSpreadsheet, fixes: Wand2, origins: SearchCheck }
+const TAB_ICONS = { import: FileSpreadsheet, fixes: Wand2, origins: SearchCheck, deleted: ArchiveRestore }
 
 /**
  * /admin/tools — «Інструменти»: зміни одразу в багатьох товарах, вкладки (?tab=…):
  * - «Імпорт з таблиці» (ImportPage.tsx) — перша, без параметра;
  * - «Виправлення» (fixes, FixesTab.tsx): усі правила разом — форми, селекціонер, інші назви, назви батьків, походження,
  *   культивари й лапки (колишні вкладки forms / names / cultivars ведуть сюди);
- * - «Перевірка походження» (origins, OriginCheckPage.tsx) — звірка з довідковими сайтами.
+ * - «Перевірка походження» (origins, OriginCheckPage.tsx) — звірка з довідковими сайтами;
+ * - «Видалені» (deleted, DeletedTab.tsx) — видалені за тиждень товари, кнопка «Відновити».
  * Спершу список «було → стане», кожен рядок можна зняти галочкою; записується лише після «Застосувати».
  */
 export function FormFixesPage() {
@@ -84,6 +86,8 @@ export function FormFixesPage() {
       {/* key: при перемиканні вкладок галочки й повідомлення «Готово» починаються заново */}
       {tab === 'import' ? (
         <ImportPage key="import" />
+      ) : tab === 'deleted' ? (
+        <DeletedTab key="deleted" />
       ) : tab === 'origins' ? (
         <OriginsTab key="origins" />
       ) : (

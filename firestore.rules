@@ -119,6 +119,11 @@ service cloud.firestore {
       allow read, write: if isSeller();
     }
 
+    // «Інструменти → Видалені»: копія видаленого товару на тиждень, щоб можна було відновити
+    match /deletedProducts/{id} {
+      allow read, write: if isSeller();
+    }
+
     // Службові документи (лічильник номерів замовлень тощо) — тільки для Functions.
     match /counters/{id} {
       allow read, write: if false;

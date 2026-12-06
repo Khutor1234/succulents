@@ -20,6 +20,7 @@ import {
   where,
 } from 'firebase/firestore'
 import { db } from '../../firebase/config'
+import { trashInBatch } from './trash'
 import type { Order, OrderStatus, Product } from '../../lib/types'
 import type { KindTag } from '../../lib/plants'
 import { notDisabled, withKnownTags } from '../catalog/api'
@@ -209,14 +210,22 @@ export function useToggleKind() {
 }
 
 /**
- * Видаляє товар назавжди. Фото у сховищі не чіпаємо: на них посилаються вже оформлені замовлення
- * (в історії покупця й в адмінці вони мають лишитися з картинкою).
+ * Видаляє товар. Копія тиждень лежить в «Інструменти → Видалені» (trash.ts) — звідти його можна відновити.
+ * Фото у сховищі не чіпаємо: на них посилаються замовлення й копія у «Видалених».
  */
 export function useDeleteProduct() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (id: string) => deleteDoc(doc(db, 'products', id)),
-    onSuccess: (_, id) => patchProduct(queryClient, id, null),
+    mutationFn: async (id: string) => {
+      const batch = writeBatch(db)
+      await trashInBatch(batch, id)
+      batch.delete(doc(db, 'products', id))
+      await batch.commit()
+    },
+    onSuccess: (_, id) => {
+      patchProduct(queryClient, id, null)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'deletedProducts'] })
+    },
   })
 }
 
