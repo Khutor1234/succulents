@@ -54,6 +54,13 @@ interface TgUpdate {
 }
 
 const db = () => getFirestore()
+const settings = () => db().collection('tgSettings').doc('main')
+
+/** Замовлення, для якого продавець зараз шле фото (після «Фото й попросити підтвердити»); забуваємо через 3 години */
+async function photosFor(): Promise<string | null> {
+  const v = (await settings().get()).data()?.photosFor as { orderId: string; at: number } | undefined
+  return v && Date.now() - v.at < 3 * 3600_000 ? v.orderId : null
+}
 const orders = () => db().collection('orders')
 
 export const telegramBot = onRequest({ secrets: TELEGRAM_SECRETS, invoker: 'public' }, async (req, res) => {
@@ -101,6 +108,7 @@ async function onMessage(msg: TgMessage) {
 const SELLER_HELP = [
   '🌵 Як працювати з замовленнями:',
   '• Нове замовлення приходить сюди з усією інформацією й кнопками наступного кроку.',
+  '• «📸 Фото й попросити підтвердити» — бот попросить надіслати фото рослин просто сюди (можна кілька разом), потім натисніть «Готово» — покупець отримає кнопки «Так, підтверджую» / «Маю питання».',
   '• Щоб написати покупцю — відповідайте (Reply) на повідомлення замовлення: текст, фото, кілька фото разом — усе піде йому.',
   '• Номер ТТН (14 цифр) відповіддю на замовлення — замовлення стане «Відправлене», покупець отримає номер і посилання на відстеження.',
   '• Питання покупця приходять сюди з номером замовлення — відповідайте на них так само (Reply).',
@@ -131,6 +139,12 @@ async function onSellerMessage(msg: TgMessage) {
 
   const reply = msg.reply_to_message
   if (!reply) {
+    // Після «Фото й попросити підтвердити» фото (і текст) можна слати просто в чат — без Reply
+    const waiting = await photosFor()
+    if (waiting) {
+      const order = await loadOrder(waiting)
+      if (order) return relayToCustomer(msg, waiting, order)
+    }
     await send(seller, 'Щоб написати покупцю, відповідайте (Reply) на повідомлення його замовлення.\n\n' + SELLER_HELP)
     return
   }
@@ -160,6 +174,12 @@ async function onSellerMessage(msg: TgMessage) {
     return
   }
 
+  return relayToCustomer(msg, orderId, order)
+}
+
+/** Повідомлення продавця (текст, фото) — копією покупцю */
+async function relayToCustomer(msg: TgMessage, orderId: string, order: TgOrder) {
+  const seller = sellerChat()
   const chatId = order.telegram?.chatId
   if (!chatId) {
     await send(seller, `📵 Покупець ${order.number} ще не підписаний на бота — напишіть йому на ${escapeHtml(order.delivery.phone)}.`, undefined, msg.message_id)
@@ -239,11 +259,29 @@ async function onSellerButton(action: string, orderId: string, order: TgOrder, r
   switch (action) {
     case 'ask': {
       if (!customer) return answer('Покупець ще не підписаний на бота — напишіть йому на телефон')
+      await settings().set({ photosFor: { orderId, at: Date.now() } }, { merge: true })
+      await sendSeller(
+        orderId,
+        `📸 Надішліть фото рослин для <b>${order.number}</b> просто сюди (можна кілька разом, можна з підписом) — вони підуть покупцю.\nКоли все надіслали — натисніть «Готово».`,
+        [[{ text: '✅ Готово — попросити підтвердити', callback_data: `s:askSend:${orderId}` }], [{ text: '↩️ Скасувати', callback_data: `s:askCancel:${orderId}` }]],
+        order.telegram?.sellerMsgId,
+      )
+      return answer('Чекаю на фото')
+    }
+    case 'askCancel':
+      await settings().set({ photosFor: FieldValue.delete() }, { merge: true })
+      if (messageId) await quietly(tg('editMessageText', { chat_id: sellerChat(), message_id: messageId, text: 'Добре, фото не надсилаємо.' }))
+      return answer()
+    case 'askSend': {
+      if (!customer) return answer('Покупець ще не підписаний на бота')
+      await settings().set({ photosFor: FieldValue.delete() }, { merge: true })
+      if (messageId) await quietly(tg('editMessageReplyMarkup', { chat_id: sellerChat(), message_id: messageId, reply_markup: { inline_keyboard: [] } }))
       await send(customer, `🌿 Подивіться, будь ласка, фото рослин вище. Усе підходить — оформлюємо замовлення ${order.number}?`, [
         [{ text: '✅ Так, підтверджую', callback_data: `c:ok:${orderId}` }],
         [{ text: '💬 Маю питання', callback_data: `c:q:${orderId}` }],
       ])
-      return answer('Покупцю надіслано питання з кнопками')
+      await send(sellerChat(), `🙋 Покупця ${order.number} попросили підтвердити замовлення. Щойно він натисне — напишу.`)
+      return answer('Покупцю надіслано')
     }
     case 'confirm':
       if (order.status !== 'new') return answer('Замовлення вже не нове')

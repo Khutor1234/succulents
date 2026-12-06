@@ -164,7 +164,7 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
   const cancel = b('❌ Скасувати', 'cancel')
   switch (order.status) {
     case 'new':
-      return [[b('🙋 Попросити підтвердити', 'ask')], [b('✅ Підтвердити й надіслати реквізити', 'confirm')], [cancel]]
+      return [[b('📸 Фото й попросити підтвердити', 'ask')], [b('✅ Підтвердити й надіслати реквізити', 'confirm')], [cancel]]
     case 'confirmed':
       return order.payment.paid
         ? [[b(order.delivery.taxi ? '🚕 Відправлено таксі' : '🚚 Відправлено (без ТТН)', 'ship')], [cancel]]
