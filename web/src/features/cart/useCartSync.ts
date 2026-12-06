@@ -5,6 +5,7 @@ import { db } from '../../firebase/config'
 import type { Product } from '../../lib/types'
 import { forBuyer } from '../catalog/api'
 import { useCategories } from '../catalog/categories'
+import { cartPhoto } from '../../shared/kinds'
 import { useCart } from './cartStore'
 
 /** Що змінилось у кошику після звірки з магазином — щоб пояснити покупцю. */
@@ -62,7 +63,7 @@ export function useCartSync() {
         found.push({ kind: 'gone', name })
         return []
       }
-      const updated = { ...item, price: p.price, maxQty: p.stock, name: p.name, image: p.images?.[0] ?? item.image, cutting: p.tags?.includes('cutting') ?? false, baby: p.tags?.includes('baby') ?? false }
+      const updated = { ...item, price: p.price, maxQty: p.stock, name: p.name, image: cartPhoto(p) ?? item.image, cutting: p.tags?.includes('cutting') ?? false, baby: p.tags?.includes('baby') ?? false }
       if (p.price !== item.price) found.push({ kind: 'price', name, from: item.price, to: p.price })
       if (item.qty > p.stock) {
         found.push({ kind: 'less', name, left: p.stock })
