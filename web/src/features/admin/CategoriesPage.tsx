@@ -1,3 +1,4 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { slugify } from '../../lib/slug'
@@ -60,6 +61,16 @@ export function CategoriesPage() {
     setAddError(null)
   }
 
+  const lastVisible = items.filter((c) => c.visible).length === 1
+
+  // Око — одразу зберігає (разом з іншими незбереженими змінами, якщо вони є)
+  async function toggleVisible(index: number) {
+    const next = items.map((c, i) => (i === index ? { ...c, visible: !c.visible } : c))
+    if (next.every((c) => !c.visible) || next.some((c) => !c.name.trim())) return
+    await save.mutateAsync(next.map((c) => ({ ...c, name: c.name.trim() })))
+    setDraft(null)
+  }
+
   async function onSave() {
     await save.mutateAsync(items.map((c) => ({ ...c, name: c.name.trim() })))
     setDraft(null)
@@ -79,20 +90,32 @@ export function CategoriesPage() {
               key={c.id}
               className={`flex flex-wrap items-center gap-3 rounded-2xl border-2 p-3 ${c.visible ? 'border-sand-200 bg-sand-50' : 'border-dashed border-sand-300 bg-sand-100'}`}
             >
-              <input
-                type="checkbox"
-                checked={c.visible}
-                onChange={() => patch(i, { visible: !c.visible })}
-                className="h-5 w-5 shrink-0 accent-brand-600"
-                aria-label={`${t('admin.categoryShown')}: ${c.name}`}
-              />
+              {/* Око — як у товарів: зафарбоване — показано покупцям. Зберігається одразу */}
+              <button
+                type="button"
+                onClick={() => void toggleVisible(i)}
+                disabled={save.isPending || (c.visible && lastVisible)}
+                aria-pressed={c.visible}
+                aria-label={t(c.visible ? 'admin.hideCategory' : 'admin.showCategory', { name: c.name })}
+                title={
+                  c.visible && lastVisible ? t('admin.lastVisibleCategory') : t(c.visible ? 'admin.hideCategory' : 'admin.showCategory', { name: c.name })
+                }
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border-2 transition-colors disabled:opacity-40 ${
+                  c.visible ? 'border-brand-600 bg-brand-600 text-sand-50 hover:bg-brand-700' : 'border-sand-300 text-sand-700 hover:border-brand-600'
+                }`}
+              >
+                {c.visible ? <Eye size={18} strokeWidth={2.25} aria-hidden /> : <EyeOff size={18} strokeWidth={2.25} aria-hidden />}
+              </button>
               <input
                 value={c.name}
                 onChange={(e) => patch(i, { name: e.target.value })}
                 aria-label={t('admin.categoryName')}
-                className={`min-h-11 min-w-0 flex-1 rounded-xl border-2 border-transparent bg-transparent px-2 font-bold hover:border-sand-200 focus:border-brand-500 focus:bg-sand-50 focus:outline-none ${c.visible ? '' : 'text-sand-700'}`}
+                className={`min-h-11 min-w-0 flex-1 rounded-xl border-2 border-transparent bg-transparent px-2 font-bold max-sm:basis-[calc(100%-3.5rem)] hover:border-sand-200 focus:border-brand-500 focus:bg-sand-50 focus:outline-none ${c.visible ? '' : 'text-sand-700'}`}
               />
-              <span className="text-sm whitespace-nowrap text-sand-700">{t('admin.productsCount', { count })}</span>
+              <span className="flex-1 text-sm whitespace-nowrap text-sand-700 max-sm:pl-14 sm:flex-none">
+                {t('admin.productsCount', { count })}
+                {!c.visible && <span className="block text-xs font-bold text-lavender-700">{t('admin.categoryHidden')}</span>}
+              </span>
               <div className="flex gap-1">
                 <IconButton label={`${t('admin.moveUp')}: ${c.name}`} disabled={i === 0} onClick={() => move(i, -1)}>
                   <path d="M12 19V5M5 12l7-7 7 7" />

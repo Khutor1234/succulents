@@ -145,18 +145,23 @@ function DesertIllustration() {
 }
 
 export function CategoryPills() {
-  const { visible, nameOf } = useCategories();
+  const { t } = useTranslation();
+  const { all, visible, nameOf, isVisible } = useCategories();
+  // Продавець бачить і приховані категорії — з пунктирною рамкою й закресленим оком
+  const seller = useAuth((s) => s.role === "seller");
+  const shown = seller ? all.map((c) => c.id) : visible;
   return (
     // Телефон: один рядок, що гортається пальцем убік (не три рядки кнопок над товарами); ширше — переноситься
     <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
-      {visible.map((c) => (
+      {shown.map((c) => (
         <NavLink
           key={c}
           to={`/c/${c}`}
           className={({ isActive }) =>
-            `shrink-0 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"}`
+            `inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"} ${isVisible(c) ? "" : "outline-2 -outline-offset-2 outline-lavender-400 outline-dashed"}`
           }
         >
+          {!isVisible(c) && <EyeOff size={16} strokeWidth={2.25} aria-label={t("product.hidden")} />}
           {nameOf(c)}
         </NavLink>
       ))}
@@ -402,7 +407,7 @@ export function HomePage() {
 export function CategoryPage() {
   const { t } = useTranslation();
   const { category } = useParams();
-  const { isVisible, nameOf, isLoading: settingsLoading } = useCategories();
+  const { isVisible, exists, nameOf, isLoading: settingsLoading } = useCategories();
   const realSeller = useAuth((s) => s.role === "seller");
   // Продавцю — перемикач «Як бачить покупець» (?view=buyer): сторінка точно така, як у покупця — лише показані рослини,
   // наявність без тих, що не продаються, звичайні картки (лише зі шпилькою «на головну»)
@@ -417,7 +422,7 @@ export function CategoryPage() {
   const products = useProducts(category ?? "", realSeller);
   const filters = usePlantFilters();
 
-  if (!category || (!settingsLoading && !isVisible(category)))
+  if (!category || (!settingsLoading && !isVisible(category) && !(realSeller && exists(category))))
     return <Navigate to="/" replace />;
 
   // «Як бачить покупець»: з даних продавця робимо покупцеву версію — те саме, що завантажив би покупець
