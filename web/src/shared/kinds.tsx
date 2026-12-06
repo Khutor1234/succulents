@@ -28,6 +28,9 @@ export const KIND_NOTE: Record<KindTag, { box: string; icon: string }> = {
 
 export const PHOTO_FIELD = { cutting: 'cuttingPhoto', baby: 'babyPhoto' } as const satisfies Record<KindTag, keyof Product>
 
+/** Чи є в товарі окреме фото живця / дітки */
+export const hasKindPhoto = (p: Pick<Product, 'tags' | 'cuttingPhoto' | 'babyPhoto'>) => kindsOf(p.tags).some((k) => !!p[PHOTO_FIELD[k]])
+
 /** Фото для кошика: у живця / дітки з окремим фото — саме воно (покупець купує його), інакше головне */
 export function cartPhoto(p: Pick<Product, 'tags' | 'images' | 'cuttingPhoto' | 'babyPhoto'>): string | undefined {
   const kind = kindsOf(p.tags).find((k) => p[PHOTO_FIELD[k]])
