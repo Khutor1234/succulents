@@ -218,3 +218,13 @@ body {
     padding-bottom: var(--bottom-nav-h);
   }
 }
+
+/* Усе, що можна натиснути, показує «руку» під курсором (Tailwind v4 для кнопок цього не робить) —
+   зокрема фото в статтях блогу, що відкриваються на весь екран, і рубрики над списком статей */
+@layer base {
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  label:has(input[type='checkbox'], input[type='radio']) {
+    cursor: pointer;
+  }
+}

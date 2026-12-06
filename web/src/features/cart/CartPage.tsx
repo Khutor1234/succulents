@@ -71,7 +71,7 @@ export function CartPage() {
                     </button>
                   ) : (
                     <button
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-red-600 text-sand-50 transition-colors hover:bg-red-500 active:scale-90 dark:text-white"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-2 border-red-700 text-red-700 transition-colors hover:bg-red-50 active:scale-90"
                       onClick={() => remove(item.productId)}
                       aria-label={`${t('cart.remove')}: ${name}`}
                       title={t('cart.remove')}
