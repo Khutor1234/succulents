@@ -291,6 +291,19 @@ export function Layout() {
           <Link to="/blog" className="font-bold text-sand-100 hover:underline dark:text-ink">
             {t('blog.title')}
           </Link>
+          <a
+            href="https://www.instagram.com/succulent__vibes/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 font-bold text-sand-100 hover:underline dark:text-ink"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden>
+              <rect x="2" y="2" width="20" height="20" rx="5" />
+              <circle cx="12" cy="12" r="4" />
+              <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" />
+            </svg>
+            {t('footer.instagram')}
+          </a>
           <span className="ml-auto">© {YEAR}</span>
         </div>
       </footer>
