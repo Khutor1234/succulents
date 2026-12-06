@@ -54,6 +54,7 @@ import {
   KindToggles,
   ProductGrid,
   SellerStock,
+  SELLER_ROW,
   VisibilityButton,
 } from "./ProductCard";
 import { ProductGallery } from "./ProductGallery";
@@ -644,8 +645,10 @@ export function ProductPage() {
           </h1>
           {/* Продавцю — ті самі швидкі кнопки, що й на картці: кількість, потім кнопки в тому самому порядку, що й скрізь */}
           {isSeller && (
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
-              <SellerStock product={product} compact />
+            <div className="mt-2 max-w-md">
+              {/* Кількість — окремим рядком, під нею всі кнопки одним рівним рядом (як на картці) */}
+              <SellerStock product={product} />
+              <div className={`mt-2.5 ${SELLER_ROW}`}>
               {/* Скопіювати назву — першою серед кнопок-іконок */}
               <CopyName name={name} boxed />
               <VisibilityButton product={product} name={name} compact />
@@ -675,6 +678,7 @@ export function ProductPage() {
                     : navigate(`/c/${product.category}`, { replace: true })
                 }
               />
+              </div>
             </div>
           )}
           <TagBadges tags={product.tags} className="mt-3" />

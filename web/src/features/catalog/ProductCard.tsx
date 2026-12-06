@@ -202,7 +202,7 @@ export function ProductCard({
       <div
         className={`mt-2.5 ${
           isSeller
-            ? 'grid auto-cols-fr grid-flow-col gap-1 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full [&>*]:!rounded-[30%] [&>span>button]:!rounded-[30%] [&_svg]:!size-[45%]'
+            ? SELLER_ROW
             : 'flex gap-2'
         }`}
       >
@@ -327,6 +327,14 @@ export function ProductGrid({
     </>
   )
 }
+
+/**
+ * Ряд кнопок продавця: квадратні, до 44 px, кожна посередині рівної колонки — однакові відстані, хоч 5 кнопок, хоч 10.
+ * Кути — у відсотках (30%): кнопка однаково заокруглена хоч на 24 px, хоч на 44 px; іконка — 45% кнопки.
+ * Той самий ряд — на картці й на сторінці товару.
+ */
+export const SELLER_ROW =
+  'grid auto-cols-fr grid-flow-col gap-1 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full [&>*]:!rounded-[30%] [&>span>button]:!rounded-[30%] [&_svg]:!size-[45%]'
 
 const rank = (p: Product) => (!p.isActive ? 2 : p.stock === 0 ? 1 : 0)
 

@@ -27,33 +27,40 @@ export function ListButton({ product, name, big = false, className = '' }: { pro
   useEffect(() => {
     if (!open) return
     const inside = (n: Node) => root.current?.contains(n) || menu.current?.contains(n)
-    const onDown = (e: MouseEvent) => !inside(e.target as Node) && setOpen(false)
+    const onDown = (e: Event) => !inside(e.target as Node) && setOpen(false)
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    // Меню стоїть на місці екрана — сторінку прокрутили (не саме меню) чи змінили розмір вікна — закриваємо
-    const onScroll = (e: Event) => !(e.target instanceof Node && menu.current?.contains(e.target)) && setOpen(false)
-    const close = () => setOpen(false)
+    // Сторінку прокрутили чи змінився розмір вікна — меню їде за кнопкою, а не закривається.
+    // На телефоні це важливо: натиснули поле «Новий список» — з'явилась клавіатура, вікно стало меншим і сторінка
+    // прокрутилась до поля; раніше меню від цього закривалось, і новий список неможливо було створити
+    const follow = (e: Event) => !(e.target instanceof Node && menu.current?.contains(e.target)) && place_()
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
-    window.addEventListener('scroll', onScroll, true)
-    window.addEventListener('resize', close)
+    window.addEventListener('scroll', follow, true)
+    window.addEventListener('resize', follow)
+    window.visualViewport?.addEventListener('resize', follow)
     return () => {
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('keydown', onKey)
-      window.removeEventListener('scroll', onScroll, true)
-      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', follow, true)
+      window.removeEventListener('resize', follow)
+      window.visualViewport?.removeEventListener('resize', follow)
     }
   }, [open])
 
-  function toggleOpen() {
-    // Меню — туди, де є місце: вгору, якщо кнопка внизу екрана; вліво, якщо біля правого краю
+  // Меню — туди, де є місце: вгору, якщо кнопка внизу екрана; по горизонталі — щоб меню (240 px) не вилазило за краї.
+  // Висота — видима частина екрана (visualViewport): на телефоні з клавіатурою вона менша за вікно
+  function place_() {
     const r = root.current?.getBoundingClientRect()
-    // По горизонталі — щоб меню (240 px) не вилазило за краї вузького екрана
-    if (r) {
-      const w = Math.min(240, window.innerWidth - 32)
-      const left = Math.min(Math.max(16, r.left), window.innerWidth - 16 - w)
-      const up = r.bottom + 320 > window.innerHeight && r.top > 320
-      setPlace(up ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 })
-    }
+    if (!r) return
+    const h = window.visualViewport?.height ?? window.innerHeight
+    const w = Math.min(240, window.innerWidth - 32)
+    const left = Math.min(Math.max(16, r.left), window.innerWidth - 16 - w)
+    const up = r.bottom + 320 > h && r.top > 320
+    setPlace(up ? { left, bottom: window.innerHeight - r.top + 6 } : { left, top: r.bottom + 6 })
+  }
+
+  function toggleOpen() {
+    place_()
     setOpen(!open)
   }
 
