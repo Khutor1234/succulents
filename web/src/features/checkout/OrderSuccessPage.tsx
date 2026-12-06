@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Send } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Link, useLocation, useParams } from "react-router";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
@@ -52,6 +53,20 @@ export function OrderSuccessPage() {
               <Send className="h-5 w-5" aria-hidden />
               {t("success.telegramButton")}
             </a>
+            {/* Те саме посилання QR-кодом — зручно, коли замовляли з комп’ютера, а Telegram на телефоні */}
+            <div className="mt-5 flex flex-col items-center gap-2">
+              <QRCodeSVG
+                value={`https://t.me/${TELEGRAM_BOT}?start=${telegram.key}`}
+                size={160}
+                marginSize={2}
+                bgColor="#ffffff"
+                fgColor="#1f2a1f"
+                className="rounded-xl"
+                role="img"
+                aria-label={t("success.telegramQr")}
+              />
+              <p className="text-xs text-sand-700">{t("success.telegramQr")}</p>
+            </div>
           </div>
         )}
         <Link
