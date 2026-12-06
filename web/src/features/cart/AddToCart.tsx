@@ -7,7 +7,7 @@ import { ICON } from '../../shared/icon'
 import { Button } from '../../shared/ui'
 import { useCart } from './cartStore'
 import { useCartToast } from './toastStore'
-import { cartPhoto, hasKindPhoto } from '../../shared/kinds'
+import { cartPhoto } from '../../shared/kinds'
 
 /**
  * Кнопка «У кошик». Якщо товар уже в кошику — замість неї лічильник «− 2 +». Мінус на одній штуці прибирає товар
@@ -40,7 +40,6 @@ export function AddToCart({ product, size = 'md' }: { product: Product; size?: '
       maxQty: product.stock,
       cutting: product.tags?.includes('cutting') ?? false,
       baby: product.tags?.includes('baby') ?? false,
-      kindPhoto: hasKindPhoto(product),
     })
     setBump((b) => b + 1)
     showToast({ productId: product.id, name: product.name, image: cartPhoto(product) })

@@ -95,8 +95,8 @@ export function CartPage() {
                   {formatPrice(item.price * item.qty, lang)}
                 </span>
               </div>
-              {/* Живець чи дітка — нагадуємо ще раз перед оформленням, що це одна маленька рослинка (крім тих, у кого показано їхнє власне фото) */}
-              {!item.kindPhoto && kindsOf(itemKinds(item)).map((kind) => (
+              {/* Живець чи дітка — нагадуємо ще раз перед оформленням, що це одна маленька рослинка */}
+              {kindsOf(itemKinds(item)).map((kind) => (
                 <p key={kind} className={`col-span-2 flex gap-2 rounded-xl px-3 py-2 text-xs leading-relaxed text-ink ${KIND_NOTE[kind].box}`}>
                   <Info size={15} strokeWidth={2.4} className={`mt-px shrink-0 ${KIND_NOTE[kind].icon}`} aria-hidden />
                   <span>
