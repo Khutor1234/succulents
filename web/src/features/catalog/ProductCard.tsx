@@ -35,10 +35,13 @@ export function ProductCard({
   product,
   index = 0,
   asBuyer = false,
+  plain = false,
 }: {
   product: Product
   index?: number
   asBuyer?: boolean
+  /** Без позначок живця / дітки: ні кругленького фото, ні «(живець)» у назві («Пов’язані рослини») */
+  plain?: boolean
 }) {
   const { t } = useTranslation()
   const lang = useLang()
@@ -53,7 +56,7 @@ export function ProductCard({
   // Фото живця — одне з фото товару; маленьким у куті показуємо, лише коли воно не головне
   // Кругле фото живця — лише коли товар позначено ножицями «Живець»; зняли позначку — фото лишається серед фото, але кружечка немає
   // Так само з діткою (тег 'baby', babyPhoto). Позначено обидва — показуємо живець
-  const kind = kindsOf(product.tags).find((k) => product[PHOTO_FIELD[k]])
+  const kind = plain ? undefined : kindsOf(product.tags).find((k) => product[PHOTO_FIELD[k]])
   const kindUrl = kind ? product[PHOTO_FIELD[kind]] : undefined
   const cuttingIndex = kindUrl ? product.images.indexOf(kindUrl) : -1
   const KindIcon = kind ? KIND_ICONS[kind] : Scissors
@@ -181,7 +184,7 @@ export function ProductCard({
         <div className="flex min-w-0 items-start gap-1">
           <h3 className="leading-snug font-bold">
             <Link to={`/product/${product.slug}`} className="hover:text-brand-600">
-              {markName(name, product.tags)}
+              {plain ? name : markName(name, product.tags)}
             </Link>
           </h3>
         </div>
