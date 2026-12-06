@@ -1,5 +1,5 @@
-import { Check, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Product } from '../../lib/types'
 import { useAllProducts } from './api'
@@ -18,8 +18,13 @@ export function ListsPage() {
   const [picked, setPicked] = useState('')
   const [newName, setNewName] = useState('')
   const current = lists.find((l) => l.id === picked) ?? lists[0]
-  const drag = useDragOrder(lists.map((l) => l.id))
-  const shown = drag.order ? drag.order.map((id) => lists.find((l) => l.id === id)).filter((l): l is SellerList => !!l) : lists
+  const reorder = useReorderLists()
+  // Порядок списків — кнопками біля назви вибраного списку (перетягування на телефоні працювало ненадійно)
+  function move(id: string, to: number) {
+    const ids = lists.map((l) => l.id).filter((x) => x !== id)
+    ids.splice(Math.max(0, Math.min(to, ids.length)), 0, id)
+    reorder.mutate(ids)
+  }
 
   async function createList() {
     const n = newName.trim()
@@ -32,20 +37,18 @@ export function ListsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        {shown.map((l) => {
+        {lists.map((l) => {
           const on = l.id === current?.id
           const left = l.items.filter((x) => !l.done.includes(x)).length
           return (
             <button
               key={l.id}
               type="button"
-              data-list-id={l.id}
-              {...drag.handlers(l.id)}
-              onClick={() => !drag.justDropped() && setPicked(l.id)}
+              onClick={() => setPicked(l.id)}
               aria-pressed={on}
-              className={`inline-flex min-h-10 items-center gap-2 rounded-full border-2 py-1.5 pr-1.5 pl-4 text-sm font-bold transition-[colors,transform,box-shadow] select-none [-webkit-touch-callout:none] ${
+              className={`inline-flex min-h-10 items-center gap-2 rounded-full border-2 py-1.5 pr-1.5 pl-4 text-sm font-bold transition-colors ${
                 on ? 'border-lavender-700 bg-lavender-700 text-sand-50' : 'border-sand-200 bg-sand-50 text-ink hover:border-lavender-700'
-              } ${drag.dragging === l.id ? 'relative z-10 scale-110 cursor-grabbing shadow-[0_10px_24px_-8px_rgba(43,33,24,0.45)]' : ''}`}
+              }`}
             >
               {l.name}
               <span
@@ -83,7 +86,6 @@ export function ListsPage() {
         </form>
       </div>
 
-      {lists.length > 1 && <p className="-mt-2 text-xs text-sand-700">{t('admin.lists.dragHint')}</p>}
       {isLoading && <p className="text-sand-700">{t('loading')}</p>}
       {!isLoading && lists.length === 0 && (
         <p className="flex items-start gap-2 rounded-2xl border-2 border-dashed border-sand-300 p-4 text-sm text-sand-700">
@@ -91,122 +93,20 @@ export function ListsPage() {
           {t('admin.lists.emptyAll')}
         </p>
       )}
-      {current && <ListView key={current.id} list={current} />}
+      {current && (
+        <ListView
+          key={current.id}
+          list={current}
+          index={lists.indexOf(current)}
+          count={lists.length}
+          onMove={(to) => move(current.id, to)}
+        />
+      )}
     </div>
   )
 }
 
-/**
- * Перетягування плашок списків: довге натискання (пальцем чи мишкою) — плашка «піднімається» й їде за пальцем,
- * сусідні розсуваються; відпустили — новий порядок зберігається. Звичайне натискання — як раніше, вибір списку.
- * Рушили пальцем до того, як плашка піднялась, — це прокрутка сторінки, перетягування не починається.
- */
-function useDragOrder(ids: string[]) {
-  const reorder = useReorderLists()
-  const [dragging, setDragging] = useState<string | null>(null)
-  const [order, setOrder] = useState<string[] | null>(null)
-  // Усе, що потрібно під час руху, — у ref: рух і відпускання слухаємо на всій сторінці (а не на плашці —
-  // плашка під пальцем переїжджає на інше місце, і браузер перестає слати їй події)
-  const st = useRef<{ press: { id: string; x: number; y: number; timer: ReturnType<typeof setTimeout> } | null; active: string | null; order: string[] | null; dropped: number }>({
-    press: null,
-    active: null,
-    order: null,
-    dropped: 0,
-  })
-  const idsRef = useRef(ids)
-  const save = useRef(reorder.mutate)
-  useEffect(() => {
-    idsRef.current = ids
-    save.current = reorder.mutate
-  })
-
-  useEffect(() => {
-    const s = st.current
-    const cancelPress = () => {
-      if (s.press) clearTimeout(s.press.timer)
-      s.press = null
-    }
-    const move = (e: { clientX: number; clientY: number }) => {
-      if (!s.active) {
-        // Рушили, поки плашка ще не піднялась, — це прокрутка, а не перетягування
-        if (s.press && Math.hypot(e.clientX - s.press.x, e.clientY - s.press.y) > 8) cancelPress()
-        return
-      }
-      const id = s.active
-      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-list-id]')?.dataset.listId
-      if (!over || over === id || !s.order) return
-      const next = s.order.filter((x) => x !== id)
-      next.splice(s.order.indexOf(over), 0, id)
-      s.order = next
-      setOrder(next)
-    }
-    const up = () => {
-      cancelPress()
-      if (!s.active) return
-      if (s.order && s.order.join() !== idsRef.current.join()) save.current(s.order)
-      s.active = null
-      s.order = null
-      s.dropped = Date.now()
-      setDragging(null)
-      setOrder(null)
-    }
-    // Телефон: поки плашку тягнуть — сторінка під пальцем не прокручується, а рух беремо й із дотиків
-    // (деякі браузери після довгого натискання перестають слати події вказівника — тоді виручають дотики)
-    const touchMove = (e: TouchEvent) => {
-      if (!s.active) return
-      e.preventDefault()
-      if (e.touches[0]) move(e.touches[0])
-    }
-    // Скасування від браузера посеред перетягування не зупиняє його — закінчує лише відпущений палець
-    const cancel = () => (s.active ? undefined : cancelPress())
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
-    window.addEventListener('pointercancel', cancel)
-    window.addEventListener('touchmove', touchMove, { passive: false })
-    window.addEventListener('touchend', up)
-    window.addEventListener('touchcancel', up)
-    return () => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
-      window.removeEventListener('pointercancel', cancel)
-      window.removeEventListener('touchmove', touchMove)
-      window.removeEventListener('touchend', up)
-      window.removeEventListener('touchcancel', up)
-      cancelPress()
-    }
-  }, [])
-
-  return {
-    dragging,
-    order,
-    // Відпустили після перетягування — цей «клік» не вибирає список
-    justDropped: () => Date.now() - st.current.dropped < 400,
-    handlers: (id: string) => ({
-      onPointerDown: (e: PointerEvent<HTMLButtonElement>) => {
-        if (e.button !== 0) return
-        const s = st.current
-        if (s.press) clearTimeout(s.press.timer)
-        s.press = {
-          id,
-          x: e.clientX,
-          y: e.clientY,
-          timer: setTimeout(() => {
-            s.press = null
-            s.active = id
-            s.order = idsRef.current
-            setDragging(id)
-            setOrder(idsRef.current)
-            navigator.vibrate?.(25)
-          }, 400),
-        }
-      },
-      // Довге натискання на телефоні — без меню «копіювати / виділити»
-      onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault(),
-    }),
-  }
-}
-
-function ListView({ list }: { list: SellerList }) {
+function ListView({ list, index, count, onMove }: { list: SellerList; index: number; count: number; onMove: (to: number) => void }) {
   const { t } = useTranslation()
   const { data: products } = useAllProducts(true)
   const toggleDone = useToggleDone()
@@ -247,6 +147,30 @@ function ListView({ list }: { list: SellerList }) {
         ) : (
           <>
             <h2 className="min-w-0 flex-1 basis-full font-display text-xl font-extrabold break-words text-lavender-700 sm:basis-auto">{list.name}</h2>
+            {/* Порядок списків: першим / на одне місце раніше / далі */}
+            {count > 1 && (
+              <>
+                {(
+                  [
+                    [ChevronsLeft, 'moveFirst', 0],
+                    [ChevronLeft, 'moveEarlier', index - 1],
+                    [ChevronRight, 'moveLater', index + 1],
+                  ] as const
+                ).map(([Icon, key, to]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => onMove(to)}
+                    disabled={key === 'moveLater' ? index >= count - 1 : index === 0}
+                    aria-label={t(`admin.lists.${key}`)}
+                    title={t(`admin.lists.${key}`)}
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-sand-300 text-sand-700 hover:border-lavender-700 disabled:opacity-35 disabled:hover:border-sand-300"
+                  >
+                    <Icon size={18} strokeWidth={2.25} aria-hidden />
+                  </button>
+                ))}
+              </>
+            )}
             <button
               type="button"
               onClick={() => setEditing(true)}

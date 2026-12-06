@@ -769,7 +769,9 @@ export const uk = {
     enable: 'Увімкнути',
     enableNamed: 'Увімкнути «{{name}}»',
     lists: {
-      dragHint: 'Щоб змінити порядок, довго натисніть на список і перетягніть',
+      moveFirst: 'Зробити першим',
+      moveEarlier: 'Перемістити раніше',
+      moveLater: 'Перемістити далі',
       addTo: 'Додати «{{name}}» до списку',
       addToShort: 'До списку',
       inLists: 'У списках: {{names}}. Натисніть, щоб змінити',
