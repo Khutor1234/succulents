@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Send } from "lucide-react";
 import { Link, useLocation, useParams } from "react-router";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
@@ -10,8 +11,9 @@ export function OrderSuccessPage() {
   const lang = useLang();
   const { number } = useParams();
   // Передається з CheckoutPage; після перезавантаження сторінки його вже немає — тоді просто не показуємо.
-  const bonusEarned =
-    (useLocation().state as { bonusEarned?: number } | null)?.bonusEarned ?? 0;
+  const state = useLocation().state as SuccessState | null;
+  const bonusEarned = state?.bonusEarned ?? 0;
+  const telegram = useTelegram(number, state);
 
   return (
     <div className="space-y-8">
@@ -31,9 +33,32 @@ export function OrderSuccessPage() {
             {t("bonus.willEarn", { amount: formatPrice(bonusEarned, lang) })}
           </p>
         )}
+        {telegram?.linked && (
+          <p className="mt-6 flex items-center justify-center gap-2 rounded-2xl bg-brand-100 px-4 py-3 text-sm font-medium text-brand-700">
+            <Send className="h-4 w-4 shrink-0" aria-hidden />
+            {t("success.telegramLinked")}
+          </p>
+        )}
+        {telegram && !telegram.linked && (
+          <div className="mt-6 rounded-2xl border-2 border-brand-100 bg-brand-50 px-5 py-5">
+            <p className="font-display text-lg font-bold">{t("success.telegramTitle")}</p>
+            <p className="mt-1 text-sm text-sand-700">{t("success.telegramText")}</p>
+            <a
+              href={`https://t.me/${TELEGRAM_BOT}?start=${telegram.key}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-brand-700"
+            >
+              <Send className="h-5 w-5" aria-hidden />
+              {t("success.telegramButton")}
+            </a>
+          </div>
+        )}
         <Link
           to="/"
-          className="mt-8 inline-block rounded-xl bg-brand-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-brand-700"
+          className={telegram && !telegram.linked
+            ? "mt-6 inline-block font-bold text-brand-600 underline-offset-4 hover:underline"
+            : "mt-8 inline-block rounded-xl bg-brand-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-brand-700"}
         >
           {t("success.continue")}
         </Link>
@@ -42,4 +67,36 @@ export function OrderSuccessPage() {
       <CareGuide />
     </div>
   );
+}
+
+/** Бот магазину в Telegram (functions/src/telegram.ts, BOT_USERNAME) */
+const TELEGRAM_BOT = "succulent_vibes_bot";
+
+interface SuccessState {
+  bonusEarned?: number;
+  telegramKey?: string;
+  telegramLinked?: boolean;
+}
+
+/**
+ * Посилання «Стежити за замовленням у Telegram»: ключ приходить з CheckoutPage і запам’ятовується
+ * в sessionStorage — щоб кнопка не зникла після перезавантаження сторінки.
+ */
+function useTelegram(number: string | undefined, state: SuccessState | null) {
+  const storageKey = `succulents.tg.${number}`;
+  if (state?.telegramKey) {
+    const value = { key: state.telegramKey, linked: !!state.telegramLinked };
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(value));
+    } catch {
+      /* приватний режим — не страшно */
+    }
+    return value;
+  }
+  try {
+    const saved = sessionStorage.getItem(storageKey);
+    return saved ? (JSON.parse(saved) as { key: string; linked: boolean }) : null;
+  } catch {
+    return null;
+  }
 }

@@ -141,5 +141,9 @@ export interface Order {
   delivery: { fullName: string; phone: string; city: string; warehouse: string; comment: string; taxi?: boolean; address?: string }
   payment: { method: PaymentMethod; paid: boolean }
   lang: Language
+  /** Telegram-бот: key — для посилання t.me/бот?start=key, chatId — покупець підписався (functions/src/telegram.ts) */
+  telegram?: { key: string; chatId?: number }
+  /** Номер накладної Нової Пошти — продавець надсилає його боту відповіддю на замовлення */
+  ttn?: string
   createdAt?: Timestamp
 }

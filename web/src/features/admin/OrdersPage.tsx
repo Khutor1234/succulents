@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Package,
   Phone,
+  Send,
   Truck,
   User,
   type LucideIcon,
@@ -177,6 +178,15 @@ function OrderRow({
               <CircleDollarSign size={14} strokeWidth={2.5} aria-hidden />
               {order.payment.paid ? t('admin.order.paid') : t('admin.order.notPaid')}
             </span>
+          )}
+          {order.telegram?.chatId && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-brand-100 px-2.5 py-1 text-xs font-bold text-brand-700" title={t('admin.order.telegramHint')}>
+              <Send size={14} strokeWidth={2.5} aria-hidden />
+              {t('admin.order.telegram')}
+            </span>
+          )}
+          {order.ttn && (
+            <span className="rounded-full bg-sand-200 px-2.5 py-1 text-xs font-bold">{t('admin.order.ttn', { ttn: order.ttn })}</span>
           )}
           <span className="ml-auto font-display text-xl font-extrabold whitespace-nowrap text-sunset-600">
             {formatPrice(order.total, lang)}

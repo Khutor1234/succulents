@@ -289,6 +289,8 @@ export const uk = {
     },
     pendingBonus: '+{{amount}} після виконання',
     creditedBonus: '+{{amount}} нараховано',
+    trackTtn: 'Відстежити посилку (ТТН {{ttn}})',
+    followTelegram: 'Стежити в Telegram',
   },
   orders: {
     itemCancelled: 'Скасовано продавцем',
@@ -325,6 +327,10 @@ export const uk = {
     number: 'Номер замовлення: {{number}}',
     text: 'Ми зв’яжемося з вами найближчим часом, підтвердимо замовлення й надішлемо реквізити для оплати.',
     continue: 'Продовжити покупки',
+    telegramTitle: 'Стежте за замовленням у Telegram',
+    telegramText: 'Фото ваших рослин, реквізити для оплати й номер накладної надійдуть одразу в Telegram. А ще там можна поставити питання.',
+    telegramButton: 'Стежити за замовленням',
+    telegramLinked: 'Оновлення про це замовлення прийдуть вам у Telegram — ви вже підписані на нашого бота.',
   },
   auth: {
     title: 'Вхід',
@@ -1048,6 +1054,9 @@ export const uk = {
       filterAll: 'Усі',
       notPaid: 'Не оплачено',
       paidToggle: 'Оплату отримано',
+      telegram: 'Telegram',
+      telegramHint: 'Покупець підписаний на бота — оновлення приходять йому в Telegram',
+      ttn: 'ТТН {{ttn}}',
       next: {
         new: 'Підтвердити',
         confirmed: 'Відправлено',

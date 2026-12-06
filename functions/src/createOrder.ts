@@ -15,6 +15,10 @@ interface OrderResult {
   total: number
   bonusUsed: number
   bonusEarned: number
+  /** Ключ для посилання t.me/бот?start=<ключ> — кнопка «Стежити за замовленням у Telegram» */
+  telegramKey?: string
+  /** Акаунт уже підписаний на бота (з минулого замовлення) — оновлення прийдуть самі */
+  telegramLinked?: boolean
 }
 
 interface ProductDoc {
@@ -69,6 +73,9 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     const [counterSnap, settingsSnap, ...productSnaps] = await tx.getAll(counterRef, settingsRef, ...productRefs)
     // Баланс читаємо в тій самій транзакції — тоді два одночасні замовлення не спишуть ті самі бонуси двічі.
     const bonusSnap = useBonuses && uid ? await tx.get(bonusAccountRef(db, uid)) : null
+    // Акаунт уже підписаний на Telegram-бота — нове замовлення прив'язується саме
+    const linkSnap = uid ? await tx.get(db.collection('telegramLinks').doc(uid)) : null
+    const linkedChat = linkSnap?.data()?.chatId as number | undefined
 
     // Товари зі схованих в адмінці категорій замовити не можна.
     const hiddenCategories = new Set(
@@ -117,7 +124,8 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       applyBonus(tx, db, uid, -bonusUsed, { type: 'spend', orderId: orderRef.id, orderNumber: number })
     }
 
-    const order: Order = {
+    const telegramKey = randomBytes(12).toString('base64url')
+    const order: Order & { telegram: { key: string; chatId?: number } } = {
       number,
       userId: uid,
       // Залогіненому — завжди email акаунта (на сайті поле заблоковане); гість вводить свій.
@@ -140,9 +148,12 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       },
       payment: { method: customer.paymentMethod, paid: false },
       lang,
+      telegram: { key: telegramKey, ...(linkedChat ? { chatId: linkedChat } : {}) },
     }
+    // Питання покупця в боті тепер ідуть до цього (найновішого) замовлення
+    if (linkedChat) tx.set(db.collection('telegramChats').doc(String(linkedChat)), { orderId: orderRef.id, at: FieldValue.serverTimestamp() })
     tx.create(orderRef, { ...order, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() })
-    const result: OrderResult = { number, total, bonusUsed, bonusEarned: order.bonusEarned }
+    const result: OrderResult = { number, total, bonusUsed, bonusEarned: order.bonusEarned, telegramKey, telegramLinked: !!linkedChat }
     if (requestRef) tx.create(requestRef, { uid, orderId: orderRef.id, result, createdAt: FieldValue.serverTimestamp() })
     return { orderId: orderRef.id, ...result, repeated: false }
   })

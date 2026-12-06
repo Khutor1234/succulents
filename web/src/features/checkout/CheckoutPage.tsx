@@ -35,6 +35,8 @@ interface CreateOrderResponse {
   total: number
   bonusUsed: number
   bonusEarned: number
+  telegramKey?: string
+  telegramLinked?: boolean
 }
 
 /**
@@ -134,7 +136,7 @@ export function CheckoutPage() {
 
   // Перевіряємо раніше за порожній кошик: після clear() кошик порожній, але треба йти на сторінку успіху.
   if (placed) {
-    return <Navigate to={`/order/success/${placed.number}`} state={{ bonusEarned: placed.bonusEarned }} replace />
+    return <Navigate to={`/order/success/${placed.number}`} state={{ bonusEarned: placed.bonusEarned, telegramKey: placed.telegramKey, telegramLinked: placed.telegramLinked }} replace />
   }
   if (items.length === 0) return <Navigate to="/cart" replace />
   // Сума менша за мінімальну — назад у кошик, там видно, скільки ще додати.

@@ -1,3 +1,4 @@
+import { Send, Truck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
@@ -44,6 +45,29 @@ export function OrdersPage() {
             <div className="mt-3">
               <OrderItems items={o.items} />
             </div>
+            {o.ttn && (
+              <a
+                href={`https://novaposhta.ua/tracking/?cargo_number=${o.ttn}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-brand-600 hover:underline"
+              >
+                <Truck className="h-4 w-4" aria-hidden />
+                {t('account.trackTtn', { ttn: o.ttn })}
+              </a>
+            )}
+            {/* Ще не підписаний на бота й замовлення в дорозі — можна стежити в Telegram */}
+            {o.telegram?.key && !o.telegram.chatId && o.status !== 'done' && o.status !== 'cancelled' && (
+              <a
+                href={`https://t.me/succulent_vibes_bot?start=${o.telegram.key}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-bold text-brand-600 hover:underline"
+              >
+                <Send className="h-4 w-4" aria-hidden />
+                {t('account.followTelegram')}
+              </a>
+            )}
             {o.adjustedAt && <p className="text-sm text-sand-700">{t('orders.adjusted')}</p>}
             {((o.bonusUsed ?? 0) > 0 || (o.adjustment ?? 0) !== 0) && <OrderTotals order={o} />}
             {(o.bonusEarned ?? 0) > 0 && o.status !== 'cancelled' && (
