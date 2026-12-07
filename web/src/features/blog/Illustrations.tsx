@@ -791,9 +791,11 @@ export function FormsDemo() {
 // ——— Як читати назву рослини ———
 
 type Part = { text: string; kind: 'genus' | 'species' | 'cultivar' | 'cross' | 'rank' | 'infra' | 'plain'; note: string }
-const NAMES: { label: string; parts: Part[] }[] = [
+// focus — яку частину виділити одразу: головне в цьому прикладі (а не рід, з якого починається майже кожна назва)
+const NAMES: { label: string; focus: number; parts: Part[] }[] = [
   {
     label: 'Вид',
+    focus: 1,
     parts: [
       { text: 'Echeveria', kind: 'genus', note: '**Рід** — з великої літери, курсивом. Як прізвище: об’єднує близьких «родичів».' },
       { text: 'lilacina', kind: 'species', note: '**Видовий епітет** — з малої літери, курсивом. Рід + епітет разом = назва виду.' },
@@ -801,13 +803,15 @@ const NAMES: { label: string; parts: Part[] }[] = [
   },
   {
     label: 'Сорт',
+    focus: 1,
     parts: [
       { text: 'Echeveria', kind: 'genus', note: '**Рід** — курсивом, з великої.' },
       { text: '\u2018Lola\u2019', kind: 'cultivar', note: '**Сорт** (культивар) — в **одинарних лапках**, з великої літери, **не** курсивом. Це рослина, відібрана людиною; розмножують вегетативно, щоб зберегти ознаки.' },
     ],
   },
   {
-    label: 'Гібрид видів',
+    label: 'Формула гібрида',
+    focus: 2,
     parts: [
       { text: 'Echeveria', kind: 'genus', note: '**Рід** — курсивом.' },
       { text: 'lilacina', kind: 'species', note: '**Материнська рослина** (♀) — у садівництві її зазвичай пишуть першою.' },
@@ -818,6 +822,7 @@ const NAMES: { label: string; parts: Part[] }[] = [
   },
   {
     label: 'Гібрид родів',
+    focus: 0,
     parts: [
       { text: '×', kind: 'cross', note: '**× перед назвою роду** означає міжродовий гібрид. Часто × пропускають і пишуть просто Graptoveria — обидва варіанти трапляються.' },
       { text: 'Graptoveria', kind: 'genus', note: '**Гібридний рід** = Graptopetalum × Echeveria. Назва складена з частин обох родів.' },
@@ -825,16 +830,18 @@ const NAMES: { label: string; parts: Part[] }[] = [
     ],
   },
   {
-    label: 'Різновид і форма',
+    label: 'Підвид, різновид',
+    focus: 2,
     parts: [
-      { text: 'Echeveria', kind: 'genus', note: '**Рід** — курсивом.' },
-      { text: 'agavoides', kind: 'species', note: '**Вид** — курсивом, з малої.' },
-      { text: 'var.', kind: 'rank', note: '**var.** (varietas) — різновид: природна стійка відмінність усередині виду. Інші скорочення: **subsp.** — підвид, **f.** — форма. Самі скорочення — прямим шрифтом.' },
-      { text: 'prolifera', kind: 'infra', note: '**Назва різновиду** — курсивом, з малої.' },
+      { text: 'Lithops', kind: 'genus', note: '**Рід** — курсивом.' },
+      { text: 'karasmontana', kind: 'species', note: '**Вид** — курсивом, з малої.' },
+      { text: 'subsp.', kind: 'rank', note: '**subsp.** (subspecies) — підвид: природна стійка відмінність усередині виду, часто зі своїм ареалом. Інші скорочення: **var.** — різновид, **f.** — форма. Самі скорочення — прямим шрифтом.' },
+      { text: 'bella', kind: 'infra', note: '**Назва підвиду** — курсивом, з малої.' },
     ],
   },
   {
     label: 'Особлива форма',
+    focus: 2,
     parts: [
       { text: 'Echeveria', kind: 'genus', note: '**Рід** — курсивом.' },
       { text: '\u2018Lola\u2019', kind: 'cultivar', note: '**Сорт** — у лапках.' },
@@ -859,7 +866,7 @@ function Bold({ text }: { text: string }) {
 
 export function NamesDemo() {
   const [n, setN] = useState(0)
-  const [part, setPart] = useState(0)
+  const [part, setPart] = useState(NAMES[0].focus)
   const name = NAMES[n]
   const current = name.parts[Math.min(part, name.parts.length - 1)]
   return (
@@ -870,7 +877,7 @@ export function NamesDemo() {
           value={String(n)}
           onChange={(v) => {
             setN(Number(v))
-            setPart(0)
+            setPart(NAMES[Number(v)].focus)
           }}
           options={NAMES.map((x, i) => ({ id: String(i), label: x.label }))}
         />
