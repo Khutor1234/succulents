@@ -11,8 +11,8 @@ const STEPS: { icon: ReactNode; title: string; text: string; link?: { to: string
   {
     icon: <Sprout size={20} strokeWidth={2.25} aria-hidden />,
     title: 'Укорінення',
-    text: 'Живець чи рослину без коріння підсушіть 2–3 дні, покладіть на сухий ґрунт і не поливайте тиждень. Корінці з’являться за 2–4 тижні.',
-    link: { to: '/blog/rozmnozhennya-lystkom', label: 'Як це виглядає' },
+    text: 'Живець чи дітку без коріння, якщо зріз ще вологий, підсушіть 2–5 днів. Поставте на сухий пухкий ґрунт, не закопуючи, і тиждень не поливайте, далі — злегка. Корінці з’являться за 2–4 тижні.',
+    link: { to: '/blog/rozmnozhennya-lystkom', label: 'Покроково' },
   },
   {
     icon: <Shovel size={20} strokeWidth={2.25} aria-hidden />,
