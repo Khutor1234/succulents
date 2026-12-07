@@ -1,4 +1,4 @@
-import { Bot, ChevronLeft, CreditCard, ImagePlus, Loader2, MessageCircle, Phone, Send, X } from 'lucide-react'
+import { Bot, ChevronLeft, CreditCard, ImagePlus, Loader2, MessageCircle, Phone, ReceiptText, Send, X } from 'lucide-react'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -6,6 +6,7 @@ import type { Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { markChatRead, orderChat, useChatMessages, useChatOrders, useChats, type ChatMessage, type ChatSummary } from './chats'
 import { uploadOrderPhoto } from './imageUpload'
+import { TtnField } from './OrderTelegram'
 
 /**
  * Замовлення → Чати: усі розмови з покупцями в Telegram.
@@ -291,6 +292,9 @@ function Composer({ order, orders, onOrder }: { order: Order; orders: Order[]; o
   const [text, setText] = useState('')
   const [files, setFiles] = useState<{ file: File; preview: string }[]>([])
   const [ask, setAsk] = useState(order.status === 'new')
+  const [showTtn, setShowTtn] = useState(false)
+  // ТТН — для Нової Пошти, коли замовлення підтверджене / відправлене (як у картці замовлення)
+  const canTtn = !order.delivery.taxi && ['confirmed', 'shipped', 'done'].includes(order.status)
   const [busy, setBusy] = useState<'send' | 'requisites' | null>(null)
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
   const area = useRef<HTMLTextAreaElement>(null)
@@ -345,22 +349,26 @@ function Composer({ order, orders, onOrder }: { order: Order; orders: Order[]; o
     <div className="space-y-2 border-t-2 border-sand-200 bg-sand-50 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:px-3">
       {/* Про яке замовлення (якщо їх кілька) і швидкі дії */}
       <div className="flex items-center gap-2 overflow-x-auto text-xs">
+        <span className="shrink-0 font-bold text-sand-700" title={t('admin.chats.aboutHint')}>
+          {t('admin.chats.about')}
+        </span>
         {orders.length > 1 ? (
           <select
             value={order.id}
             onChange={(e) => onOrder(e.target.value)}
             aria-label={t('admin.chats.about')}
+            title={t('admin.chats.aboutHint')}
             className="min-h-9 shrink-0 rounded-full border-2 border-sand-200 bg-sand-50 px-2 font-bold"
           >
             {orders.map((o) => (
               <option key={o.id} value={o.id}>
-                {o.number} · {t(`admin.statuses.${o.status}`)}
+                {o.number} ({t(`admin.statuses.${o.status}`).toLowerCase()})
               </option>
             ))}
           </select>
         ) : (
           <span className="shrink-0 rounded-full bg-sand-200 px-3 py-1.5 font-bold">
-            {order.number} · {t(`admin.statuses.${order.status}`)}
+            {order.number} ({t(`admin.statuses.${order.status}`).toLowerCase()})
           </span>
         )}
         {order.status === 'new' && (
@@ -375,7 +383,19 @@ function Composer({ order, orders, onOrder }: { order: Order; orders: Order[]; o
             {t('admin.tg.resendRequisites')}
           </button>
         )}
+        {canTtn && (
+          <button
+            onClick={() => setShowTtn(!showTtn)}
+            aria-expanded={showTtn}
+            className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border-2 px-3 font-bold hover:border-brand-500 ${showTtn ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-sand-200'}`}
+          >
+            <ReceiptText size={14} strokeWidth={2.5} aria-hidden />
+            {order.ttn ? t('admin.chats.ttnHas', { ttn: order.ttn }) : t('admin.chats.ttnAdd')}
+          </button>
+        )}
       </div>
+
+      {showTtn && canTtn && <TtnField order={order} onStatusChanged={() => setShowTtn(false)} />}
 
       {files.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pt-2">
