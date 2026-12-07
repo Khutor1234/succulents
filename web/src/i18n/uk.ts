@@ -332,6 +332,8 @@ export const uk = {
     telegramTitle: 'Стежте за замовленням у Telegram',
     telegramText: 'Фото ваших рослин, реквізити для оплати й номер накладної надійдуть одразу в Telegram. А ще там можна поставити питання.',
     telegramButton: 'Стежити за замовленням',
+    telegramLinkedTitle: 'Замовлення вже у вашому Telegram',
+    telegramOpen: 'Відкрити бота',
     telegramQr: 'Або наведіть камеру телефона на код',
     telegramLinked: 'Оновлення про це замовлення прийдуть вам у Telegram — ви вже підписані на нашого бота.',
   },
