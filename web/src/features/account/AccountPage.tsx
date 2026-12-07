@@ -11,6 +11,7 @@ import { BonusRow } from './BonusesPage'
 import { useFavorites } from '../favorites/favoritesStore'
 import { CareGuide } from './CareGuide'
 import { DeliveryProfileSection } from './DeliveryProfileForm'
+import { TelegramCard } from './TelegramCard'
 
 /** Скільки останніх записів історії бонусів видно в самому кабінеті — решта на окремій сторінці. */
 const HISTORY_PREVIEW = 3
@@ -73,6 +74,8 @@ export function AccountPage() {
           hint={orders.data?.length ? t('account.ordersCount', { count: orders.data.length }) : t('account.noOrdersShort')}
         />
       </nav>
+
+      <TelegramCard orders={orders.data} />
 
       <section className="grid gap-5 md:grid-cols-[1fr_1.4fr]">
         <div className="flex flex-col justify-between gap-6 rounded-[32px] bg-sunset-600 p-8 text-sand-50">

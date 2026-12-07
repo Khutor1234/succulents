@@ -9,6 +9,7 @@ import { OrderTotals } from '../orders/OrderTotals'
 import { BackToAccount, formatDate } from './AccountPage'
 import { useMyOrders } from './api'
 import { CareGuide } from './CareGuide'
+import { TelegramCard } from './TelegramCard'
 
 const STATUS_COLORS: Record<Order['status'], string> = {
   new: 'bg-sand-300',
@@ -31,6 +32,11 @@ export function OrdersPage() {
       {orders.isLoading && <p className="text-sand-700">{t('loading')}</p>}
       {orders.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {orders.data?.length === 0 && <p className="text-sand-700">{t('account.noOrders')}</p>}
+      {!!orders.data?.length && (
+        <div className="mb-4">
+          <TelegramCard orders={orders.data} />
+        </div>
+      )}
       <ul className="space-y-3">
         {orders.data?.map((o) => (
           <li key={o.id} className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-5">

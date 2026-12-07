@@ -293,6 +293,15 @@ export const uk = {
     creditedBonus: '+{{amount}} нараховано',
     trackTtn: 'Відстежити посилку (ТТН {{ttn}})',
     followTelegram: 'Стежити в Telegram',
+    // Блок з ботом у кабінеті (TelegramCard.tsx)
+    telegram: {
+      title: 'Стежте за замовленнями в Telegram',
+      text: 'Наш бот надішле фото ваших рослин, реквізити, номер ТТН — і там можна поставити питання.',
+      linkedTitle: 'Ви з нами в Telegram 💚',
+      linkedText: 'Оновлення про замовлення приходять у бот — там же можна написати нам.',
+      open: 'Відкрити бота',
+      qr: 'Наведіть камеру телефона',
+    },
   },
   orders: {
     itemCancelled: 'Скасовано продавцем',
