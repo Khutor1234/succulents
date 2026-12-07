@@ -67,12 +67,23 @@ service cloud.firestore {
       allow read: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSeller();
       // Створення тільки через Cloud Function createOrder (і для гостей, і для клієнтів).
       allow create, delete: if false;
-      // Продавець міняє лише статус і оплату. Скасоване замовлення не можна «розскасувати»:
+      // Продавець міняє лише статус, оплату й ТТН. Скасоване замовлення не можна «розскасувати»:
       // залишок товарів уже повернуто тригером onOrderCancelled.
       allow update: if isSeller()
         && resource.data.status != 'cancelled'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'payment', 'updatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'payment', 'ttn', 'updatedAt'])
         && request.resource.data.status in ['new', 'confirmed', 'shipped', 'done', 'cancelled'];
+
+      // Листування з покупцем у Telegram — пишуть лише функції (бот і orderChat), читає продавець в адмінці
+      match /messages/{messageId} {
+        allow read: if isSeller();
+        allow write: if false;
+      }
+    }
+
+    // Налаштування бота: реквізити для оплати (адмінка → «Замовлення») — лише продавець
+    match /tgSettings/{id} {
+      allow read, write: if isSeller();
     }
 
     // Бонусний рахунок і його історія. Змінюють лише Cloud Functions (createOrder і тригер статусу замовлення),

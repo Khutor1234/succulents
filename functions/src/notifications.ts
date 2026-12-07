@@ -3,21 +3,12 @@ import { logger } from 'firebase-functions'
 import { onDocumentCreated } from 'firebase-functions/firestore'
 import { runTrigger } from './observability.js'
 import { customerWelcome } from './onOrderTelegram.js'
-import {
-  configured,
-  formatOrderMessage,
-  remember,
-  send,
-  sellerChat,
-  sellerKeyboard,
-  TELEGRAM_SECRETS,
-  type TgOrder,
-} from './telegram.js'
+import { adminButton, configured, formatOrderMessage, remember, send, sellerChat, TELEGRAM_SECRETS, type TgOrder } from './telegram.js'
 
 export { formatOrderMessage } from './telegram.js'
 
 /**
- * Нове замовлення → повідомлення продавцю в Telegram з усією інформацією і кнопками наступного кроку.
+ * Нове замовлення → повідомлення продавцю в Telegram з усією інформацією і кнопкою «Відкрити в адмінці».
  * Якщо покупець уже підписаний на бота (його акаунт підписувався раніше) — і йому «замовлення прийнято».
  * Секрети задаються командою: firebase functions:secrets:set TELEGRAM_BOT_TOKEN (локально — functions/.secret.local).
  */
@@ -34,7 +25,7 @@ export const onOrderCreated = onDocumentCreated(
         return
       }
       // Помилка тут кидається далі — Functions повторять спробу, якщо Telegram тимчасово недоступний
-      const sent = await send(sellerChat(), text, sellerKeyboard(orderId, order))
+      const sent = await send(sellerChat(), text, adminButton(orderId))
       await remember(sent.message_id, orderId)
       await getFirestore().collection('orders').doc(orderId).update({ 'telegram.sellerMsgId': sent.message_id })
       if (order.telegram?.chatId) await customerWelcome(orderId, order)

@@ -1,22 +1,26 @@
-import { createHash } from 'node:crypto'
-import { getFirestore } from 'firebase-admin/firestore'
+import { createHash, randomUUID } from 'node:crypto'
+import { FieldValue, getFirestore } from 'firebase-admin/firestore'
+import { getStorage } from 'firebase-admin/storage'
 import { logger } from 'firebase-functions'
 import { defineSecret } from 'firebase-functions/params'
 import type { Order } from './schema.js'
 
 /**
- * Telegram-бот магазину (@succulent_vibes_bot): спільне для сповіщень (notifications.ts),
- * реакцій на зміни замовлення (onOrderTelegram.ts) і прийому повідомлень (telegramBot.ts).
+ * Telegram-бот магазину (@succulent_vibes_bot).
  *
- * Хто є хто:
- * - продавець — чат TELEGRAM_CHAT_ID: отримує замовлення з кнопками, відповідає (Reply) — бот пересилає покупцю;
- * - покупець — той, хто натиснув «Стежити за замовленням у Telegram» на сайті (t.me/бот?start=<order.telegram.key>).
+ * Хто що бачить:
+ * - покупець — чат з ботом: підписується кнопкою «Стежити за замовленням» на сайті (t.me/бот?start=<order.telegram.key>),
+ *   отримує фото на підтвердження, реквізити, ТТН, бонуси; пише питання;
+ * - продавець — керує всім в адмінці (картка замовлення: листування, фото, ТТН, оплата);
+ *   у Telegram (чат TELEGRAM_CHAT_ID) отримує лише сповіщення з кнопкою «Відкрити в адмінці».
+ *
+ * Листування кожного замовлення — orders/{id}/messages ({ from: customer | seller | bot, text, photos, at }), його показує адмінка.
  *
  * Службові колекції (лише для функцій, у Rules закриті):
- * - tgMessages/{id повідомлення в чаті продавця} → { orderId } — щоб відповідь продавця знала, до якого замовлення;
+ * - tgMessages/{id повідомлення в чаті продавця} → { orderId } — відповідь (Reply) продавця в Telegram теж іде покупцю;
  * - telegramChats/{chatId покупця} → { orderId } — останнє замовлення, до якого прив'язаний чат (куди йдуть його питання);
  * - telegramLinks/{uid} → { chatId } — наступні замовлення того ж акаунта прив'язуються самі;
- * - tgSettings/main → { requisites } — реквізити для оплати (задаються командою /rekvizyty у боті).
+ * - tgSettings/main → { requisites } — реквізити для оплати (адмінка → «Замовлення», або /rekvizyty у боті).
  */
 export const telegramBotToken = defineSecret('TELEGRAM_BOT_TOKEN')
 export const telegramChatId = defineSecret('TELEGRAM_CHAT_ID')
@@ -30,13 +34,18 @@ export interface OrderTelegram {
   key: string
   /** Чат покупця, коли він підписався */
   chatId?: number
-  /** Повідомлення про замовлення в чаті продавця — його бот оновлює (статус, кнопки) */
+  /** Повідомлення про замовлення в чаті продавця — його бот оновлює (статус, оплата) */
   sellerMsgId?: number
 }
 
-export type TgOrder = Order & { telegram?: OrderTelegram; ttn?: string }
+export type TgOrder = Order & {
+  telegram?: OrderTelegram
+  ttn?: string
+  /** Покупець натиснув «Я оплатив(ла)» — продавцю треба перевірити надходження */
+  paymentClaimed?: boolean
+}
 
-/** «-» — заглушка секретів, поки бота немає (перший деплой) */
+/** «-» — заглушка секретів, поки бота немає */
 export function configured(): boolean {
   const token = telegramBotToken.value()
   const chat = telegramChatId.value()
@@ -87,11 +96,21 @@ export async function send(chatId: number, text: string, keyboard?: Keyboard, re
   })
 }
 
-/** Повідомлення продавцю, прив'язане до замовлення: на нього можна відповісти (Reply) — і відповідь піде покупцю */
-export async function sendSeller(orderId: string, text: string, keyboard?: Keyboard, replyTo?: number): Promise<number> {
-  const sent = await send(sellerChat(), text, keyboard, replyTo)
-  await remember(sent.message_id, orderId)
-  return sent.message_id
+/** Адреса замовлення в адмінці — кнопка «Відкрити в адмінці» в сповіщеннях продавцю */
+export function adminUrl(orderId: string): string {
+  return `https://${process.env.GCLOUD_PROJECT ?? 'succulents-shop-ua'}.web.app/admin/orders?order=${orderId}`
+}
+
+export const adminButton = (orderId: string): Keyboard => [[{ text: '📋 Відкрити в адмінці', url: adminUrl(orderId) }]]
+
+/** Сповіщення продавцю про замовлення — з кнопкою «Відкрити в адмінці», відповіддю на повідомлення замовлення */
+export async function notifySeller(orderId: string, order: TgOrder, text: string): Promise<void> {
+  await quietly(
+    (async () => {
+      const sent = await send(sellerChat(), text, adminButton(orderId), order.telegram?.sellerMsgId)
+      await remember(sent.message_id, orderId)
+    })(),
+  )
 }
 
 export async function remember(sellerMessageId: number, orderId: string) {
@@ -107,6 +126,76 @@ export async function quietly(p: Promise<unknown>) {
     logger.warn('Telegram call failed', { error: e instanceof Error ? e.message : String(e) })
   }
 }
+
+// ───────────────────────── Листування (orders/{id}/messages) ─────────────────────────
+
+export type ChatFrom = 'customer' | 'seller' | 'bot'
+
+export async function logMessage(orderId: string, from: ChatFrom, text: string, photos: string[] = []) {
+  await getFirestore()
+    .collection('orders')
+    .doc(orderId)
+    .collection('messages')
+    .add({ from, text, photos, at: FieldValue.serverTimestamp() })
+}
+
+/** HTML-текст для Telegram → звичайний текст для журналу в адмінці */
+export const plain = (html: string) =>
+  html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+
+/**
+ * Повідомлення покупцю (і запис у листування). Покупець не підписаний чи заблокував бота — повертає false.
+ * from: 'bot' — автоматичне (реквізити, ТТН…), 'seller' — написане продавцем в адмінці.
+ */
+export async function toCustomer(orderId: string, order: TgOrder, text: string, keyboard?: Keyboard, from: ChatFrom = 'bot'): Promise<boolean> {
+  const chatId = order.telegram?.chatId
+  if (!chatId) return false
+  try {
+    await send(chatId, text, keyboard)
+  } catch (e) {
+    logger.warn('Telegram: customer message failed', { orderId, error: e instanceof Error ? e.message : String(e) })
+    return false
+  }
+  await logMessage(orderId, from, plain(text))
+  return true
+}
+
+/** Фото покупцю: одне — з підписом, кілька — альбомом з підписом під першим */
+export async function sendPhotos(chatId: number, urls: string[], caption: string) {
+  if (urls.length === 1) {
+    await tg('sendPhoto', { chat_id: chatId, photo: urls[0], caption, parse_mode: 'HTML' })
+    return
+  }
+  // В альбомі до 10 фото
+  for (let i = 0; i < urls.length; i += 10) {
+    const media = urls.slice(i, i + 10).map((url, j) => ({
+      type: 'photo',
+      media: url,
+      ...(i === 0 && j === 0 && caption ? { caption, parse_mode: 'HTML' } : {}),
+    }))
+    await tg('sendMediaGroup', { chat_id: chatId, media })
+  }
+}
+
+/** Фото з Telegram (від покупця) → у сховище orders/<id>/chat/, щоб показати в адмінці. Повертає адресу з ключем доступу */
+export async function saveTelegramPhoto(orderId: string, fileId: string): Promise<string | null> {
+  try {
+    const file = await tg<{ file_path: string }>('getFile', { file_id: fileId })
+    const res = await fetch(`https://api.telegram.org/file/bot${telegramBotToken.value()}/${file.file_path}`)
+    if (!res.ok) return null
+    const bytes = Buffer.from(await res.arrayBuffer())
+    const bucket = getStorage().bucket()
+    const path = `orders/${orderId}/chat/${randomUUID()}.jpg`
+    const token = randomUUID()
+    await bucket.file(path).save(bytes, { contentType: 'image/jpeg', metadata: { metadata: { firebaseStorageDownloadTokens: token } } })
+    return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`
+  } catch (e) {
+    logger.warn('Telegram photo save failed', { orderId, error: e instanceof Error ? e.message : String(e) })
+    return null
+  }
+}
+
+// ───────────────────────── Повідомлення продавцю про замовлення ─────────────────────────
 
 export function escapeHtml(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -126,7 +215,7 @@ const STATUS_LABEL: Record<Order['status'], string> = {
 
 export const trackingUrl = (ttn: string) => `https://novaposhta.ua/tracking/?cargo_number=${ttn}`
 
-/** Повідомлення продавцю про замовлення — з усією інформацією; бот оновлює його на кожну зміну (статус, оплата, ТТН, підписка) */
+/** Повідомлення продавцю про замовлення — з усією інформацією; бот оновлює його на кожну зміну */
 export function formatOrderMessage(order: TgOrder): string {
   const d = order.delivery
   const subscribed = !!order.telegram?.chatId
@@ -137,7 +226,7 @@ export function formatOrderMessage(order: TgOrder): string {
     '',
     ...(order.bonusUsed > 0 ? [`Сума: ${formatUah(order.subtotal)}`, `Бонусами списано: −${formatUah(order.bonusUsed)}`] : []),
     ...(order.adjustment ? [`${order.adjustment < 0 ? 'Знижка' : 'Доплата'}: ${formatUah(order.adjustment)}${order.adjustmentNote ? ` (${escapeHtml(order.adjustmentNote)})` : ''}`] : []),
-    `<b>До сплати: ${formatUah(order.total)}</b> · ${order.payment.paid ? '💰 оплачено' : '⏳ не оплачено'}`,
+    `<b>До сплати: ${formatUah(order.total)}</b> · ${order.payment.paid ? '💰 оплачено' : order.paymentClaimed ? '💳 покупець каже, що оплатив' : '⏳ не оплачено'}`,
     order.userId
       ? `🎁 Бонуси: ${order.bonusEarned > 0 ? `+${formatUah(order.bonusEarned)} після «Виконане»` : 'не нараховуються'}${order.bonusCredited ? ' (нараховано ✅)' : ''}`
       : '🎁 Гість — бонусів немає',
@@ -151,32 +240,12 @@ export function formatOrderMessage(order: TgOrder): string {
   if (order.ttn) lines.push(`🧾 ТТН: <code>${escapeHtml(order.ttn)}</code>`)
   lines.push(
     '',
-    subscribed
-      ? '📲 Покупець <b>підписаний</b> на бота — відповідайте (Reply) на це повідомлення: текст, фото, ТТН підуть йому'
-      : '📵 Покупець <b>ще не підписаний</b> на бота — оновлення йому не приходять, пишіть на телефон',
+    subscribed ? '📲 Покупець стежить у Telegram' : '📵 Покупець ще не в Telegram — посилання для нього є в адмінці',
   )
   return lines.join('\n')
 }
 
-/** Кнопки під замовленням у продавця — лише ті, що мають сенс на цьому кроці */
-export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
-  const b = (text: string, action: string): Button => ({ text, callback_data: `s:${action}:${orderId}` })
-  const cancel = b('❌ Скасувати', 'cancel')
-  switch (order.status) {
-    case 'new':
-      return [[b('📸 Фото й попросити підтвердити', 'ask')], [b('✅ Підтвердити й надіслати реквізити', 'confirm')], [cancel]]
-    case 'confirmed':
-      return order.payment.paid
-        ? [[b(order.delivery.taxi ? '🚕 Відправлено таксі' : '🚚 Відправлено (без ТТН)', 'ship')], [cancel]]
-        : [[b('💰 Оплату отримано', 'paid')], [b('💳 Ще раз надіслати реквізити', 'requisites')], [cancel]]
-    case 'shipped':
-      return [[b('🎉 Виконано', 'done')]]
-    default:
-      return []
-  }
-}
-
-/** Оновити повідомлення продавця про замовлення (текст і кнопки) */
+/** Оновити повідомлення продавця про замовлення (статус, оплата, ТТН) */
 export async function refreshSeller(orderId: string, order: TgOrder) {
   const msgId = order.telegram?.sellerMsgId
   if (!msgId) return
@@ -187,7 +256,7 @@ export async function refreshSeller(orderId: string, order: TgOrder) {
       text: formatOrderMessage(order),
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
-      reply_markup: { inline_keyboard: sellerKeyboard(orderId, order) },
+      reply_markup: { inline_keyboard: adminButton(orderId) },
     }),
   )
 }
@@ -202,3 +271,9 @@ export function parseTtn(text: string): string | null {
   const digits = text.replace(/[\s-]/g, '')
   return /^\d{14}$/.test(digits) ? digits : null
 }
+
+/** Кнопки покупцю під фото на підтвердження */
+export const confirmButtons = (orderId: string): Keyboard => [
+  [{ text: '✅ Так, підтверджую', callback_data: `c:ok:${orderId}` }],
+  [{ text: '💬 Маю питання', callback_data: `c:q:${orderId}` }],
+]

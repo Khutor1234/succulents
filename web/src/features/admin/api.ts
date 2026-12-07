@@ -244,7 +244,7 @@ export function useOrders() {
 export function useUpdateOrder() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ id, ...patch }: { id: string; status?: OrderStatus; payment?: Order['payment'] }) =>
+    mutationFn: ({ id, ...patch }: { id: string; status?: OrderStatus; payment?: Order['payment']; ttn?: string }) =>
       updateDoc(doc(db, 'orders', id), { ...patch, updatedAt: serverTimestamp() }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
   })

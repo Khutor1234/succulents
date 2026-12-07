@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
   Ban,
@@ -28,6 +29,7 @@ import { OrderItems } from '../orders/OrderItems'
 import { OrderTotals } from '../orders/OrderTotals'
 import { useOrders, useUpdateOrder } from './api'
 import { OrderItemsEditor } from './OrderItemsEditor'
+import { OrderTelegram, RequisitesEditor, TtnField } from './OrderTelegram'
 
 /** Ті самі статуси, що й в adjustOrder на сервері: склад можна міняти до «Виконане». */
 const EDITABLE: OrderStatus[] = ['new', 'confirmed', 'shipped']
@@ -48,7 +50,17 @@ export function OrdersPage() {
   const { t } = useTranslation()
   const { data: orders, isLoading, isError } = useOrders()
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all')
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  // ?order=<id> — кнопка «Відкрити в адмінці» зі сповіщення в Telegram: одразу розгорнути це замовлення
+  const [openId, setOpenId] = useState<string | null>(params.get('order'))
+  useEffect(() => {
+    const id = params.get('order')
+    if (!id || !orders?.some((o) => o.id === id)) return
+    setOpenId(id)
+    setFilter('all')
+    // Після того як список намалювався
+    requestAnimationFrame(() => document.getElementById(`order-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }, [params, orders])
 
   const visible = orders?.filter((o) => filter === 'all' || o.status === filter) ?? []
   const countBy = (s: OrderStatus) => orders?.filter((o) => o.status === s).length ?? 0
@@ -56,6 +68,8 @@ export function OrdersPage() {
   return (
     <div>
       <h1 className="sr-only">{t('admin.orders')}</h1>
+
+      <RequisitesEditor />
 
       {/* На телефоні фільтри гортаються вбік одним рядком */}
       <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
@@ -158,6 +172,7 @@ function OrderRow({
 
   return (
     <li
+      id={`order-${order.id}`}
       className={`relative overflow-hidden rounded-3xl border-2 bg-sand-50 transition-shadow ${
         open ? 'border-brand-500 shadow-lg' : 'border-sand-200 hover:shadow-md'
       } ${isCancelled ? 'opacity-75' : ''}`}
@@ -177,6 +192,12 @@ function OrderRow({
             >
               <CircleDollarSign size={14} strokeWidth={2.5} aria-hidden />
               {order.payment.paid ? t('admin.order.paid') : t('admin.order.notPaid')}
+            </span>
+          )}
+          {order.paymentClaimed && !order.payment.paid && !isCancelled && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-sunset-500 px-2.5 py-1 text-xs font-bold text-sand-50">
+              <CircleDollarSign size={14} strokeWidth={2.5} aria-hidden />
+              {t('admin.tg.claimed')}
             </span>
           )}
           {order.telegram?.chatId && (
@@ -272,6 +293,9 @@ function OrderRow({
               {update.isError && <p className="w-full text-red-700">{t('admin.saveError')}</p>}
             </div>
           )}
+
+          {!isCancelled && <TtnField order={order} onStatusChanged={onStatusChanged} />}
+          <OrderTelegram order={order} />
 
           <div className="grid gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section className="rounded-2xl border-2 border-sand-200 p-4">

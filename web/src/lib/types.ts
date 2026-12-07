@@ -145,5 +145,7 @@ export interface Order {
   telegram?: { key: string; chatId?: number }
   /** Номер накладної Нової Пошти — продавець надсилає його боту відповіддю на замовлення */
   ttn?: string
+  /** Покупець натиснув у боті «Я оплатив(ла)» — треба перевірити надходження */
+  paymentClaimed?: boolean
   createdAt?: Timestamp
 }
