@@ -11,8 +11,9 @@ import type { Order } from './schema.js'
  * Хто що бачить:
  * - покупець — чат з ботом: підписується кнопкою «Стежити за замовленням» на сайті (t.me/бот?start=<order.telegram.key>),
  *   отримує фото на підтвердження, реквізити, ТТН, бонуси; пише питання;
- * - продавець — керує всім в адмінці (картка замовлення: листування, фото, ТТН, оплата);
- *   у Telegram (чат TELEGRAM_CHAT_ID) отримує лише сповіщення з кнопкою «Відкрити в адмінці».
+ * - продавець — керує в адмінці (Замовлення → Чати, картка замовлення) або в Telegram (чат TELEGRAM_CHAT_ID):
+ *   під повідомленням про замовлення кнопки наступного кроку (sellerKeyboard), /orders — активні замовлення, режими
+ *   «Фото на підтвердження» / «Написати покупцю» / «Ввести ТТН» (tgSettings/pending, telegramBot.ts).
  *
  * Листування кожного замовлення — orders/{id}/messages ({ from: customer | seller | bot, text, photos, at }), його показує адмінка.
  *
@@ -103,11 +104,41 @@ export function adminUrl(orderId: string): string {
 
 export const adminButton = (orderId: string): Keyboard => [[{ text: '📋 Відкрити в адмінці', url: adminUrl(orderId) }]]
 
-/** Сповіщення продавцю про замовлення — з кнопкою «Відкрити в адмінці», відповіддю на повідомлення замовлення */
-export async function notifySeller(orderId: string, order: TgOrder, text: string): Promise<void> {
+/**
+ * Кнопки під повідомленням продавця про замовлення — лише наступний крок (керування з Telegram, telegramBot.ts → s:…):
+ * нове — фото на підтвердження / підтвердити; підтверджене — оплату отримано / реквізити; оплачене — ТТН / відправлено;
+ * відправлене — виконано. Плюс «Написати покупцю», «Скасувати» (з перепитуванням) і «Адмінка».
+ */
+export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
+  const b = (text: string, action: string): Button => ({ text, callback_data: `s:${action}:${orderId}` })
+  const subscribed = !!order.telegram?.chatId
+  const rows: Keyboard = []
+  switch (order.status) {
+    case 'new':
+      if (subscribed) rows.push([b('📸 Фото на підтвердження', 'ask')])
+      rows.push([b('✅ Підтвердити', 'ok')])
+      break
+    case 'confirmed':
+      if (!order.payment.paid) rows.push([b('💰 Оплату отримано', 'paid')], ...(subscribed ? [[b('💳 Реквізити ще раз', 'req')]] : []))
+      else if (order.delivery.taxi) rows.push([b('🚕 Відправлено таксі', 'ship')])
+      else rows.push([b('🧾 Ввести ТТН', 'ttn')], [b('🚚 Відправлено без ТТН', 'ship')])
+      break
+    case 'shipped':
+      if (!order.ttn && !order.delivery.taxi) rows.push([b('🧾 Ввести ТТН', 'ttn')])
+      rows.push([b('🎉 Виконано', 'done')])
+      break
+  }
+  if (subscribed) rows.push([b('💬 Написати покупцю', 'msg')])
+  if (order.status === 'new' || order.status === 'confirmed') rows.push([b('❌ Скасувати', 'cancel')])
+  rows.push([{ text: '📋 Адмінка', url: adminUrl(orderId) }])
+  return rows
+}
+
+/** Сповіщення продавцю про замовлення — з кнопкою «Відкрити в адмінці», відповіддю на повідомлення замовлення; extra — кнопки над нею */
+export async function notifySeller(orderId: string, order: TgOrder, text: string, extra: Keyboard = []): Promise<void> {
   await quietly(
     (async () => {
-      const sent = await send(sellerChat(), text, adminButton(orderId), order.telegram?.sellerMsgId)
+      const sent = await send(sellerChat(), text, [...extra, ...adminButton(orderId)], order.telegram?.sellerMsgId)
       await remember(sent.message_id, orderId)
     })(),
   )
@@ -127,16 +158,53 @@ export async function quietly(p: Promise<unknown>) {
   }
 }
 
-// ───────────────────────── Листування (orders/{id}/messages) ─────────────────────────
+// ───────────────────────── Листування (chats/{chatId}) ─────────────────────────
+//
+// Одна розмова на покупця (чат Telegram) — через усі його замовлення, за весь час.
+// chats/{chatId} — для списку в адмінці (Замовлення → Чати): ім'я, телефон, останнє повідомлення, скільки непрочитаних;
+// chats/{chatId}/messages — повідомлення { from, text, photos, buttons, orderId, orderNumber, at }.
+// (До 08.12.2026 листування лежало в orders/{id}/messages — адмінка показує й ці старі записи.)
 
 export type ChatFrom = 'customer' | 'seller' | 'bot'
 
-export async function logMessage(orderId: string, from: ChatFrom, text: string, photos: string[] = []) {
-  await getFirestore()
-    .collection('orders')
-    .doc(orderId)
-    .collection('messages')
-    .add({ from, text, photos, at: FieldValue.serverTimestamp() })
+/** buttons — підписи кнопок під повідомленням (адмінка малює їх, як бачить покупець) */
+export async function logMessage(
+  orderId: string,
+  order: TgOrder,
+  from: ChatFrom,
+  text: string,
+  photos: string[] = [],
+  buttons: string[] = [],
+  attachments: Attachment[] = [],
+) {
+  const chatId = order.telegram?.chatId
+  if (!chatId) return
+  const chat = getFirestore().collection('chats').doc(String(chatId))
+  await chat.collection('messages').add({
+    from,
+    text,
+    photos,
+    ...(buttons.length ? { buttons } : {}),
+    ...(attachments.length ? { attachments } : {}),
+    orderId,
+    orderNumber: order.number,
+    at: FieldValue.serverTimestamp(),
+  })
+  const preview = text || (photos.length ? '📷 Фото' : attachments.length ? ATTACHMENT_LABEL[attachments[0].kind] : '')
+  await chat.set(
+    {
+      name: order.delivery.fullName,
+      phone: order.delivery.phone,
+      lastText: preview.length > 200 ? preview.slice(0, 200) + '…' : preview,
+      lastFrom: from,
+      lastAt: FieldValue.serverTimestamp(),
+      lastOrderId: orderId,
+      lastOrderNumber: order.number,
+      // Покупець написав — +1 непрочитане; відповіли з адмінки — усе прочитано
+      ...(from === 'customer' ? { unread: FieldValue.increment(1) } : from === 'seller' ? { unread: 0 } : {}),
+    },
+    { merge: true },
+  )
 }
 
 /** HTML-текст для Telegram → звичайний текст для журналу в адмінці */
@@ -156,7 +224,7 @@ export async function toCustomer(orderId: string, order: TgOrder, text: string, 
     logger.warn('Telegram: customer message failed', { orderId, error: e instanceof Error ? e.message : String(e) })
     return false
   }
-  await logMessage(orderId, from, plain(text))
+  await logMessage(orderId, order, from, plain(text), [], keyboard?.flat().map((b) => b.text) ?? [])
   return true
 }
 
@@ -177,20 +245,98 @@ export async function sendPhotos(chatId: number, urls: string[], caption: string
   }
 }
 
-/** Фото з Telegram (від покупця) → у сховище orders/<id>/chat/, щоб показати в адмінці. Повертає адресу з ключем доступу */
-export async function saveTelegramPhoto(orderId: string, fileId: string): Promise<string | null> {
+/** Фото з Telegram → у сховище orders/<id>/chat/, щоб показати в адмінці. Повертає адресу з ключем доступу */
+export const saveTelegramPhoto = (orderId: string, fileId: string) => saveTelegramFile(orderId, fileId, 'photo')
+
+/** Голосове, відео, «кружечок», аудіо, файл — як їх показує адмінка (Замовлення → Чати) */
+export interface Attachment {
+  kind: 'voice' | 'audio' | 'video' | 'video_note' | 'document'
+  url: string
+  name?: string
+}
+
+export const ATTACHMENT_LABEL: Record<Attachment['kind'], string> = {
+  voice: '🎤 Голосове',
+  audio: '🎵 Аудіо',
+  video: '🎬 Відео',
+  video_note: '🎬 Відео-кружечок',
+  document: '📎 Файл',
+}
+
+// ── Безпечні файли ──
+// Приймаємо лише фото, відео, голосові, аудіо й PDF — і перевіряємо сам вміст (перші байти), а не назву чи тип,
+// які надіслав покупець: «фото.jpg», що насправді програма чи сторінка зі скриптом, не збережеться.
+// Тип у сховищі ставимо свій (ніколи не text/html), а документи віддаються як завантаження, не відкриваються на сторінці.
+
+export type FileCategory = 'image' | 'audio' | 'video' | 'pdf'
+interface Sniffed {
+  category: FileCategory
+  type: string
+  ext: string
+}
+
+/** Що це за файл насправді — за першими байтами. Невідоме — null */
+export function sniffFile(b: Buffer): Sniffed | null {
+  const ascii = (from: number, to: number) => b.subarray(from, to).toString('latin1')
+  if (b.length < 12) return null
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { category: 'image', type: 'image/jpeg', ext: 'jpg' }
+  if (ascii(0, 8) === '\x89PNG\r\n\x1a\n') return { category: 'image', type: 'image/png', ext: 'png' }
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return { category: 'image', type: 'image/webp', ext: 'webp' }
+  if (ascii(0, 5) === '%PDF-') return { category: 'pdf', type: 'application/pdf', ext: 'pdf' }
+  if (ascii(0, 4) === 'OggS') return { category: 'audio', type: 'audio/ogg', ext: 'ogg' }
+  if (ascii(0, 3) === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0)) return { category: 'audio', type: 'audio/mpeg', ext: 'mp3' }
+  if (ascii(4, 8) === 'ftyp') {
+    const brand = ascii(8, 12)
+    if (/^(heic|heix|heim|heis|mif1|msf1|heif)$/.test(brand)) return { category: 'image', type: 'image/heic', ext: 'heic' }
+    if (/^M4A /.test(brand)) return { category: 'audio', type: 'audio/mp4', ext: 'm4a' }
+    if (brand === 'qt  ') return { category: 'video', type: 'video/quicktime', ext: 'mov' }
+    return { category: 'video', type: 'video/mp4', ext: 'mp4' }
+  }
+  return null
+}
+
+/** Що Telegram надіслав → які файли тут дозволені */
+const ALLOWED: Record<'photo' | Attachment['kind'], FileCategory[]> = {
+  photo: ['image'],
+  voice: ['audio'],
+  audio: ['audio'],
+  video: ['video'],
+  video_note: ['video'],
+  document: ['image', 'pdf', 'audio', 'video'],
+}
+
+/** Найбільший файл, який бот може взяти з Telegram */
+export const MAX_FILE = 20 * 1024 * 1024
+
+/**
+ * Файл з Telegram → у сховище orders/<id>/chat/, лише якщо це справді дозволений файл (sniffFile).
+ * Повертає адресу з ключем доступу; не той файл чи не вдалось — null.
+ */
+export async function saveTelegramFile(orderId: string, fileId: string, kind: 'photo' | Attachment['kind']): Promise<string | null> {
   try {
-    const file = await tg<{ file_path: string }>('getFile', { file_id: fileId })
+    const file = await tg<{ file_path: string; file_size?: number }>('getFile', { file_id: fileId })
+    if ((file.file_size ?? 0) > MAX_FILE) return null
     const res = await fetch(`https://api.telegram.org/file/bot${telegramBotToken.value()}/${file.file_path}`)
     if (!res.ok) return null
     const bytes = Buffer.from(await res.arrayBuffer())
+    const real = sniffFile(bytes)
+    if (!real || !ALLOWED[kind].includes(real.category)) {
+      logger.warn('Telegram file rejected', { orderId, kind, detected: real?.type ?? 'unknown' })
+      return null
+    }
     const bucket = getStorage().bucket()
-    const path = `orders/${orderId}/chat/${randomUUID()}.jpg`
+    const path = `orders/${orderId}/chat/${randomUUID()}.${real.ext}`
     const token = randomUUID()
-    await bucket.file(path).save(bytes, { contentType: 'image/jpeg', metadata: { metadata: { firebaseStorageDownloadTokens: token } } })
+    await bucket.file(path).save(bytes, {
+      contentType: real.type,
+      metadata: {
+        ...(real.category === 'pdf' ? { contentDisposition: `attachment; filename="file.${real.ext}"` } : {}),
+        metadata: { firebaseStorageDownloadTokens: token },
+      },
+    })
     return `https://firebasestorage.googleapis.com/v0/b/${bucket.name}/o/${encodeURIComponent(path)}?alt=media&token=${token}`
   } catch (e) {
-    logger.warn('Telegram photo save failed', { orderId, error: e instanceof Error ? e.message : String(e) })
+    logger.warn('Telegram file save failed', { orderId, error: e instanceof Error ? e.message : String(e) })
     return null
   }
 }
@@ -256,9 +402,17 @@ export async function refreshSeller(orderId: string, order: TgOrder) {
       text: formatOrderMessage(order),
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
-      reply_markup: { inline_keyboard: adminButton(orderId) },
+      reply_markup: { inline_keyboard: sellerKeyboard(orderId, order) },
     }),
   )
+}
+
+/** Нове повідомлення продавцю про замовлення (з кнопками); надалі бот оновлює саме його */
+export async function postSellerOrder(orderId: string, order: TgOrder) {
+  const sent = await send(sellerChat(), formatOrderMessage(order), sellerKeyboard(orderId, order))
+  await remember(sent.message_id, orderId)
+  await getFirestore().collection('orders').doc(orderId).update({ 'telegram.sellerMsgId': sent.message_id })
+  return sent
 }
 
 export async function getRequisites(): Promise<string> {
@@ -273,7 +427,41 @@ export function parseTtn(text: string): string | null {
 }
 
 /** Кнопки покупцю під фото на підтвердження */
+export const CONFIRM_LABELS = ['✅ Так, підтверджую', '💬 Маю питання']
 export const confirmButtons = (orderId: string): Keyboard => [
-  [{ text: '✅ Так, підтверджую', callback_data: `c:ok:${orderId}` }],
-  [{ text: '💬 Маю питання', callback_data: `c:q:${orderId}` }],
+  [{ text: CONFIRM_LABELS[0], callback_data: `c:ok:${orderId}` }],
+  [{ text: CONFIRM_LABELS[1], callback_data: `c:q:${orderId}` }],
 ]
+
+export const confirmText = (order: TgOrder) =>
+  `Як вам рослинки? 🌿 Якщо все до душі — натисніть «Так, підтверджую», і я надішлю реквізити для оплати замовлення ${order.number}. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
+
+/**
+ * Повідомлення продавця покупцю — спільне для адмінки (orderChat) і бота (режими «Фото на підтвердження» / «Написати»).
+ * photos — що надіслати в Telegram (адреси або file_id), logPhotos — адреси для листування в адмінці.
+ * askConfirm — під ним кнопки «Так, підтверджую» / «Маю питання». Помилку Telegram кидає далі.
+ */
+export async function deliverToCustomer(
+  orderId: string,
+  order: TgOrder,
+  { text, photos = [], logPhotos = photos, askConfirm = false }: { text: string; photos?: string[]; logPhotos?: string[]; askConfirm?: boolean },
+) {
+  const chatId = order.telegram?.chatId
+  if (!chatId) throw new Error('not-subscribed')
+  const confirm = askConfirm ? confirmText(order) : ''
+  if (photos.length) {
+    // Підпис під фото (до 1024 символів); довший текст — окремим повідомленням
+    const caption = text.length <= 1000 ? text : ''
+    await sendPhotos(chatId, photos, escapeHtml(caption))
+    if (!caption && text) await send(chatId, escapeHtml(text))
+  } else if (text && !confirm) {
+    await send(chatId, escapeHtml(text))
+  }
+  if (confirm) {
+    // Без фото текст іде разом із питанням — одним повідомленням
+    const body = !photos.length && text ? `${escapeHtml(text)}\n\n${confirm}` : confirm
+    await send(chatId, body, confirmButtons(orderId))
+  }
+  if (text || logPhotos.length) await logMessage(orderId, order, 'seller', text, logPhotos)
+  if (confirm) await logMessage(orderId, order, 'bot', confirm, [], CONFIRM_LABELS)
+}

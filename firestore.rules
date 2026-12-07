@@ -81,6 +81,20 @@ service cloud.firestore {
       }
     }
 
+    // Чати з покупцями в Telegram (адмінка → Замовлення → Чати): пишуть функції; продавець читає
+    // і лише позначає прочитаним (unread: 0)
+    match /chats/{chatId} {
+      allow read: if isSeller();
+      allow update: if isSeller()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread', 'readAt'])
+        && request.resource.data.unread == 0;
+
+      match /messages/{messageId} {
+        allow read: if isSeller();
+        allow write: if false;
+      }
+    }
+
     // Налаштування бота: реквізити для оплати (адмінка → «Замовлення») — лише продавець
     match /tgSettings/{id} {
       allow read, write: if isSeller();

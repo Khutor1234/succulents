@@ -12,6 +12,7 @@ import {
   Inbox,
   Mail,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Package,
   Phone,
@@ -29,7 +30,10 @@ import { OrderItems } from '../orders/OrderItems'
 import { OrderTotals } from '../orders/OrderTotals'
 import { useOrders, useUpdateOrder } from './api'
 import { OrderItemsEditor } from './OrderItemsEditor'
+import { ChatsPage } from './ChatsPage'
+import { useChats } from './chats'
 import { OrderTelegram, RequisitesEditor, TtnField } from './OrderTelegram'
+import { TabBar, useTab } from './TabBar'
 
 /** Ті самі статуси, що й в adjustOrder на сервері: склад можна міняти до «Виконане». */
 const EDITABLE: OrderStatus[] = ['new', 'confirmed', 'shipped']
@@ -46,7 +50,34 @@ const STATUS_STYLE: Record<OrderStatus, { badge: string; stripe: string; icon: L
 /** Наступний крок для великої кнопки: Нове → Підтверджене → Відправлене → Виконане. */
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { new: 'confirmed', confirmed: 'shipped', shipped: 'done' }
 
+const TABS = ['orders', 'chats'] as const
+
+/** «Замовлення»: вкладки «Замовлення» (список) і «Чати» (листування з покупцями в Telegram, ?tab=chats) */
 export function OrdersPage() {
+  const { t } = useTranslation()
+  const [tab, setTab] = useTab(TABS)
+  const chats = useChats()
+  const unread = chats?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
+  return (
+    <div>
+      <h1 className="sr-only">{t('admin.orders')}</h1>
+      <div className="mb-5">
+        <TabBar
+          label={t('admin.orders')}
+          active={tab}
+          onChange={setTab}
+          tabs={[
+            { id: 'orders', label: t('admin.orders'), Icon: Inbox },
+            { id: 'chats', label: t('admin.chats.title'), Icon: MessageCircle, ...(unread ? { count: unread } : {}) },
+          ]}
+        />
+      </div>
+      {tab === 'chats' ? <ChatsPage /> : <OrdersList />}
+    </div>
+  )
+}
+
+function OrdersList() {
   const { t } = useTranslation()
   const { data: orders, isLoading, isError } = useOrders()
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all')
@@ -67,8 +98,6 @@ export function OrdersPage() {
 
   return (
     <div>
-      <h1 className="sr-only">{t('admin.orders')}</h1>
-
       <RequisitesEditor />
 
       {/* На телефоні фільтри гортаються вбік одним рядком */}

@@ -3,7 +3,7 @@ import { HttpsError, onCall } from 'firebase-functions/https'
 import { z } from 'zod'
 import { withLogging } from './observability.js'
 import { sendRequisites } from './onOrderTelegram.js'
-import { confirmButtons, configured, escapeHtml, logMessage, sendPhotos, send, TELEGRAM_SECRETS, type TgOrder } from './telegram.js'
+import { configured, deliverToCustomer, TELEGRAM_SECRETS, type TgOrder } from './telegram.js'
 
 /** Фото лише з нашого сховища (адмінка завантажує їх у orders/<id>/) */
 const STORAGE_HOST = process.env.FUNCTIONS_EMULATOR === 'true' ? String.raw`http://(?:127\.0\.0\.1|localhost):9199` : String.raw`https://firebasestorage\.googleapis\.com`
@@ -24,7 +24,7 @@ const schema = z.discriminatedUnion('action', [
 
 /**
  * Адмінка → покупцю в Telegram: листування й фото на підтвердження (картка замовлення, блок «Telegram»).
- * Усе надіслане записується в orders/{id}/messages.
+ * Усе надіслане записується в листування (chats/{chatId}/messages). Те саме з Telegram — telegramBot.ts.
  */
 export const orderChat = onCall({ secrets: TELEGRAM_SECRETS }, withLogging('orderChat', async (request) => {
   if (request.auth?.token.role !== 'seller') throw new HttpsError('permission-denied', 'Sellers only')
@@ -41,27 +41,11 @@ export const orderChat = onCall({ secrets: TELEGRAM_SECRETS }, withLogging('orde
 
   if (data.action === 'requisites') return { result: await sendRequisites(data.orderId, order) }
 
-  const text = data.text
-  const confirm = data.askConfirm ? `Усе підходить — підтверджуєте замовлення ${order.number}?` : ''
-  if (!text && !data.photos.length && !confirm) throw new HttpsError('invalid-argument', 'Empty message')
+  if (!data.text && !data.photos.length && !data.askConfirm) throw new HttpsError('invalid-argument', 'Empty message')
   try {
-    if (data.photos.length) {
-      // Підпис під фото (до 1024 символів); довший текст — окремим повідомленням
-      const caption = text.length <= 1000 ? text : ''
-      await sendPhotos(chatId, data.photos, escapeHtml(caption))
-      if (!caption && text) await send(chatId, escapeHtml(text))
-    } else if (text && !confirm) {
-      await send(chatId, escapeHtml(text))
-    }
-    if (confirm) {
-      // Без фото текст іде разом із питанням — одним повідомленням
-      const body = !data.photos.length && text ? `${escapeHtml(text)}\n\n${confirm}` : confirm
-      await send(chatId, body, confirmButtons(data.orderId))
-    }
+    await deliverToCustomer(data.orderId, order, { text: data.text, photos: data.photos, askConfirm: data.askConfirm })
   } catch (e) {
     throw new HttpsError('unavailable', `Telegram: ${e instanceof Error ? e.message : String(e)}`)
   }
-  await logMessage(data.orderId, 'seller', text, data.photos)
-  if (confirm) await logMessage(data.orderId, 'bot', `${confirm} [Так, підтверджую] [Маю питання]`)
   return { result: 'sent' as const }
 }))
