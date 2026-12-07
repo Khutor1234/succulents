@@ -259,7 +259,7 @@ export function Bubble({ m }: { m: ChatMessage }) {
 }
 
 /** Голосове, аудіо, відео, «кружечок», файл з Telegram — з плеєром прямо в чаті */
-function Attachment({ a }: { a: NonNullable<ChatMessage['attachments']>[number] }) {
+export function Attachment({ a }: { a: NonNullable<ChatMessage['attachments']>[number] }) {
   const { t } = useTranslation()
   if (a.kind === 'voice' || a.kind === 'audio')
     return (

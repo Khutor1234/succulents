@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChartColumn, CalendarDays, Phone, Users } from "lucide-react";
+import { ChartColumn, CalendarDays, Phone, Star, Users } from "lucide-react";
 import {
   collection,
   documentId,
@@ -16,6 +16,7 @@ import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
 import { kyivDay } from "../../lib/visits";
 import { Select } from "../../shared/ui";
+import { ReviewsTab } from "./ReviewsTab";
 
 interface CustomerRow {
   uid: string;
@@ -94,19 +95,19 @@ const date = (iso: string | null) =>
       })
     : "—";
 
-const TABS = ["customers", "visits"] as const;
+const TABS = ["customers", "visits", "reviews"] as const;
 type Tab = (typeof TABS)[number];
-const TAB_ICONS = { customers: Users, visits: ChartColumn };
+const TAB_ICONS = { customers: Users, visits: ChartColumn, reviews: Star };
 
 /**
- * «Покупці» — дві вкладки (вкладка в адресі: ?tab=visits): спершу самі покупці (акаунти, бонуси, пошук),
- * а на другій — відвідувачі сайту по днях. Дані вантажимо лише для відкритої вкладки.
+ * «Покупці» — вкладки (в адресі: ?tab=visits / reviews): спершу самі покупці (акаунти, бонуси, пошук),
+ * далі відвідувачі сайту по днях і відгуки з Telegram (ReviewsTab). Дані вантажимо лише для відкритої вкладки.
  */
 export function CustomersPage() {
   const { t } = useTranslation();
   const lang = useLang();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = params.get("tab") === "visits" ? "visits" : "customers";
+  const tab: Tab = TABS.find((x) => x === params.get("tab")) ?? "customers";
   const { data, isLoading, isError, refetch, isFetching } = useQuery({
     queryKey: ["admin", "customers"],
     enabled: tab === "customers",
@@ -168,17 +169,20 @@ export function CustomersPage() {
             );
           })}
         </div>
-        <button
-          onClick={() =>
-            void (tab === "visits" ? visitors.refetch() : refetch())
-          }
-          disabled={fetching}
-          className="ml-auto min-h-10 rounded-xl px-3 text-sm font-bold text-brand-600 hover:bg-sand-200 disabled:opacity-50"
-        >
-          {fetching ? t("loading") : t("admin.customers.refresh")}
-        </button>
+        {tab !== "reviews" && (
+          <button
+            onClick={() =>
+              void (tab === "visits" ? visitors.refetch() : refetch())
+            }
+            disabled={fetching}
+            className="ml-auto min-h-10 rounded-xl px-3 text-sm font-bold text-brand-600 hover:bg-sand-200 disabled:opacity-50"
+          >
+            {fetching ? t("loading") : t("admin.customers.refresh")}
+          </button>
+        )}
       </div>
 
+      {tab === "reviews" && <ReviewsTab />}
       {tab === "visits" && visitors.isLoading && (
         <p className="text-sand-700">{t("loading")}</p>
       )}

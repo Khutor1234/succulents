@@ -359,6 +359,17 @@ export const uk = {
     loading: 'Не вдалося завантажити дані.',
   },
   admin: {
+    // Покупці → Відгуки (ReviewsTab.tsx)
+    reviews: {
+      empty: 'Відгуків ще немає. Бот попросить відгук, коли замовлення стане «Виконане» (покупець має бути в Telegram).',
+      count_one: '{{count}} відгук',
+      count_few: '{{count}} відгуки',
+      count_many: '{{count}} відгуків',
+      count_other: '{{count}} відгуку',
+      stars: 'Оцінка {{count}} з 5',
+      noText: 'Лише оцінка, без коментаря',
+      reply: 'Написати покупцю',
+    },
     // Замовлення → Чати (ChatsPage.tsx)
     chats: {
       title: 'Чати',
@@ -424,6 +435,7 @@ export const uk = {
       tabs: {
         customers: 'Покупці',
         visits: 'Відвідування',
+        reviews: 'Відгуки',
       },
       visitorsToday: 'Сьогодні',
       visitorsYesterday: 'Вчора',

@@ -1,3 +1,4 @@
+import { getFirestore } from 'firebase-admin/firestore'
 import { onDocumentUpdated } from 'firebase-functions/firestore'
 import { runTrigger } from './observability.js'
 import {
@@ -10,6 +11,7 @@ import {
   TELEGRAM_SECRETS,
   toCustomer,
   trackingUrl,
+  type Keyboard,
   type TgOrder,
 } from './telegram.js'
 
@@ -60,16 +62,21 @@ export const onOrderTelegram = onDocumentUpdated(
 
       if ((statusChanged && after.status === 'shipped') || (ttnAdded && after.status === 'shipped' && !statusChanged)) {
         const text = after.ttn
-          ? `🚚 Замовлення ${n} відправлено Новою Поштою!\nНомер накладної (ТТН): <code>${after.ttn}</code>\n<a href="${trackingUrl(after.ttn)}">Відстежити посилку</a>`
+          ? `🚚 Замовлення ${n} відправлено Новою Поштою!\nНомер накладної (ТТН): <code>${after.ttn}</code>\n\nНатисніть «Скопіювати ТТН» і вставте номер у застосунку «Нова пошта» — або відстежте на сайті.`
           : after.delivery.taxi
             ? `🚕 Замовлення ${n} вже їде до вас таксі!`
             : `🚚 Замовлення ${n} відправлено! Номер накладної надішлю окремо.`
-        await toCustomer(orderId, after, text)
+        // Посиланням з Telegram застосунок Нової Пошти не відкривається (вбудований браузер) — тож номер копіюється кнопкою
+        const kb: Keyboard | undefined = after.ttn
+          ? [[{ text: '📋 Скопіювати ТТН', copy_text: { text: after.ttn } }], [{ text: '📦 Відстежити на сайті', url: trackingUrl(after.ttn) }]]
+          : undefined
+        await toCustomer(orderId, after, text, kb)
       }
 
       if (statusChanged && after.status === 'done') {
         const bonus = after.userId && after.bonusEarned > 0 ? `\n🎁 На ваш бонусний рахунок нараховано ${formatUah(after.bonusEarned)} — ними можна оплатити частину наступного замовлення.` : ''
         await toCustomer(orderId, after, `🎉 Замовлення ${n} виконане. Дякуємо, що обрали нас! Нехай рослини швидко приживуться 🌵${bonus}`)
+        await askReview(orderId, after)
       }
 
       if (statusChanged && after.status === 'cancelled') {
@@ -83,7 +90,7 @@ export const onOrderTelegram = onDocumentUpdated(
 export async function requisitesText(order: TgOrder): Promise<string> {
   const requisites = await getRequisites()
   if (!requisites) return ''
-  return `💳 Замовлення ${order.number} підтверджене!\nДо сплати: <b>${formatUah(order.total)}</b>\n\n${escapeHtml(requisites)}\n\nУ призначенні платежу вкажіть номер замовлення ${order.number}. Після оплати натисніть кнопку нижче.`
+  return `💳 Замовлення ${order.number} підтверджене!\nДо сплати: <b>${formatUah(order.total)}</b>\n\n${escapeHtml(requisites)}`
 }
 
 /** Реквізити покупцю (з кнопкою «Я оплатив(ла)»). Повертає, чи надіслано */
@@ -117,4 +124,22 @@ export async function customerWelcome(orderId: string, order: TgOrder) {
   )
   // Підписався вже після підтвердження — реквізити одразу
   if (order.status === 'confirmed' && !order.payment.paid) await sendRequisites(orderId, order)
+}
+
+// ───────────────────────── Відгуки (reviews/{orderId}) ─────────────────────────
+
+export const STARS = (n: number) => '⭐'.repeat(n)
+
+/** Попросити відгук: оцінка зірочками (c:r<1-5>:<orderId>), далі — кілька слів чи фото. Повертає, чи надіслано */
+export async function askReview(orderId: string, order: TgOrder): Promise<boolean> {
+  const done = await getFirestore().collection('reviews').doc(orderId).get()
+  if (done.exists && done.data()?.rating) return false
+  return toCustomer(
+    orderId,
+    order,
+    `💚 Будемо дуже вдячні за ваш відгук! Як вам рослинки й замовлення ${order.number}? Оцініть, будь ласка:`,
+    [
+      [1, 2, 3, 4, 5].map((r) => ({ text: `${r}⭐`, callback_data: `c:r${r}:${orderId}` })),
+    ],
+  )
 }

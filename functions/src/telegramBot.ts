@@ -1,7 +1,7 @@
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { onRequest } from 'firebase-functions/https'
-import { customerWelcome, sendRequisites } from './onOrderTelegram.js'
+import { askReview, customerWelcome, sendRequisites, STARS } from './onOrderTelegram.js'
 import {
   adminUrl,
   deliverToCustomer,
@@ -459,6 +459,29 @@ async function onCustomerMessage(msg: TgMessage) {
     return
   }
   await logMessage(orderId, order, 'customer', body, photos, [], attachments)
+
+  // Після оцінки зірочками — наступне повідомлення стає текстом відгуку (до 3 днів)
+  const reviewFor = chat.data()?.reviewFor as string | undefined
+  const reviewAt = (chat.data()?.reviewAt as number | undefined) ?? 0
+  if (reviewFor && Date.now() - reviewAt < 3 * 24 * 3600 * 1000) {
+    const review = db().collection('reviews').doc(reviewFor)
+    const saved = (await review.get()).data()
+    if (saved) {
+      await review.update({
+        text: [saved.text, body].filter(Boolean).join('\n'),
+        ...(photos.length ? { photos: FieldValue.arrayUnion(...photos) } : {}),
+        ...(attachments.length ? { attachments: FieldValue.arrayUnion(...attachments) } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+      })
+      await chat.ref.update({ reviewFor: FieldValue.delete(), reviewAt: FieldValue.delete() })
+      await send(chatId, 'Дякуємо за відгук! 💚 Нам дуже приємно.')
+      const preview = body ? `\n\n«${escapeHtml(body.length > 700 ? body.slice(0, 700) + '…' : body)}»` : ''
+      await notifySeller(reviewFor, order, `📝 <b>Відгук</b> · ${saved.orderNumber} · ${escapeHtml(order.delivery.fullName)} · ${STARS(saved.rating)}${photos.length ? ' (📷 фото)' : ''}${preview}`)
+      if (photos.length || attachments.length) await quietly(tg('copyMessage', { chat_id: sellerChat(), from_chat_id: chatId, message_id: msg.message_id }))
+      return
+    }
+  }
+
   const what = [...(photos.length ? ['📷 фото'] : []), ...attachments.map((a) => ATTACHMENT_LABEL[a.kind].toLowerCase())]
   const preview = body ? `\n\n«${escapeHtml(body.length > 500 ? body.slice(0, 500) + '…' : body)}»` : ''
   await notifySeller(orderId, order, `💬 <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} пише${what.length ? ` (${what.join(', ')})` : ''}:${preview}`, [
@@ -487,7 +510,42 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
   const ref = orders().doc(orderId)
   // Кнопки під цим повідомленням більше не потрібні
   if (cb.message) await quietly(tg('editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }))
+  // Оцінка зірочками (відгук)
+  const rated = /^r([1-5])$/.exec(action)
+  if (rated) {
+    const rating = Number(rated[1])
+    await logMessage(orderId, order, 'customer', `${STARS(rating)} — оцінка замовлення`)
+    await db().collection('reviews').doc(orderId).set(
+      {
+        orderId,
+        orderNumber: order.number,
+        chatId,
+        userId: order.userId ?? null,
+        name: order.delivery.fullName,
+        rating,
+        text: '',
+        photos: [],
+        at: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    )
+    await db().collection('telegramChats').doc(String(chatId)).set({ reviewFor: orderId, reviewAt: Date.now() }, { merge: true })
+    await send(
+      chatId,
+      rating >= 4
+        ? 'Дякуємо! 🌿 Напишіть, будь ласка, кілька слів — що сподобалось? Можна й фото рослин на новому місці.'
+        : 'Дякуємо за чесну оцінку. Напишіть, будь ласка, що було не так — ми обовʼязково врахуємо 🙏',
+      [[{ text: 'Без коментаря', callback_data: `c:rskip:${orderId}` }]],
+    )
+    await notifySeller(orderId, order, `${STARS(rating)} <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} оцінив(ла) замовлення.`)
+    return answer('Дякуємо!')
+  }
   switch (action) {
+    case 'rskip':
+      await db().collection('telegramChats').doc(String(chatId)).set({ reviewFor: FieldValue.delete(), reviewAt: FieldValue.delete() }, { merge: true })
+      await send(chatId, 'Дякуємо за оцінку! 💚')
+      return answer()
     case 'ok':
       await logMessage(orderId, order, 'customer', '✅ Так, підтверджую')
       if (order.status === 'new') await ref.update({ status: 'confirmed', updatedAt: FieldValue.serverTimestamp() })
@@ -548,6 +606,8 @@ async function onSellerButton(action: string, orderId: string, message?: TgMessa
     case 'abort':
       await clearPending()
       return 'Готово'
+    case 'review':
+      return (await askReview(orderId, order)) ? 'Попросили відгук' : 'Відгук уже є або покупець не в Telegram'
     case 'ok':
       if (order.status !== 'new') return 'Уже підтверджене'
       await set({ status: 'confirmed' })

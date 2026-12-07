@@ -79,7 +79,7 @@ export async function tg<T = unknown>(method: string, body: Record<string, unkno
   return json.result as T
 }
 
-export type Button = { text: string; callback_data?: string; url?: string }
+export type Button = { text: string; callback_data?: string; url?: string; copy_text?: { text: string } }
 export type Keyboard = Button[][]
 
 interface SentMessage {
@@ -128,6 +128,7 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
       rows.push([b('🎉 Виконано', 'done')])
       break
   }
+  if (subscribed && order.status === 'done') rows.push([b('⭐ Попросити відгук', 'review')])
   if (subscribed) rows.push([b('💬 Написати покупцю', 'msg')])
   if (order.status === 'new' || order.status === 'confirmed') rows.push([b('❌ Скасувати', 'cancel')])
   rows.push([{ text: '📋 Адмінка', url: adminUrl(orderId) }])
