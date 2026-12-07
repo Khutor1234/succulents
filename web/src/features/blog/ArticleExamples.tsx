@@ -1,7 +1,6 @@
 import { ArrowRight, ChevronLeft, ChevronRight, EyeOff, Leaf } from 'lucide-react'
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMarkName } from '../../shared/kinds'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
@@ -55,7 +54,6 @@ function pickExamples(data: Product[], filter: ExampleFilter, max: number, withH
  */
 export function ArticleExamples({ filter, compact = false }: { filter: ExampleFilter; compact?: boolean }) {
   const { t } = useTranslation()
-  const markName = useMarkName()
   const lang = useLang()
   // Покупцям — лише показані рослини; продавцю — усі, разом із прихованими (з позначкою «Приховано»)
   const isSeller = useAuth((s) => s.role === 'seller')
@@ -79,9 +77,8 @@ export function ArticleExamples({ filter, compact = false }: { filter: ExampleFi
           <ProductImage src={p.images[0]} alt={pick(p.name, lang)} tint={i % 2 ? 'bg-brand-100' : 'bg-sand-300/60'} />
         </div>
       </div>
-      <p className="mt-2 line-clamp-2 px-0.5 text-sm leading-snug font-bold group-hover:text-brand-600">
-        {markName(pick(p.name, lang), p.tags)}
-      </p>
+      {/* У статті — лише назва рослини, без «(живець)» / «(дітка)»: тут важливо, що це за рослина */}
+      <p className="mt-2 line-clamp-2 px-0.5 text-sm leading-snug font-bold group-hover:text-brand-600">{pick(p.name, lang)}</p>
       <p className="px-0.5 text-sm font-extrabold text-sunset-600">{formatPrice(p.price, lang)}</p>
     </Link>
   )
