@@ -165,6 +165,18 @@ function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: strin
   const [orderId, setOrderId] = useState<string | null>(about)
   const target = orders.find((o) => o.id === orderId) ?? orders[0]
 
+  // Вибрали інше замовлення в «Пишу про:» — прокрутити до початку листування про нього (і ненадовго підсвітити позначку)
+  const [flash, setFlash] = useState<string | null>(null)
+  function pickOrder(id: string) {
+    setOrderId(id)
+    const list = listRef.current
+    const mark = list?.querySelector<HTMLElement>(`[data-order="${id}"]`)
+    if (!list || !mark) return
+    list.scrollTo({ top: mark.offsetTop - 8, behavior: 'smooth' })
+    setFlash(id)
+    setTimeout(() => setFlash((f) => (f === id ? null : f)), 1800)
+  }
+
   return (
     <section className="fixed inset-0 z-50 flex flex-col bg-sand-50 md:static md:z-auto md:overflow-hidden md:rounded-3xl md:border-2 md:border-sand-200">
       {/* Шапка: назад (телефон), покупець, телефон */}
@@ -182,17 +194,17 @@ function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: strin
         </div>
       </header>
 
-      <div ref={listRef} className="flex-1 space-y-2 overflow-y-auto overscroll-contain bg-sand-100 px-3 py-3">
+      <div ref={listRef} className="relative flex-1 space-y-2 overflow-y-auto overscroll-contain bg-sand-100 px-3 py-3">
         {messages === null && <p className="text-center text-sand-700">{t('loading')}</p>}
         {messages?.length === 0 && <p className="text-center text-sand-700">{t('admin.tg.empty')}</p>}
         {messages?.map((m, i) => (
           <Fragment key={m.id}>
             {/* Між замовленнями — позначка, про яке замовлення далі */}
             {m.orderNumber && m.orderNumber !== messages[i - 1]?.orderNumber && (
-              <div className="flex justify-center py-1">
+              <div className="flex justify-center py-1" data-order={m.orderId}>
                 <Link
                   to={`/admin/orders?order=${m.orderId}`}
-                  className="rounded-full bg-sand-200 px-3 py-1 text-xs font-bold text-sand-700 hover:text-brand-600"
+                  className={`rounded-full px-3 py-1 text-xs font-bold transition-colors hover:text-brand-600 ${flash === m.orderId ? 'bg-brand-600 text-sand-50' : 'bg-sand-200 text-sand-700'}`}
                 >
                   {t('admin.chats.order', { number: m.orderNumber })}
                 </Link>
@@ -203,7 +215,7 @@ function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: strin
         ))}
       </div>
 
-      {target ? <Composer key={target.id} order={target} orders={orders} onOrder={setOrderId} /> : null}
+      {target ? <Composer key={target.id} order={target} orders={orders} onOrder={pickOrder} /> : null}
     </section>
   )
 }
