@@ -49,8 +49,10 @@ export interface OrderItem {
   qty: number
   /** Скільки покупець замовив спочатку. З'являється, коли продавець змінює склад замовлення. */
   originalQty?: number
-  /** Головне фото товару на момент замовлення. */
+  /** Фото товару на момент замовлення (у живця / дітки — його фото, itemPhoto). */
   image?: string
+  /** Живець і/або дітка (теги товару на момент замовлення) — «(живець)» до назви в адмінці, кабінеті й боті */
+  kinds?: ('cutting' | 'baby')[]
   /** Ціна на момент замовлення — є, якщо продавець потім змінив ціну позиції. */
   originalPrice?: number
   /** Позицію додав продавець після оформлення (покупець її не замовляв). */
@@ -103,6 +105,15 @@ export interface Order {
 }
 
 /** Фото позиції замовлення: у живця / дітки з окремим фото — саме воно (як cartPhoto у web/src/shared/kinds.tsx), інакше головне */
+/** Живець / дітка з тегів товару (для знімка позиції замовлення) */
+export const itemKinds = (tags?: string[]) => (['cutting', 'baby'] as const).filter((k) => tags?.includes(k))
+
+/** Назва позиції з позначками: «Echeveria Lola (живець)» */
+export function itemLabel(i: { name: Localized; kinds?: string[] }): string {
+  const marks = (i.kinds ?? []).map((k) => (k === 'cutting' ? 'живець' : 'дітка'))
+  return marks.length ? `${i.name.uk} (${marks.join(', ')})` : i.name.uk
+}
+
 export function itemPhoto(p: { tags?: string[]; images?: string[]; cuttingPhoto?: string; babyPhoto?: string }): string | undefined {
   if (p.tags?.includes('cutting') && p.cuttingPhoto) return p.cuttingPhoto
   if (p.tags?.includes('baby') && p.babyPhoto) return p.babyPhoto

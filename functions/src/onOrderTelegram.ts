@@ -14,6 +14,7 @@ import {
   type Keyboard,
   type TgOrder,
 } from './telegram.js'
+import { itemLabel } from './schema.js'
 
 /**
  * Будь-яка зміна замовлення (з адмінки чи з бота) → оновлюємо повідомлення продавця в Telegram
@@ -106,7 +107,7 @@ export async function sendRequisites(orderId: string, order: TgOrder): Promise<'
 export async function customerWelcome(orderId: string, order: TgOrder) {
   const items = order.items
     .filter((i) => i.qty > 0)
-    .map((i) => `• ${escapeHtml(i.name.uk)} × ${i.qty}`)
+    .map((i) => `• ${escapeHtml(itemLabel(i))} × ${i.qty}`)
     .join('\n')
   const next: Record<TgOrder['status'], string> = {
     new: 'Найближчим часом надішлю сюди фото ваших рослин — ви підтвердите замовлення, і я надішлю реквізити для оплати.',

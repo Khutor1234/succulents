@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef, bonusFor } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { createOrderSchema, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
+import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 /** Мінімальна сума замовлення за товари, копійки. Має збігатися з MIN_ORDER у web/src/lib/shop.ts. */
 export const MIN_ORDER = 1000_00
@@ -104,7 +104,8 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
         })
       }
       const image = itemPhoto(product)
-      return { productId: snap.id, name: product.name, price: product.price, qty, ...(image ? { image } : {}) }
+      const kinds = itemKinds(product.tags)
+      return { productId: snap.id, name: product.name, price: product.price, qty, ...(image ? { image } : {}), ...(kinds.length ? { kinds } : {}) }
     })
 
     for (const item of items) {

@@ -3,7 +3,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { getStorage } from 'firebase-admin/storage'
 import { logger } from 'firebase-functions'
 import { defineSecret } from 'firebase-functions/params'
-import type { Order } from './schema.js'
+import { itemLabel, type Order } from './schema.js'
 
 /**
  * Telegram-бот магазину (@succulent_vibes_bot).
@@ -367,7 +367,7 @@ export function formatOrderMessage(order: TgOrder): string {
   const lines = [
     `🌵 <b>Замовлення ${escapeHtml(order.number)}</b> · ${STATUS_LABEL[order.status]}`,
     '',
-    ...order.items.filter((i) => i.qty > 0).map((i) => `• ${escapeHtml(i.name.uk)} × ${i.qty} — ${formatUah(i.price * i.qty)}`),
+    ...order.items.filter((i) => i.qty > 0).map((i) => `• ${escapeHtml(itemLabel(i))} × ${i.qty} — ${formatUah(i.price * i.qty)}`),
     '',
     ...(order.bonusUsed > 0 ? [`Сума: ${formatUah(order.subtotal)}`, `Бонусами списано: −${formatUah(order.bonusUsed)}`] : []),
     ...(order.adjustment ? [`${order.adjustment < 0 ? 'Знижка' : 'Доплата'}: ${formatUah(order.adjustment)}${order.adjustmentNote ? ` (${escapeHtml(order.adjustmentNote)})` : ''}`] : []),

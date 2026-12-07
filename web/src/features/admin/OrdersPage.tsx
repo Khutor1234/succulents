@@ -16,6 +16,7 @@ import {
   Package,
   Phone,
   Send,
+  Trash2,
   Truck,
   User,
   type LucideIcon,
@@ -27,7 +28,7 @@ import { ICON } from '../../shared/icon'
 import { ProductImage, Select } from '../../shared/ui'
 import { OrderItems } from '../orders/OrderItems'
 import { OrderTotals } from '../orders/OrderTotals'
-import { useOrders, useUpdateOrder } from './api'
+import { useDeleteOrder, useOrders, useUpdateOrder } from './api'
 import { OrderItemsEditor } from './OrderItemsEditor'
 import { ChatsPage } from './ChatsPage'
 import { useChats } from './chats'
@@ -181,6 +182,7 @@ function OrderRow({
   const { t } = useTranslation()
   const lang = useLang()
   const update = useUpdateOrder()
+  const remove = useDeleteOrder()
   const d = order.delivery
   const date = order.createdAt?.toDate().toLocaleString(lang === 'uk' ? 'uk-UA' : 'en-GB', {
     dateStyle: 'short',
@@ -319,6 +321,21 @@ function OrderRow({
                 </Select>
               </div>
               {update.isError && <p className="w-full text-red-700">{t('admin.saveError')}</p>}
+            </div>
+          )}
+
+          {isCancelled && (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-sand-100 p-3">
+              <button
+                onClick={() => window.confirm(t('admin.order.deleteConfirm', { number: order.number })) && remove.mutate(order.id)}
+                disabled={remove.isPending}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-red-700/40 px-5 font-bold text-red-700 transition hover:bg-red-50 active:scale-95 disabled:opacity-50 dark:hover:bg-red-950/40"
+              >
+                <Trash2 {...ICON} />
+                {t('admin.order.delete')}
+              </button>
+              <p className="text-sand-700">{t('admin.order.deleteHint')}</p>
+              {remove.isError && <p className="w-full text-red-700">{t('admin.saveError')}</p>}
             </div>
           )}
 

@@ -6,7 +6,7 @@ import { db } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import type { OrderItem, Product } from '../../lib/types'
-import { cartPhoto } from '../../shared/kinds'
+import { cartPhoto, KIND_ICONS, KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
 import { ProductImage } from '../../shared/ui'
 
 interface ProductRef {
@@ -14,6 +14,8 @@ interface ProductRef {
   image?: string
   /** Фото живця / дітки, якщо куплено живець чи дітку з окремим фото */
   kindPhoto?: string
+  /** Теги товару — для старих замовлень без kinds */
+  tags?: string[]
 }
 
 /**
@@ -30,7 +32,7 @@ function useProductRefs(ids: string[]) {
           try {
             const snap = await getDoc(doc(db, 'products', id))
             const data = snap.data() as Product | undefined
-            return [id, { slug: data?.isActive ? data.slug : undefined, image: data?.images?.[0], kindPhoto: data && cartPhoto(data) !== data.images?.[0] ? cartPhoto(data) : undefined }]
+            return [id, { slug: data?.isActive ? data.slug : undefined, image: data?.images?.[0], kindPhoto: data && cartPhoto(data) !== data.images?.[0] ? cartPhoto(data) : undefined, tags: data?.tags }]
           } catch {
             return [id, {}] // Rules не дають читати прихований товар покупцю — це нормально.
           }
@@ -44,13 +46,15 @@ function useProductRefs(ids: string[]) {
 export function OrderItems({ items }: { items: OrderItem[] }) {
   const { t } = useTranslation()
   const lang = useLang()
+  const markName = useMarkName()
   const { data: refs } = useProductRefs(items.map((i) => i.productId))
 
   return (
     <ul className="divide-y-2 divide-sand-200">
       {items.map((item) => {
         const ref = refs?.[item.productId]
-        const name = pick(item.name, lang)
+        const kinds = item.kinds ?? kindsOf(ref?.tags)
+        const name = markName(pick(item.name, lang), kinds)
         const cancelledQty = item.added ? 0 : (item.originalQty ?? item.qty) - item.qty
         const fullyCancelled = item.qty === 0
         return (
@@ -59,6 +63,10 @@ export function OrderItems({ items }: { items: OrderItem[] }) {
               <ProductImage src={ref?.kindPhoto ?? item.image ?? ref?.image} alt={name} />
             </div>
             <div className="min-w-0 flex-1">
+              {kinds.map((k) => {
+                const Icon = KIND_ICONS[k]
+                return <Icon key={k} size={16} strokeWidth={2.5} className={`mr-1 inline align-[-2px] ${KIND_NOTE[k].icon}`} aria-hidden />
+              })}
               {ref?.slug ? (
                 <Link to={`/product/${ref.slug}`} className={`font-bold hover:text-brand-600 ${fullyCancelled ? 'line-through' : ''}`}>
                   {name}

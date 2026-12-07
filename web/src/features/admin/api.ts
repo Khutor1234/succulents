@@ -250,6 +250,15 @@ export function useUpdateOrder() {
   })
 }
 
+/** Видалити скасоване замовлення назавжди (Rules дозволяють лише скасовані) */
+export function useDeleteOrder() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteDoc(doc(db, 'orders', id)),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin', 'orders'] }),
+  })
+}
+
 /** Збережена перевірка однієї рослини («Перевірка походження»): клітинки рядка таблиці, як їх вставили. */
 export interface SavedCheck {
   id: string
