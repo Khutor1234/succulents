@@ -179,7 +179,7 @@ async function onMessage(msg: TgMessage) {
 const SELLER_HELP = [
   '🌵 <b>Керування замовленнями</b>',
   '',
-  '• Під кожним замовленням — кнопки наступного кроку: фото на підтвердження, оплату отримано, ТТН, виконано; там же «Скасувати замовлення».',
+  '• Під кожним замовленням — кнопки наступного кроку: фото на підтвердження (або попросити підтвердити без фото), оплату отримано, ТТН, виконано; там же «Скасувати замовлення».',
   '• Коли замовлення виконане, бот сам попросить у покупця відгук.',
   '• /orders — усі активні замовлення: натисніть потрібне, і бот покаже його з кнопками.',
   '• «💬 Написати покупцю» чи «Відповісти» — далі просто пишіть, надсилайте фото, голосові чи відео — усе піде покупцю.',
@@ -330,7 +330,7 @@ const PROMPT: Record<PendingKind, (o: TgOrder) => string> = {
 
 function promptKeyboard(kind: PendingKind, orderId: string, ready: boolean): Keyboard {
   const b = (text: string, action: string) => ({ text, callback_data: `s:${action}:${orderId}` })
-  if (kind === 'photos') return [...(ready ? [[b('📤 Надіслати покупцю', 'send')]] : []), [b('✖️ Скасувати', 'abort')]]
+  if (kind === 'photos') return [[b(ready ? '📤 Надіслати покупцю' : '📤 Попросити підтвердити без фото', 'send')], [b('✖️ Скасувати', 'abort')]]
   if (kind === 'message') return [[b('✅ Готово', 'abort')]]
   return [[b('✖️ Скасувати', 'abort')]]
 }
@@ -397,7 +397,6 @@ async function onPendingMessage(msg: TgMessage, pending: Pending) {
 async function sendPendingPhotos(orderId: string, order: TgOrder) {
   const p = await getPending()
   if (!p || p.orderId !== orderId || p.kind !== 'photos') return 'Цей режим уже закрито'
-  if (!p.photos.length && !p.texts.length) return 'Спершу надішліть фото'
   await clearPending()
   const logPhotos = (await Promise.all(p.photos.map((id) => saveTelegramPhoto(orderId, id)))).filter((u): u is string => !!u)
   try {
@@ -407,7 +406,7 @@ async function sendPendingPhotos(orderId: string, order: TgOrder) {
     await send(sellerChat(), `Не вдалось надіслати покупцю ${order.number}. Телефон: ${escapeHtml(order.delivery.phone)}`)
     return 'Не вдалось'
   }
-  await send(sellerChat(), `✅ Надіслано покупцю ${order.number}: ${p.photos.length ? `${p.photos.length} фото` : 'текст'} і кнопки «Так, підтверджую» / «Маю питання». Щойно підтвердить — сповіщу й надішлю реквізити.`)
+  await send(sellerChat(), `✅ Надіслано покупцю ${order.number}: ${p.photos.length ? `${p.photos.length} фото` : p.texts.length ? 'текст' : 'прохання підтвердити'} і кнопки «Так, підтверджую» / «Маю питання». Щойно підтвердить — сповіщу й надішлю реквізити.`)
   return 'Надіслано'
 }
 
@@ -618,6 +617,18 @@ async function onSellerButton(action: string, orderId: string, message?: TgMessa
     case 'ttn':
       await startPending(orderId, order, 'ttn')
       return
+    case 'askNow':
+      // Попросити підтвердити одразу, без фото: питання з кнопками «Так, підтверджую» / «Маю питання»
+      if (order.status !== 'new') return 'Замовлення вже підтверджене'
+      await clearPending()
+      try {
+        await deliverToCustomer(orderId, order, { text: '', askConfirm: true })
+      } catch {
+        await send(sellerChat(), `Не вдалось надіслати покупцю ${order.number}. Телефон: ${escapeHtml(order.delivery.phone)}`)
+        return 'Не вдалось'
+      }
+      await notifySeller(orderId, order, `✅ Попросили покупця ${order.number} підтвердити замовлення. Щойно підтвердить — сповіщу й надішлю реквізити.`)
+      return 'Надіслано'
     case 'send':
       return sendPendingPhotos(orderId, order)
     case 'abort':

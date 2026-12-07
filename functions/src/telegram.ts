@@ -117,7 +117,8 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
     case 'new':
       // Підтверджує покупець (кнопкою під фото), тож кнопки «Підтвердити» в продавця немає.
       // Покупець не в Telegram (домовились у Viber чи телефоном) — одразу «Оплату отримано» (замовлення стане підтвердженим)
-      rows.push(subscribed ? [b('📸 Фото на підтвердження', 'ask')] : [b('💰 Оплату отримано', 'paid')])
+      if (subscribed) rows.push([b('📸 Фото на підтвердження', 'ask')], [b('✅ Попросити підтвердити (без фото)', 'askNow')])
+      else rows.push([b('💰 Оплату отримано', 'paid')])
       break
     case 'confirmed':
       if (!order.payment.paid) rows.push([b('💰 Оплату отримано', 'paid')], ...(subscribed ? [[b('💳 Реквізити ще раз', 'req')]] : []))
@@ -432,8 +433,11 @@ export const confirmButtons = (orderId: string): Keyboard => [
   [{ text: CONFIRM_LABELS[1], callback_data: `c:q:${orderId}` }],
 ]
 
-export const confirmText = (order: TgOrder) =>
-  `Як вам рослинки? 🌿 Якщо все до душі — натисніть «Так, підтверджую», і я надішлю реквізити для оплати замовлення ${order.number}. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
+/** withPhotos: false — просимо підтвердити без фото (покупець рослин ще не бачив) */
+export const confirmText = (order: TgOrder, withPhotos = true) =>
+  !withPhotos
+    ? `🌿 Будь ласка, підтвердіть замовлення ${order.number}: натисніть «Так, підтверджую», і я надішлю реквізити для оплати. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
+    : `Як вам рослинки? 🌿 Якщо все до душі — натисніть «Так, підтверджую», і я надішлю реквізити для оплати замовлення ${order.number}. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
 
 /**
  * Повідомлення продавця покупцю — спільне для адмінки (orderChat) і бота (режими «Фото на підтвердження» / «Написати»).
@@ -447,7 +451,7 @@ export async function deliverToCustomer(
 ) {
   const chatId = order.telegram?.chatId
   if (!chatId) throw new Error('not-subscribed')
-  const confirm = askConfirm ? confirmText(order) : ''
+  const confirm = askConfirm ? confirmText(order, photos.length > 0) : ''
   if (photos.length) {
     // Підпис під фото (до 1024 символів); довший текст — окремим повідомленням
     const caption = text.length <= 1000 ? text : ''
