@@ -459,53 +459,64 @@ const LEAF_STEPS = [
   { title: 'Нова рослина', text: 'Листок зморщився й висох — дитинка стала самостійною. Тепер її можна садити в окремий горщик.' },
 ]
 
-export function LeafDemo() {
+/** Покрокова анімація: номер кроку, «програти» (крок за кроком по колу), щоб кроки перемикались самі. */
+function useSteps(count: number) {
   const [step, setStep] = useState(0)
   const [playing, setPlaying] = useState(false)
   useEffect(() => {
     if (!playing) return
-    const t = setInterval(() => setStep((s) => (s + 1) % LEAF_STEPS.length), 1800)
+    const t = setInterval(() => setStep((s) => (s + 1) % count), 1800)
     return () => clearInterval(t)
-  }, [playing])
-  const s = LEAF_STEPS[step]
+  }, [playing, count])
+  return { step, setStep, playing, setPlaying, count }
+}
+
+/** Кнопки покрокової анімації: назад, крапки-кроки, програти / пауза, вперед. */
+function StepControls({ step, setStep, playing, setPlaying, count }: ReturnType<typeof useSteps>) {
   const btn = 'flex h-11 w-11 items-center justify-center rounded-xl border-2 border-sand-200 bg-sand-50 hover:border-brand-500 disabled:opacity-40'
   return (
-    <Demo
-      title="Покроково: від листка до рослини"
-      controls={
-        <div className="flex items-center gap-2">
-          <button type="button" className={btn} disabled={step === 0} onClick={() => setStep(step - 1)} aria-label="Попередній крок">
-            <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
-          </button>
-          <div className="flex flex-1 justify-center gap-1.5">
-            {LEAF_STEPS.map((_, i) => (
-              <button
-                key={i}
-                type="button"
-                onClick={() => setStep(i)}
-                aria-label={`Крок ${i + 1}`}
-                aria-current={i === step}
-                className={`h-2.5 rounded-full transition-all ${i === step ? 'w-7 bg-brand-600' : 'w-2.5 bg-sand-300'}`}
-              />
-            ))}
-          </div>
-          <button type="button" className={btn} onClick={() => setPlaying(!playing)} aria-label={playing ? 'Пауза' : 'Програти'}>
-            {playing ? <Pause size={18} strokeWidth={2.4} aria-hidden /> : <Play size={18} strokeWidth={2.4} aria-hidden />}
-          </button>
-          <button type="button" className={btn} disabled={step === LEAF_STEPS.length - 1} onClick={() => setStep(step + 1)} aria-label="Наступний крок">
-            <ChevronRight size={20} strokeWidth={2.4} aria-hidden />
-          </button>
-        </div>
-      }
-      explain={
-        <>
-          <b className="text-brand-600">
-            {step + 1}. {s.title}.
-          </b>{' '}
-          {s.text}
-        </>
-      }
-    >
+    <div className="flex items-center gap-2">
+      <button type="button" className={btn} disabled={step === 0} onClick={() => setStep(step - 1)} aria-label="Попередній крок">
+        <ChevronLeft size={20} strokeWidth={2.4} aria-hidden />
+      </button>
+      <div className="flex flex-1 justify-center gap-1.5">
+        {Array.from({ length: count }, (_, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setStep(i)}
+            aria-label={`Крок ${i + 1}`}
+            aria-current={i === step}
+            className={`h-2.5 rounded-full transition-all ${i === step ? 'w-7 bg-brand-600' : 'w-2.5 bg-sand-300'}`}
+          />
+        ))}
+      </div>
+      <button type="button" className={btn} onClick={() => setPlaying(!playing)} aria-label={playing ? 'Пауза' : 'Програти'}>
+        {playing ? <Pause size={18} strokeWidth={2.4} aria-hidden /> : <Play size={18} strokeWidth={2.4} aria-hidden />}
+      </button>
+      <button type="button" className={btn} disabled={step === count - 1} onClick={() => setStep(step + 1)} aria-label="Наступний крок">
+        <ChevronRight size={20} strokeWidth={2.4} aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+/** Підпис під покроковою анімацією: «3. Назва кроку.» і пояснення. */
+const StepText = ({ n, title, text }: { n: number; title: string; text: string }) => (
+  <>
+    <b className="text-brand-600">
+      {n}. {title}.
+    </b>{' '}
+    {text}
+  </>
+)
+
+export function LeafDemo() {
+  const steps = useSteps(LEAF_STEPS.length)
+  const { step } = steps
+  const s = LEAF_STEPS[step]
+  return (
+    <Demo title="Покроково: від листка до рослини" controls={<StepControls {...steps} />} explain={<StepText n={step + 1} title={s.title} text={s.text} />}>
       <svg viewBox="0 0 300 170" className="mx-auto block w-full max-w-md" role="img" aria-label={s.title}>
         <rect width="300" height="170" rx="18" fill="#f6e9d2" />
         <rect y="118" width="300" height="52" fill="#c9a77a" />
@@ -553,6 +564,75 @@ export function LeafDemo() {
             ✋
           </text>
         )}
+      </svg>
+    </Demo>
+  )
+}
+
+// ——— Укорінення живця (верхівки) ———
+
+const CUTTING_STEPS = [
+  { title: 'Зрізати верхівку', text: 'Розетку зрізають чистим гострим ножем разом із 1–3 см стебла. Так рятують витягнуту рослину — і саме так часто продають рідкісні сорти: живцем, без коріння.' },
+  { title: 'Підсушити 2–5 днів', text: 'У світлому місці без прямого сонця зріз затягується сухою плівкою (видно темну крапку). Товсте стебло сушать до тижня. Живець, що приїхав поштою, зазвичай уже підсох у дорозі.' },
+  { title: 'Поставити, не закопуючи', text: 'Стебло лише торкається сухого пухкого ґрунту або заглиблене на 0,5–1 см, нижні листки — над ґрунтом. Щоб живець не падав, його підпирають камінцями.' },
+  { title: 'Тиждень без поливу', text: 'Далі раз на кілька днів злегка зволожують поверхню. Нижні листки можуть трохи зморщитись — поки коріння немає, рослина живе своїми запасами. Це нормально.' },
+  { title: 'Корінці (2–4 тижні)', text: 'Зі стебла виростають корінці. Як перевірити: рослина вже не хитається від легкого дотику.' },
+  { title: 'Прижилась', text: 'Листя знову пружне. Тепер поливайте як дорослу рослину — рясно, після повного висихання ґрунту.' },
+]
+
+export function CuttingDemo() {
+  const steps = useSteps(CUTTING_STEPS.length)
+  const { step } = steps
+  const s = CUTTING_STEPS[step]
+  // Де стоїть основа стебла живця: на материнській рослині (лінія зрізу) → у повітрі (сохне) → на ґрунті
+  const at = step === 0 ? { x: 150, y: 86 } : step === 1 ? { x: 150, y: 62 } : { x: 150, y: 123 }
+  return (
+    <Demo title="Покроково: як укорінити живець" controls={<StepControls {...steps} />} explain={<StepText n={step + 1} title={s.title} text={s.text} />}>
+      <svg viewBox="0 0 300 170" className="mx-auto block w-full max-w-md" role="img" aria-label={s.title}>
+        <rect width="300" height="170" rx="18" fill="#f6e9d2" />
+        <rect y="118" width="300" height="52" fill="#c9a77a" />
+        {/* Нижня частина материнського стебла — лише до зрізу */}
+        <rect x="146" y="86" width="8" height="34" rx="2" fill="#86a36f" style={{ opacity: step === 0 ? 1 : 0, transition: SMOOTH }} />
+        {/* Лінія зрізу й ножиці */}
+        <g style={{ opacity: step === 0 ? 1 : 0, transition: SMOOTH }}>
+          <line x1="122" y1="86" x2="178" y2="86" stroke="#b9501f" strokeWidth="2" strokeDasharray="5 4" />
+          <text x="182" y="92" fontSize="20" aria-hidden>
+            ✂️
+          </text>
+        </g>
+        {/* Корінці зі стебла */}
+        {['M150 124 q-8 14 -4 30', 'M151 124 q9 12 5 28', 'M149 123 q-16 6 -22 18', 'M152 123 q16 6 21 16'].map((d, i) => (
+          <path
+            key={i}
+            d={d}
+            fill="none"
+            stroke="#e0889a"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            pathLength={1}
+            strokeDasharray="1"
+            style={{ strokeDashoffset: step >= 4 ? 0 : 1, transition: `stroke-dashoffset 900ms ease ${i * 150}ms` }}
+          />
+        ))}
+        {/* Живець: стебло + розетка; основа стебла — точка (0,0) групи */}
+        <g style={{ transform: `translate(${at.x}px, ${at.y}px)`, transition: SMOOTH }}>
+          <rect x="-4" y="-26" width="8" height="26" rx="2" fill="#86a36f" />
+          {/* Підсохлий зріз */}
+          <ellipse rx="4" ry="2" fill="#7a5a3a" style={{ opacity: step >= 1 ? 1 : 0, transition: SMOOTH }} />
+          <g transform="translate(0 -22) scale(0.72)">
+            {/* Поки немає коріння — нижні листки трохи зморщуються; прижилась — знову пружна й рум'яна */}
+            <Rosette pot={false} shrivel={step === 3 || step === 4 ? 0.7 : 0} blush={step >= 5 ? 0.3 : 0.1} />
+          </g>
+        </g>
+        {/* Камінці-підпірки */}
+        {[134, 166].map((x, i) => (
+          <ellipse key={x} cx={x} cy="118" rx={i ? 8 : 9} ry="5.5" fill="#a89a88" stroke="#7d6f5f" strokeWidth="1" style={{ opacity: step >= 2 ? 1 : 0, transition: SMOOTH }} />
+        ))}
+        {/* «Тиждень без поливу»: перекреслена крапля */}
+        <g style={{ opacity: step === 3 ? 1 : 0, transition: SMOOTH }} aria-hidden>
+          <path d="M238 40 q-10 14 -10 20 a10 10 0 0 0 20 0 q0 -6 -10 -20Z" fill="#9cc3dc" />
+          <line x1="226" y1="68" x2="250" y2="40" stroke="#b9501f" strokeWidth="3" strokeLinecap="round" />
+        </g>
       </svg>
     </Demo>
   )
@@ -1343,6 +1423,7 @@ export const FIGURES = {
   light: LightDemo,
   color: ColorDemo,
   leaf: LeafDemo,
+  cutting: CuttingDemo,
   winter: WinterDemo,
 } as const
 export type FigureId = keyof typeof FIGURES
