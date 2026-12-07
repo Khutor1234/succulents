@@ -946,7 +946,7 @@ export const uk = {
       tabs: { trios: 'Трійки', families: 'Нащадки', forms: 'Форми' },
       hints: {
         trios: 'Усі відомі «гібрид = мама × тато» з карток рослин. Кого в магазині немає — пунктирна картка: натисніть, щоб створити.',
-        families: 'Рослина-батько й усі її діти з колекції — спершу ті, в кого дітей найбільше.',
+        families: 'Рослина-батько й усі її діти з колекції разом з їхніми формами (variegata, cristata, monstrose) — спершу ті, в кого дітей найбільше.',
         forms: 'Та сама рослина в кількох формах: звичайна, variegata, cristata, monstrose, а також її культивари (слово в лапках, напр. ‘Ruby Blush’) і hybrid.',
       },
       sameFormHint: 'Батьки й діти — лише в однаковій формі: звичайна дитина — від звичайних батьків. Variegata, cristata й monstrose — на вкладці «Форми».',
@@ -961,6 +961,7 @@ export const uk = {
       childrenCount_many: '{{count}} дітей',
       childrenCount_other: '{{count}} дитини',
       withOther: '× {{name}}',
+      formOf: 'форма {{name}}',
       formsCount_one: '{{count}} форма',
       formsCount_few: '{{count}} форми',
       formsCount_many: '{{count}} форм',

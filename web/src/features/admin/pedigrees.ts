@@ -31,6 +31,8 @@ export interface Family {
     child: Product
     /** Як записаний другий батько (або порожньо). Хто з двох мама, а хто тато, — часто невідомо, тож не показуємо */
     other: string
+    /** Форма дитини (variegata, cristata…): від якої рослини — «Echeveria 'Lola'». Тоді замість другого батька — «форма …» */
+    formOf?: string
   }[]
 }
 
@@ -106,6 +108,34 @@ export function buildPedigrees(products: Product[]) {
     trios.push({ key: sig, child: node(plain, find(plain, '')), parents: [node(names[0], find(names[0], '')), node(names[1], find(names[1], ''))] })
   }
 
+  // «Нащадки» — і форми дітей: одразу після «Lola» — «Lola variegata», «Lola cristata».
+  const isForm = (p: Product) => forms(p).length > 0 && !p.disabled
+  for (const family of families.values()) {
+    const has = new Set(family.children.map((c) => c.child.id))
+    for (const { child } of [...family.children]) {
+      for (const f of plants) {
+        if (has.has(f.id) || !isForm(f) || baseKey(f.name.uk) !== baseKey(child.name.uk)) continue
+        has.add(f.id)
+        family.children.push({ child: f, other: '', formOf: child.name.uk })
+      }
+    }
+  }
+  // Форма, звичайної версії якої в магазині немає, але відомі її батьки (блок «Походження …» у картці форми):
+  // «Lola variegata» — у нащадках lilacina, з підписом «форма Echeveria 'Lola'»
+  for (const f of plants) {
+    const plain = f.parents?.[0]?.trim()
+    const names = (f.base?.origin === 'hybrid' ? f.base.parents : []).map((x) => x.trim()).filter(Boolean)
+    if (f.origin !== 'cultivar' || !isForm(f) || !plain || names.length === 0 || find(plain, '')) continue
+    names.forEach((n, i) => {
+      const parent = find(n, '')
+      if (!parent || parent.id === f.id) return
+      const family = families.get(parent.id) ?? { parent, children: [] }
+      if (family.children.some((c) => c.child.id === f.id)) return
+      family.children.push({ child: f, other: names.length === 2 ? names[1 - i] : '', formOf: plain })
+      families.set(parent.id, family)
+    })
+  }
+
   const formGroups: FormGroup[] = []
   for (const all of byFamily.values()) {
     const items = all.filter((p) => !p.disabled)
@@ -120,9 +150,13 @@ export function buildPedigrees(products: Product[]) {
   // Трійки: спершу повні (усі троє в магазині), далі — за назвою дитини
   const missing = (x: Trio) => [x.child, ...x.parents].filter((n) => !n.product).length
   const trioOrder = (a: Trio, b: Trio) => missing(a) - missing(b) || a.child.name.localeCompare(b.child.name)
-  // Спершу ті, в кого найбільше дітей; діти — за абеткою
+  // Спершу ті, в кого найбільше дітей; діти — за абеткою, форма — одразу після своєї рослини
+  // («Lola», «Lola variegata»): сортуємо за назвою без форм, звичайна — першою
+  const childOrder = (a: Family['children'][number], b: Family['children'][number]) =>
+    baseKey(a.child.name.uk).localeCompare(baseKey(b.child.name.uk)) || forms(a.child).length - forms(b.child).length || a.child.name.uk.localeCompare(b.child.name.uk)
+  const plantsOf = (f: Family) => new Set(f.children.map((c) => baseKey(c.child.name.uk))).size
   const familyList = [...families.values()]
-    .map((f) => ({ ...f, children: f.children.sort((a, b) => a.child.name.uk.localeCompare(b.child.name.uk)) }))
-    .sort((a, b) => b.children.length - a.children.length || a.parent.name.uk.localeCompare(b.parent.name.uk))
+    .map((f) => ({ ...f, children: f.children.sort(childOrder) }))
+    .sort((a, b) => plantsOf(b) - plantsOf(a) || a.parent.name.uk.localeCompare(b.parent.name.uk))
   return { trios: trios.sort(trioOrder), formGroups: formGroups.sort(byName), families: familyList }
 }

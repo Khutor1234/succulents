@@ -4,7 +4,7 @@ import { SmallImage } from '../../shared/ui'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import type { Product } from '../../lib/types'
-import { nameKey } from '../../lib/plantName'
+import { baseKey, nameKey } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import { useHere } from '../../shared/navigation'
 import { useAllProducts } from './api'
@@ -78,7 +78,7 @@ export function PedigreesPage() {
 
       <p className="text-sm text-sand-700">
         {t(`admin.pedigrees.hints.${tab}`)}
-        {tab !== 'forms' && <span className="mt-1 block">{t('admin.pedigrees.sameFormHint')}</span>}
+        {tab === 'trios' && <span className="mt-1 block">{t('admin.pedigrees.sameFormHint')}</span>}
       </p>
 
       {isLoading && <p className="text-sand-700">{t('loading')}</p>}
@@ -132,17 +132,24 @@ export function PedigreesPage() {
                   <div className={FAMILY_CARD}>
                     <Mini p={parent} highlight />
                   </div>
-                  <p className="mt-1 text-xs font-bold text-sand-700">{t('admin.pedigrees.childrenCount', { count: children.length })}</p>
+                  {/* Рахуємо рослини, а не товари: «Lola» і «Lola variegata» — одна дитина */}
+                  <p className="mt-1 text-xs font-bold text-sand-700">
+                    {t('admin.pedigrees.childrenCount', { count: new Set(children.map((c) => baseKey(c.child.name.uk))).size })}
+                  </p>
                 </div>
                 <span className="flex justify-center text-sand-700 sm:mt-12">
                   <ArrowDown size={22} strokeWidth={2.6} className="sm:hidden" aria-hidden />
                   <ArrowRight size={22} strokeWidth={2.6} className="hidden sm:block" aria-hidden />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-2 sm:justify-start">
-                  {children.map(({ child, other }) => (
+                  {children.map(({ child, other, formOf }) => (
                     <div key={child.id} className={FAMILY_CARD}>
                       <Mini p={child} />
-                      {other && <span className="mt-0.5 block text-[11px] leading-snug break-words text-sand-700">{t('admin.pedigrees.withOther', { name: other })}</span>}
+                      {formOf ? (
+                        <span className="mt-0.5 block text-[11px] leading-snug break-words text-sunset-700">{t('admin.pedigrees.formOf', { name: formOf })}</span>
+                      ) : (
+                        other && <span className="mt-0.5 block text-[11px] leading-snug break-words text-sand-700">{t('admin.pedigrees.withOther', { name: other })}</span>
+                      )}
                     </div>
                   ))}
                 </div>
