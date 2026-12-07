@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { isLviv } from '../../lib/shop'
 
 // Ті самі правила перевіряє Cloud Function createOrder (functions/src/schema.ts).
 // Повідомлення — ключі перекладів i18n.
@@ -12,18 +11,15 @@ export const checkoutFields = z.object({
     .pipe(z.string().regex(/^(\+?38)?0\d{9}$/, 'errors.phone')),
   email: z.email('errors.email'),
   city: z.string().trim().min(2, 'errors.required').max(100),
-  // Обов'язкове лише для Нової Пошти (див. перевірку нижче)
+  // Відділення Нової Пошти (у кабінеті може бути порожнім; в оформленні — обов'язкове, див. нижче)
   warehouse: z.string().trim().max(200).default(''),
-  /** Доставка таксі по Львову замість Нової Пошти — тоді потрібна адреса, а відділення ні. */
-  taxi: z.boolean().default(false),
   comment: z.string().trim().max(1000).optional(),
   // Оплата лише передоплатою на картку перед відправкою.
   paymentMethod: z.literal('card_transfer'),
 })
 
 export const checkoutSchema = checkoutFields.superRefine((v, ctx) => {
-  // Таксі по Львову — відділення не потрібне (адресу власниця спитає в покупця сама)
-  if (!(v.taxi && isLviv(v.city)) && !v.warehouse) {
+  if (!v.warehouse) {
     ctx.addIssue({ code: 'custom', path: ['warehouse'], message: 'errors.required' })
   }
 })

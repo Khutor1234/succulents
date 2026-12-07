@@ -3,7 +3,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusFor } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { adjustOrderSchema, type Localized, type Order, type OrderItem } from './schema.js'
+import { adjustOrderSchema, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 /** Статуси, у яких продавець ще може змінити склад замовлення. */
 const EDITABLE: Order['status'][] = ['new', 'confirmed', 'shipped']
@@ -13,6 +13,9 @@ interface ProductDoc {
   price: number
   stock: number
   images?: string[]
+  tags?: string[]
+  cuttingPhoto?: string
+  babyPhoto?: string
 }
 
 /**
@@ -74,7 +77,7 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       const product = productById.get(id)?.data() as ProductDoc | undefined
       if (!product) throw new HttpsError('not-found', `Product ${id} not found`, { productId: id })
       const req = requested.get(id)!
-      const image = product.images?.[0]
+      const image = itemPhoto(product)
       kept.push({
         productId: id,
         name: product.name,

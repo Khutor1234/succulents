@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef, bonusFor } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { createOrderSchema, type Localized, type Order, type OrderItem } from './schema.js'
+import { createOrderSchema, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 /** Мінімальна сума замовлення за товари, копійки. Має збігатися з MIN_ORDER у web/src/lib/shop.ts. */
 export const MIN_ORDER = 1000_00
@@ -30,6 +30,9 @@ interface ProductDoc {
   /** false — рослина не на продаж (покупці бачать «немає в наявності»). Не вказано — продається. */
   forSale?: boolean
   images?: string[]
+  tags?: string[]
+  cuttingPhoto?: string
+  babyPhoto?: string
 }
 
 /**
@@ -100,7 +103,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
           available,
         })
       }
-      const image = product.images?.[0]
+      const image = itemPhoto(product)
       return { productId: snap.id, name: product.name, price: product.price, qty, ...(image ? { image } : {}) }
     })
 
@@ -142,8 +145,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
         fullName: customer.fullName,
         phone: customer.phone,
         city: customer.city,
-        warehouse: customer.taxi ? '' : customer.warehouse,
-        ...(customer.taxi ? { taxi: true } : {}),
+        warehouse: customer.warehouse,
         comment: customer.comment ?? '',
       },
       payment: { method: customer.paymentMethod, paid: false },

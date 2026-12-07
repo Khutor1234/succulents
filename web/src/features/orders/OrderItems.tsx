@@ -5,12 +5,15 @@ import { Link } from 'react-router'
 import { db } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import type { OrderItem } from '../../lib/types'
+import type { OrderItem, Product } from '../../lib/types'
+import { cartPhoto } from '../../shared/kinds'
 import { ProductImage } from '../../shared/ui'
 
 interface ProductRef {
   slug?: string
   image?: string
+  /** Фото живця / дітки, якщо куплено живець чи дітку з окремим фото */
+  kindPhoto?: string
 }
 
 /**
@@ -26,8 +29,8 @@ function useProductRefs(ids: string[]) {
         ids.map(async (id): Promise<[string, ProductRef]> => {
           try {
             const snap = await getDoc(doc(db, 'products', id))
-            const data = snap.data()
-            return [id, { slug: data?.isActive ? data.slug : undefined, image: data?.images?.[0] }]
+            const data = snap.data() as Product | undefined
+            return [id, { slug: data?.isActive ? data.slug : undefined, image: data?.images?.[0], kindPhoto: data && cartPhoto(data) !== data.images?.[0] ? cartPhoto(data) : undefined }]
           } catch {
             return [id, {}] // Rules не дають читати прихований товар покупцю — це нормально.
           }
@@ -53,7 +56,7 @@ export function OrderItems({ items }: { items: OrderItem[] }) {
         return (
           <li key={item.productId} className={`flex items-center gap-3 py-3 ${fullyCancelled ? 'opacity-60' : ''}`}>
             <div className="w-16 shrink-0">
-              <ProductImage src={item.image ?? ref?.image} alt={name} />
+              <ProductImage src={ref?.kindPhoto ?? item.image ?? ref?.image} alt={name} />
             </div>
             <div className="min-w-0 flex-1">
               {ref?.slug ? (

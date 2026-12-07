@@ -83,7 +83,7 @@ export function TtnField({ order, onStatusChanged }: { order: Order; onStatusCha
   const digits = value.replace(/[\s-]/g, '')
   const valid = /^\d{14}$/.test(digits)
   const changed = digits !== (order.ttn ?? '')
-  if (order.delivery.taxi || !['confirmed', 'shipped', 'done'].includes(order.status)) return null
+  if (!['confirmed', 'shipped', 'done'].includes(order.status)) return null
 
   function save() {
     const ship = order.status === 'confirmed'

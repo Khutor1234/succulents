@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router'
 import { useTranslation } from 'react-i18next'
 import {
   Ban,
-  CarTaxiFront,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -360,15 +359,10 @@ function OrderRow({
                   {order.email}
                 </a>
               </ContactLine>
-              {d.taxi ? (
-                <ContactLine icon={CarTaxiFront}>
-                  <strong>{t('admin.order.taxi')}:</strong> {d.city}{d.address ? `, ${d.address}` : ` — ${t('admin.order.askAddress')}`}
-                </ContactLine>
-              ) : (
-                <ContactLine icon={MapPin}>
-                  {d.city}, {d.warehouse}
-                </ContactLine>
-              )}
+              <ContactLine icon={MapPin}>
+                {d.city}
+                {d.warehouse ? `, ${d.warehouse}` : ` — ${t('admin.order.noWarehouse')}`}
+              </ContactLine>
               {d.comment && (
                 <ContactLine icon={MessageSquare}>
                   <span className="text-sand-700">{d.comment}</span>

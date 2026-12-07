@@ -106,7 +106,7 @@ export const adminButton = (orderId: string): Keyboard => [[{ text: '📋 Від
 
 /**
  * Кнопки під повідомленням продавця про замовлення — лише наступний крок (керування з Telegram, telegramBot.ts → s:…):
- * нове — фото на підтвердження; підтверджене — оплату отримано / реквізити; оплачене — ТТН (таксі — «Відправлено таксі»);
+ * нове — фото на підтвердження; підтверджене — оплату отримано / реквізити; оплачене — ТТН;
  * відправлене — виконано (відгук бот просить сам). Плюс «Написати покупцю» і «Скасувати замовлення» (окремим питанням).
  */
 export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
@@ -120,11 +120,10 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
       break
     case 'confirmed':
       if (!order.payment.paid) rows.push([b('💰 Оплату отримано', 'paid')], ...(subscribed ? [[b('💳 Реквізити ще раз', 'req')]] : []))
-      else if (order.delivery.taxi) rows.push([b('🚕 Відправлено таксі', 'ship')])
       else rows.push([b('🧾 Ввести ТТН', 'ttn')])
       break
     case 'shipped':
-      if (!order.ttn && !order.delivery.taxi) rows.push([b('🧾 Ввести ТТН', 'ttn')])
+      if (!order.ttn) rows.push([b('🧾 Ввести ТТН', 'ttn')])
       rows.push([b('🎉 Виконано', 'done')])
       break
   }
@@ -379,7 +378,7 @@ export function formatOrderMessage(order: TgOrder): string {
     `👤 ${escapeHtml(d.fullName)}`,
     `📞 ${escapeHtml(d.phone)}`,
     `✉️ ${escapeHtml(order.email)}`,
-    d.taxi ? `🚕 Таксі: ${escapeHtml(d.city)} — спитати адресу` : `📦 ${escapeHtml(d.city)}, ${escapeHtml(d.warehouse)}`,
+    `📦 ${escapeHtml(d.city)}, ${escapeHtml(d.warehouse || 'відділення не вказано')}`,
   ]
   if (d.comment) lines.push(`💬 ${escapeHtml(d.comment)}`)
   if (order.ttn) lines.push(`🧾 ТТН: <code>${escapeHtml(order.ttn)}</code>`)

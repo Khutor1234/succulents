@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  CarTaxiFront,
   Eye,
   EyeOff,
   Gift,
@@ -320,11 +319,10 @@ export function HomePage() {
           <div className="flex min-h-[260px] items-end justify-center overflow-hidden rounded-[32px] bg-[linear-gradient(to_bottom,#cfe4e4_0%,#ecdcbc_62%,#e6c590_100%)] text-brand-600 dark:bg-[linear-gradient(to_bottom,#1c1838_0%,#2e2650_55%,#6b3a4a_100%)]">
             <DesertIllustration />
           </div>
-          {/* Два способи доставки — однакові рядки (вантажівка / таксі), між ними тонка лінія; умови — під ними.
+          {/* Доставка Новою Поштою й умови під нею.
               У темній темі — графітовий блок із зеленими іконками: яскравим лишається лише банер поруч */}
           <div className="rounded-3xl bg-brand-600 px-6 py-5 text-sand-100 dark:bg-sand-50 dark:text-ink">
-            <ul className="divide-y divide-sand-100/25 font-display dark:divide-sand-300 text-xl leading-tight font-extrabold">
-              <li className="flex items-center gap-3 pb-2.5">
+            <p className="flex items-center gap-3 font-display text-xl leading-tight font-extrabold">
                 <Truck
                   size={26}
                   strokeWidth={2}
@@ -332,17 +330,7 @@ export function HomePage() {
                   className="shrink-0 text-sand-300 dark:text-brand-600"
                 />
                 {t("home.deliveryTitle")}
-              </li>
-              <li className="flex items-center gap-3 pt-2.5">
-                <CarTaxiFront
-                  size={26}
-                  strokeWidth={2}
-                  aria-hidden
-                  className="shrink-0 text-sand-300 dark:text-brand-600"
-                />
-                {t("home.taxiTitle")}
-              </li>
-            </ul>
+            </p>
             <p className="mt-3 dark:text-sand-700">{t("home.deliveryText")}</p>
           </div>
         </div>

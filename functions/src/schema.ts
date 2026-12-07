@@ -2,8 +2,6 @@ import { z } from 'zod'
 
 // Ті самі правила, що й у формі на сайті (web/src/features/checkout/schema.ts).
 // Сервер перевіряє все ще раз: даним з браузера довіряти не можна.
-/** Чи місто — Львів (доставка таксі). Має збігатися з isLviv у web/src/lib/shop.ts. */
-export const isLviv = (city: string) => /льв[іо]в|lviv|lvov|lwów/i.test(city)
 
 export const customerSchema = z
   .object({
@@ -14,15 +12,10 @@ export const customerSchema = z
     .pipe(z.string().regex(/^(\+?38)?0\d{9}$/)),
   email: z.email(),
   city: z.string().trim().min(2).max(100),
-  warehouse: z.string().trim().max(200).default(''),
-  // Таксі — лише по Львову і з адресою; інакше Нова Пошта, і тоді потрібне відділення
-  taxi: z.boolean().default(false),
+  warehouse: z.string().trim().min(1).max(200),
   comment: z.string().trim().max(1000).optional(),
   // Нові замовлення — лише передоплата на картку. 'cod' лишається в типі Order для старих замовлень.
   paymentMethod: z.literal('card_transfer'),
-  })
-  .refine((c) => (c.taxi ? isLviv(c.city) : c.warehouse.length > 0), {
-    message: 'Taxi is only for Lviv; Nova Poshta needs a warehouse',
   })
 
 export const createOrderSchema = z.object({
@@ -104,8 +97,14 @@ export interface Order {
   bonusRefunded?: boolean
   stockRestored?: boolean
   status: 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled'
-  /** `taxi` — доставка таксі по Львову (тоді `warehouse` порожнє, адресу власниця питає сама). `address` — лише в кількох перших таксі-замовленнях. */
-  delivery: { fullName: string; phone: string; city: string; warehouse: string; comment: string; taxi?: boolean; address?: string }
+  delivery: { fullName: string; phone: string; city: string; warehouse: string; comment: string }
   payment: { method: 'cod' | 'card_transfer'; paid: boolean }
   lang: 'uk' | 'en'
+}
+
+/** Фото позиції замовлення: у живця / дітки з окремим фото — саме воно (як cartPhoto у web/src/shared/kinds.tsx), інакше головне */
+export function itemPhoto(p: { tags?: string[]; images?: string[]; cuttingPhoto?: string; babyPhoto?: string }): string | undefined {
+  if (p.tags?.includes('cutting') && p.cuttingPhoto) return p.cuttingPhoto
+  if (p.tags?.includes('baby') && p.babyPhoto) return p.babyPhoto
+  return p.images?.[0]
 }

@@ -63,9 +63,7 @@ export const onOrderTelegram = onDocumentUpdated(
       if ((statusChanged && after.status === 'shipped') || (ttnAdded && after.status === 'shipped' && !statusChanged)) {
         const text = after.ttn
           ? `🚚 Замовлення ${n} відправлено Новою Поштою!\nНомер накладної (ТТН): <code>${after.ttn}</code>\n\nНатисніть «Скопіювати ТТН» і вставте номер у застосунку «Нова пошта» — або відстежте на сайті.`
-          : after.delivery.taxi
-            ? `🚕 Замовлення ${n} вже їде до вас таксі!`
-            : `🚚 Замовлення ${n} відправлено! Номер накладної надішлю окремо.`
+          : `🚚 Замовлення ${n} відправлено! Номер накладної надішлю окремо.`
         // Посиланням з Telegram застосунок Нової Пошти не відкривається (вбудований браузер) — тож номер копіюється кнопкою
         const kb: Keyboard | undefined = after.ttn
           ? [[{ text: '📋 Скопіювати ТТН', copy_text: { text: after.ttn } }], [{ text: '📦 Відстежити на сайті', url: trackingUrl(after.ttn) }]]
