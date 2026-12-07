@@ -115,8 +115,9 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
   const rows: Keyboard = []
   switch (order.status) {
     case 'new':
-      // Підтверджує покупець (кнопкою під фото), тож кнопки «Підтвердити» в продавця немає
-      if (subscribed) rows.push([b('📸 Фото на підтвердження', 'ask')])
+      // Підтверджує покупець (кнопкою під фото), тож кнопки «Підтвердити» в продавця немає.
+      // Покупець не в Telegram (домовились у Viber чи телефоном) — одразу «Оплату отримано» (замовлення стане підтвердженим)
+      rows.push(subscribed ? [b('📸 Фото на підтвердження', 'ask')] : [b('💰 Оплату отримано', 'paid')])
       break
     case 'confirmed':
       if (!order.payment.paid) rows.push([b('💰 Оплату отримано', 'paid')], ...(subscribed ? [[b('💳 Реквізити ще раз', 'req')]] : []))

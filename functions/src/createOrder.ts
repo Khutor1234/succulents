@@ -153,7 +153,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       telegram: { key: telegramKey, ...(linkedChat ? { chatId: linkedChat } : {}) },
     }
     // Питання покупця в боті тепер ідуть до цього (найновішого) замовлення
-    if (linkedChat) tx.set(db.collection('telegramChats').doc(String(linkedChat)), { orderId: orderRef.id, at: FieldValue.serverTimestamp() })
+    if (linkedChat) tx.set(db.collection('telegramChats').doc(String(linkedChat)), { orderId: orderRef.id, at: FieldValue.serverTimestamp() }, { merge: true })
     tx.create(orderRef, { ...order, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() })
     const result: OrderResult = { number, total, bonusUsed, bonusEarned: order.bonusEarned, telegramKey, telegramLinked: !!linkedChat }
     if (requestRef) tx.create(requestRef, { uid, orderId: orderRef.id, result, createdAt: FieldValue.serverTimestamp() })

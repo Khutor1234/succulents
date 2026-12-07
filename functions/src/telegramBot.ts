@@ -234,7 +234,9 @@ async function onSellerMessage(msg: TgMessage) {
 
   const ttn = msg.text ? parseTtn(msg.text) : null
   if (ttn) return saveTtn(orderId, order, ttn, msg.message_id)
-  await relayToCustomer(orderId, order, msg)
+  if (await relayToCustomer(orderId, order, msg)) {
+    await quietly(tg('setMessageReaction', { chat_id: sellerChat(), message_id: msg.message_id, reaction: [{ type: 'emoji', emoji: '👍' }] }))
+  }
 }
 
 /** Повідомлення продавця → покупцю як є (текст, фото) + у листування */
@@ -430,7 +432,7 @@ async function onCustomerMessage(msg: TgMessage) {
     }
     const telegram: OrderTelegram = { ...(order.telegram as OrderTelegram), chatId }
     await found.ref.update({ telegram })
-    await db().collection('telegramChats').doc(String(chatId)).set({ orderId: found.id, at: FieldValue.serverTimestamp() })
+    await db().collection('telegramChats').doc(String(chatId)).set({ orderId: found.id, at: FieldValue.serverTimestamp() }, { merge: true })
     if (order.userId) {
       await db().collection('telegramLinks').doc(order.userId).set({ chatId, username: msg.from?.username ?? null, at: FieldValue.serverTimestamp() })
     }
@@ -484,7 +486,9 @@ async function onCustomerMessage(msg: TgMessage) {
 
   const what = [...(photos.length ? ['📷 фото'] : []), ...attachments.map((a) => ATTACHMENT_LABEL[a.kind].toLowerCase())]
   const preview = body ? `\n\n«${escapeHtml(body.length > 500 ? body.slice(0, 500) + '…' : body)}»` : ''
-  await notifySeller(orderId, order, `💬 <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} пише${what.length ? ` (${what.join(', ')})` : ''}:${preview}`, [
+  await notifySeller(orderId, order, body
+    ? `💬 <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} пише${what.length ? ` (${what.join(', ')})` : ''}:${preview}`
+    : `💬 <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} надсилає ${what.join(', ')} ⬇️`, [
     [{ text: '💬 Відповісти', callback_data: `s:msg:${orderId}` }],
   ])
   // Фото, голосове, відео від покупця — продавцю саме воно (послухати / подивитись прямо в Telegram)
@@ -547,9 +551,15 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
       await send(chatId, 'Дякуємо за оцінку! 💚')
       return answer()
     case 'ok':
+      // Стара кнопка під уже підтвердженим чи скасованим замовленням — продавця не турбуємо
+      if (order.status === 'cancelled') {
+        await send(chatId, `Замовлення ${order.number} скасоване. Якщо хочете його відновити — просто напишіть сюди.`)
+        return answer()
+      }
+      if (order.status !== 'new') return answer('Замовлення вже підтверджене 👍')
       await logMessage(orderId, order, 'customer', '✅ Так, підтверджую')
-      if (order.status === 'new') await ref.update({ status: 'confirmed', updatedAt: FieldValue.serverTimestamp() })
-      await notifySeller(orderId, order, `✅ Покупець підтвердив замовлення ${order.number}.${order.payment.paid ? '' : ' Реквізити йому надіслано.'}`)
+      await ref.update({ status: 'confirmed', updatedAt: FieldValue.serverTimestamp() })
+      await notifySeller(orderId, order, `✅ Покупець підтвердив замовлення ${order.number}.${order.payment.paid ? '' : ' Надсилаю йому реквізити.'}`)
       return answer('Дякуємо! Замовлення підтверджене')
     case 'q':
       await logMessage(orderId, order, 'customer', '💬 Маю питання')
@@ -557,10 +567,17 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
       await notifySeller(orderId, order, `💬 Покупець ${order.number} має питання щодо фото — зараз напише.`, [[{ text: '💬 Відповісти', callback_data: `s:msg:${orderId}` }]])
       return answer()
     case 'paid':
+      if (order.status === 'cancelled') return answer('Це замовлення скасоване')
+      if (order.payment.paid) {
+        await send(chatId, `💚 Оплату за замовлення ${order.number} вже отримано, дякуємо!`)
+        return answer()
+      }
+      // Повторне натискання — продавця вдруге не сповіщаємо
+      if (order.paymentClaimed) return answer('Дякуємо! Ми вже перевіряємо оплату')
       await logMessage(orderId, order, 'customer', '✅ Я оплатив(ла)')
       await ref.update({ paymentClaimed: true, updatedAt: FieldValue.serverTimestamp() })
       await send(chatId, 'Дякуємо! Перевірю оплату й напишу, щойно вона надійде. Якщо маєте квитанцію — можете надіслати її фото сюди.')
-      await notifySeller(orderId, order, `💳 Покупець ${order.number} каже, що оплатив ${order.total / 100} грн. Перевірте надходження й натисніть «Оплату отримано».`, [
+      await notifySeller(orderId, order, `💳 Покупець ${order.number} каже, що оплатив ${formatUah(order.total)}. Перевірте надходження й натисніть «Оплату отримано».`, [
         [{ text: '💰 Оплату отримано', callback_data: `s:paid:${orderId}` }],
       ])
       return answer()
