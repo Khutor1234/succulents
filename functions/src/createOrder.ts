@@ -7,7 +7,7 @@ import { withLogging } from './observability.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 /** Мінімальна сума замовлення за товари, копійки. Має збігатися з MIN_ORDER у web/src/lib/shop.ts. */
-export const MIN_ORDER = 1000_00
+export const MIN_ORDER = 500_00
 
 
 interface OrderResult {
