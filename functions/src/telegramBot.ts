@@ -3,10 +3,10 @@ import { logger } from 'firebase-functions'
 import { onRequest } from 'firebase-functions/https'
 import { askReview, customerWelcome, sendRequisites, STARS } from './onOrderTelegram.js'
 import {
-  adminUrl,
   deliverToCustomer,
   configured,
   escapeHtml,
+  formatUah,
   logMessage,
   notifySeller,
   parseTtn,
@@ -19,7 +19,6 @@ import {
   type Attachment,
   send,
   sellerChat,
-  sellerKeyboard,
   tg,
   TELEGRAM_SECRETS,
   webhookSecret,
@@ -180,7 +179,8 @@ async function onMessage(msg: TgMessage) {
 const SELLER_HELP = [
   '🌵 <b>Керування замовленнями</b>',
   '',
-  '• Під кожним замовленням — кнопки наступного кроку: фото на підтвердження, підтвердити, оплату отримано, ТТН, виконано.',
+  '• Під кожним замовленням — кнопки наступного кроку: фото на підтвердження, оплату отримано, ТТН, виконано; там же «Скасувати замовлення».',
+  '• Коли замовлення виконане, бот сам попросить у покупця відгук.',
   '• /orders — усі активні замовлення: натисніть потрібне, і бот покаже його з кнопками.',
   '• «💬 Написати покупцю» чи «Відповісти» — далі просто пишіть, надсилайте фото, голосові чи відео — усе піде покупцю.',
   '• /rekvizyty — реквізити для оплати.',
@@ -336,7 +336,7 @@ function promptKeyboard(kind: PendingKind, orderId: string, ready: boolean): Key
 async function startPending(orderId: string, order: TgOrder, kind: PendingKind) {
   await clearPending()
   if (kind !== 'ttn' && !order.telegram?.chatId) {
-    await send(sellerChat(), `📵 Покупець ${order.number} ще не в Telegram — посилання для нього є в адмінці.`, [[{ text: '📋 Адмінка', url: adminUrl(orderId) }]])
+    await send(sellerChat(), `📵 Покупець ${order.number} ще не в Telegram — посилання для нього є в адмінці.`)
     return
   }
   const sent = await send(sellerChat(), PROMPT[kind](order), promptKeyboard(kind, orderId, false))
@@ -588,7 +588,7 @@ async function onSellerButton(action: string, orderId: string, message?: TgMessa
     case 'show':
       await clearPending()
       // Старе повідомлення про це замовлення — без кнопок кроків (оновлюється лише нове)
-      if (order.telegram?.sellerMsgId) await quietly(tg('editMessageReplyMarkup', { chat_id: sellerChat(), message_id: order.telegram.sellerMsgId, reply_markup: { inline_keyboard: [[{ text: '📋 Адмінка', url: adminUrl(orderId) }]] } }))
+      if (order.telegram?.sellerMsgId) await quietly(tg('editMessageReplyMarkup', { chat_id: sellerChat(), message_id: order.telegram.sellerMsgId, reply_markup: { inline_keyboard: [] } }))
       await postSellerOrder(orderId, order)
       return
     case 'ask':
@@ -630,19 +630,24 @@ async function onSellerButton(action: string, orderId: string, message?: TgMessa
       await set({ status: 'done' })
       return order.userId && order.bonusEarned > 0 ? 'Виконано — бонуси нараховано' : 'Позначено «Виконане»'
     case 'cancel':
-      await keyboardHere([
-        [{ text: `Так, скасувати ${order.number}`, callback_data: `s:cancelYes:${orderId}` }],
-        [{ text: '← Ні, назад', callback_data: `s:back:${orderId}` }],
-      ])
-      return 'Точно скасувати?'
+      // Окреме повідомлення з питанням — щоб його було видно, а не міняти кнопки десь угорі
+      await send(
+        sellerChat(),
+        `❌ <b>Скасувати замовлення ${order.number}?</b>
+${escapeHtml(order.delivery.fullName)} · ${formatUah(order.total)}
+
+Рослини повернуться на склад${order.bonusUsed > 0 ? ', списані бонуси — покупцю' : ''}${order.telegram?.chatId ? ', покупець отримає повідомлення про скасування' : ''}.`,
+        [[{ text: `Так, скасувати ${order.number}`, callback_data: `s:cancelYes:${orderId}` }], [{ text: 'Ні, залишити', callback_data: `s:cancelNo:${orderId}` }]],
+      )
+      return
     case 'cancelYes':
-      if (order.status === 'cancelled' || order.status === 'done') return 'Неможливо'
+      if (order.status === 'cancelled') return 'Уже скасоване'
+      if (order.status === 'done') return 'Виконане замовлення скасувати не можна'
       await set({ status: 'cancelled' })
-      // Головне повідомлення оновить тригер; якщо натиснули в іншому — прибрати кнопки там
-      if (!isMain) await keyboardHere([])
+      if (message) await quietly(tg('editMessageText', { chat_id: sellerChat(), message_id: message.message_id, text: `❌ Замовлення ${order.number} скасовано.`, reply_markup: { inline_keyboard: [] } }))
       return 'Замовлення скасовано'
-    case 'back':
-      await keyboardHere(sellerKeyboard(orderId, order))
+    case 'cancelNo':
+      if (message) await quietly(tg('editMessageText', { chat_id: sellerChat(), message_id: message.message_id, text: `Замовлення ${order.number} не скасовано 👍`, reply_markup: { inline_keyboard: [] } }))
       return
     default:
       return

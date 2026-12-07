@@ -106,8 +106,8 @@ export const adminButton = (orderId: string): Keyboard => [[{ text: '📋 Від
 
 /**
  * Кнопки під повідомленням продавця про замовлення — лише наступний крок (керування з Telegram, telegramBot.ts → s:…):
- * нове — фото на підтвердження / підтвердити; підтверджене — оплату отримано / реквізити; оплачене — ТТН / відправлено;
- * відправлене — виконано. Плюс «Написати покупцю», «Скасувати» (з перепитуванням) і «Адмінка».
+ * нове — фото на підтвердження; підтверджене — оплату отримано / реквізити; оплачене — ТТН (таксі — «Відправлено таксі»);
+ * відправлене — виконано (відгук бот просить сам). Плюс «Написати покупцю» і «Скасувати замовлення» (окремим питанням).
  */
 export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
   const b = (text: string, action: string): Button => ({ text, callback_data: `s:${action}:${orderId}` })
@@ -115,31 +115,29 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
   const rows: Keyboard = []
   switch (order.status) {
     case 'new':
+      // Підтверджує покупець (кнопкою під фото), тож кнопки «Підтвердити» в продавця немає
       if (subscribed) rows.push([b('📸 Фото на підтвердження', 'ask')])
-      rows.push([b('✅ Підтвердити', 'ok')])
       break
     case 'confirmed':
       if (!order.payment.paid) rows.push([b('💰 Оплату отримано', 'paid')], ...(subscribed ? [[b('💳 Реквізити ще раз', 'req')]] : []))
       else if (order.delivery.taxi) rows.push([b('🚕 Відправлено таксі', 'ship')])
-      else rows.push([b('🧾 Ввести ТТН', 'ttn')], [b('🚚 Відправлено без ТТН', 'ship')])
+      else rows.push([b('🧾 Ввести ТТН', 'ttn')])
       break
     case 'shipped':
       if (!order.ttn && !order.delivery.taxi) rows.push([b('🧾 Ввести ТТН', 'ttn')])
       rows.push([b('🎉 Виконано', 'done')])
       break
   }
-  if (subscribed && order.status === 'done') rows.push([b('⭐ Попросити відгук', 'review')])
   if (subscribed) rows.push([b('💬 Написати покупцю', 'msg')])
-  if (order.status === 'new' || order.status === 'confirmed') rows.push([b('❌ Скасувати', 'cancel')])
-  rows.push([{ text: '📋 Адмінка', url: adminUrl(orderId) }])
+  if (order.status === 'new' || order.status === 'confirmed' || order.status === 'shipped') rows.push([b('❌ Скасувати замовлення', 'cancel')])
   return rows
 }
 
-/** Сповіщення продавцю про замовлення — з кнопкою «Відкрити в адмінці», відповіддю на повідомлення замовлення; extra — кнопки над нею */
+/** Сповіщення продавцю про замовлення — відповіддю на повідомлення замовлення; extra — кнопки (напр. «Відповісти») */
 export async function notifySeller(orderId: string, order: TgOrder, text: string, extra: Keyboard = []): Promise<void> {
   await quietly(
     (async () => {
-      const sent = await send(sellerChat(), text, [...extra, ...adminButton(orderId)], order.telegram?.sellerMsgId)
+      const sent = await send(sellerChat(), text, extra.length ? extra : undefined, order.telegram?.sellerMsgId)
       await remember(sent.message_id, orderId)
     })(),
   )
