@@ -154,7 +154,7 @@ function Note({ children, form }: { children: ReactNode; form?: boolean }) {
 /**
  * Одна родина: батько → спершу його форми (у помаранчевій рамці з підписом), далі діти. Дитина разом з усім,
  * що від неї пішло (форми, культивари, «hybrid»), — в одній рамці, стрілками від неї: «'Orion'» → «'Orion' variegata», «Orion hybrid».
- * Дитина без похідних — без рамки (лише такий самий відступ, щоб картки стояли рівно).
+ * Рамка дитини — світло-зелена (форми батька — помаранчева). Дитина без похідних — без рамки (лише такий самий відступ, щоб картки стояли рівно).
  */
 function FamilyRow({ f }: { f: Family }) {
   const { t } = useTranslation()
@@ -197,7 +197,7 @@ function FamilyRow({ f }: { f: Family }) {
           {f.groups.map((g) => (
             <div
               key={g.child.id}
-              className={`flex flex-wrap items-start gap-x-1 gap-y-2 rounded-2xl border-2 p-2 ${g.derived.length ? 'border-sand-300' : 'border-transparent'}`}
+              className={`flex flex-wrap items-start gap-x-1 gap-y-2 rounded-2xl border-2 p-2 ${g.derived.length ? 'border-brand-100 bg-brand-50' : 'border-transparent'}`}
             >
               <div className={FAMILY_CARD}>
                 <Mini p={g.child} />
