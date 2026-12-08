@@ -142,14 +142,24 @@ export function PlantAnalytics() {
     // Батьки: скільки нащадків у кожної рослини. Хто з батьків мама, а хто тато, часто невідомо — тож не розрізняємо.
     // Ту саму рослину могли записати по-різному («Graptoveria 'Debbie'» і «graptoveria Debbie»), тож групуємо за
     // nameKey, а показуємо назву, як вона є в магазині (або як її найчастіше записували).
-    const productByKey = new Map(products.filter((p) => p.category === PLANT_CATEGORY).map((p) => [nameKey(p.name.uk), p.name.uk.trim()]))
+    // Як у «Родоводах» → «Нащадки»: форми батька (lilacina cristata, variegata…) — той самий батько, тож ключ — назва без форм,
+    // а показуємо звичайну версію з магазину (якщо її немає — першу-ліпшу форму)
+    const productByKey = new Map<string, string>()
+    for (const p of products.filter((x) => x.category === PLANT_CATEGORY && !x.disabled)) {
+      const k = baseKey(p.name.uk)
+      if (!productByKey.has(k) || nameKey(p.name.uk) === k) productByKey.set(k, p.name.uk.trim())
+    }
+    // Звичайні версії, які є в магазині (без форм)
+    const plainKeys = new Set(products.filter((x) => x.category === PLANT_CATEGORY && !x.disabled && nameKey(x.name.uk) === baseKey(x.name.uk)).map((x) => nameKey(x.name.uk)))
     const children = new Map<string, Set<string>>()
     const spellings = new Map<string, Map<string, number>>()
     let crossGenus = 0
     for (const p of plants) {
       const named = (p.parents ?? []).map((x) => x.trim()).filter(Boolean)
-      for (const parent of named) {
-        const key = nameKey(parent)
+      // Форма, чиїх батьків записано в блоці «Походження …» (звичайної версії в магазині немає) — теж нащадок цих батьків
+      const viaBase = p.origin === 'cultivar' && p.base?.origin === 'hybrid' && !plainKeys.has(nameKey(named[0] ?? '')) ? p.base.parents.map((x) => x.trim()).filter(Boolean) : []
+      for (const parent of [...(p.origin === 'cultivar' ? [] : named), ...viaBase]) {
+        const key = baseKey(parent)
         // Нащадок — без форм: «Lola» і «Lola variegata» з тими самими батьками — один нащадок
         children.set(key, (children.get(key) ?? new Set()).add(baseKey(p.name.uk)))
         const sp = spellings.get(key) ?? new Map<string, number>()

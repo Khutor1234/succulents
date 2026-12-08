@@ -27,6 +27,8 @@ export interface FormGroup {
 /** Рослина-батько й усі її відомі діти з колекції. */
 export interface Family {
   parent: Product
+  /** Форми самого батька з магазину: «lilacina cristata», «lilacina variegata» — показуємо поруч із ним */
+  parentForms: Product[]
   children: {
     child: Product
     /** Як записаний другий батько (або порожньо). Хто з двох мама, а хто тато, — часто невідомо, тож не показуємо */
@@ -84,10 +86,13 @@ export function buildPedigrees(products: Product[]) {
     const sig = trioSig(child.name.uk, names)
     if (seen.has(sig)) continue
     seen.add(sig)
-    // «Нащадки»: дитина — до кожного батька, який є в колекції
-    found.forEach((parent, i) => {
+    // «Нащадки»: дитина — до кожного батька, який є в колекції. Тут батько разом зі своїми формами,
+    // тож «Lola variegata» від звичайної lilacina теж її дитина (для трійок — лише однакова форма)
+    // Записано «'Deresina' variegata», а в магазині лише звичайна «'Deresina'» — теж вона
+    const anyForm = (n: string) => find(n, '') ?? byKey.get(resolve(n))?.[0] ?? plants.find((p) => !p.disabled && forms(p).length === 0 && baseKey(p.name.uk) === baseKey(n))
+    found.map((p, i) => p ?? anyForm(names[i])).forEach((parent, i) => {
       if (!parent || parent.id === child.id) return
-      const family = families.get(parent.id) ?? { parent, children: [] }
+      const family = families.get(parent.id) ?? { parent, parentForms: [], children: [] }
       family.children.push({ child, other: names.length === 2 ? names[1 - i] : '' })
       families.set(parent.id, family)
     })
@@ -129,11 +134,27 @@ export function buildPedigrees(products: Product[]) {
     names.forEach((n, i) => {
       const parent = find(n, '')
       if (!parent || parent.id === f.id) return
-      const family = families.get(parent.id) ?? { parent, children: [] }
+      const family = families.get(parent.id) ?? { parent, parentForms: [], children: [] }
       if (family.children.some((c) => c.child.id === f.id)) return
       family.children.push({ child: f, other: names.length === 2 ? names[1 - i] : '', formOf: plain })
       families.set(parent.id, family)
     })
+  }
+
+  // Форми батька — разом із ним: «lilacina variegata» (батько variegata-дітей) зливаємо в родину звичайної «lilacina»,
+  // а її форми показуємо біля неї. Звичайної в магазині немає — форма лишається окремим батьком.
+  for (const family of [...families.values()]) {
+    if (forms(family.parent).length === 0) continue
+    const plain = [...families.values()].find((f) => forms(f.parent).length === 0 && baseKey(f.parent.name.uk) === baseKey(family.parent.name.uk))
+    if (!plain) continue
+    for (const c of family.children) if (!plain.children.some((x) => x.child.id === c.child.id)) plain.children.push(c)
+    families.delete(family.parent.id)
+  }
+  for (const family of families.values()) {
+    const k = baseKey(family.parent.name.uk)
+    family.parentForms = plants
+      .filter((p) => p.id !== family.parent.id && isForm(p) && baseKey(p.name.uk) === k)
+      .sort((a, b) => forms(a).length - forms(b).length || a.name.uk.localeCompare(b.name.uk))
   }
 
   const formGroups: FormGroup[] = []

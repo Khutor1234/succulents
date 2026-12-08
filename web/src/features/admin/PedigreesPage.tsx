@@ -35,7 +35,7 @@ export function PedigreesPage() {
   const has = (...ps: Product[]) => !q || ps.some((p) => nameKey(p.name.uk).includes(q))
   const trios = all.trios.filter((x) => !q || [x.child, ...x.parents].some((n) => nameKey(n.name).includes(q)))
   const forms = all.formGroups.filter((g) => has(...g.items))
-  const families = all.families.filter((f) => has(f.parent, ...f.children.map((c) => c.child)))
+  const families = all.families.filter((f) => has(f.parent, ...f.parentForms, ...f.children.map((c) => c.child)))
   const counts: Record<Tab, number> = { trios: trios.length, families: families.length, forms: forms.length }
 
   return (
@@ -124,7 +124,7 @@ export function PedigreesPage() {
       {/* Нащадки: зліва (на телефоні — зверху) рослина-батько, стрілка до її дітей */}
       {tab === 'families' && (
         <ul className="space-y-4">
-          {families.map(({ parent, children }) => (
+          {families.map(({ parent, parentForms, children }) => (
             <li key={parent.id} className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
               {/* Батько й діти — картки однакового розміру (FAMILY_CARD) */}
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
@@ -136,6 +136,13 @@ export function PedigreesPage() {
                   <p className="mt-1 text-xs font-bold text-sand-700">
                     {t('admin.pedigrees.childrenCount', { count: new Set(children.map((c) => baseKey(c.child.name.uk))).size })}
                   </p>
+                  {/* Форми самого батька (cristata, variegata, monstrose) — одна під одною під ним */}
+                  {parentForms.map((f) => (
+                    <div key={f.id} className={`mt-2 ${FAMILY_CARD}`}>
+                      <Mini p={f} />
+                      <span className="mt-0.5 block text-[11px] leading-snug break-words text-sunset-700">{t('admin.pedigrees.formOf', { name: parent.name.uk })}</span>
+                    </div>
+                  ))}
                 </div>
                 <span className="flex justify-center text-sand-700 sm:mt-12">
                   <ArrowDown size={22} strokeWidth={2.6} className="sm:hidden" aria-hidden />
