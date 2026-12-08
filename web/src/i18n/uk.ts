@@ -1302,6 +1302,8 @@ export const uk = {
     genera: 'Родів',
     stock: 'На складі',
     stockHint: 'на суму {{amount}}',
+    onSale: 'У продажу на суму',
+    onSaleHint: '{{pcs}}, {{plants}} — що покупці можуть купити зараз',
     forms: 'Форми',
     plain: 'Звичайні (без форми)',
     doubleForm_one: '{{count}} рослина має дві форми одразу',

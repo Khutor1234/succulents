@@ -1,4 +1,5 @@
 import {
+  ShoppingBag,
   Baby,
   Banknote,
   Camera,
@@ -25,6 +26,7 @@ import { formatPrice } from '../../lib/format'
 import { baseKey, nameKey, parseForms } from '../../lib/plantName'
 import { PLANT_CATEGORY, STATE_TAGS, TAG_DOTS } from '../../lib/plants'
 import type { Product } from '../../lib/types'
+import { buyerStock } from '../catalog/api'
 import { originOf } from '../catalog/usePlantFilters'
 import { Card, Fact, RankList, Tile } from './analyticsUi'
 import { useAllProducts } from './api'
@@ -205,6 +207,10 @@ export function PlantAnalytics() {
     }
     const stockUnits = plants.reduce((s, p) => s + p.stock, 0)
     const stockValue = plants.reduce((s, p) => s + p.stock * p.price, 0)
+    // У продажу — те, що покупець може купити просто зараз: показане на сайті й «У продажу» (як buyerStock на вітрині)
+    const onSale = plants.filter((p) => p.isActive && buyerStock(p) > 0)
+    const saleUnits = onSale.reduce((s, p) => s + buyerStock(p), 0)
+    const saleValue = onSale.reduce((s, p) => s + buyerStock(p) * p.price, 0)
 
     return {
       total: plants.length,
@@ -237,6 +243,9 @@ export function PlantAnalytics() {
       noOrigin: plants.filter((p) => !originOf(p)).length,
       stockUnits,
       stockValue,
+      saleUnits,
+      saleValue,
+      salePlants: onSale.length,
       name: (p: Product) => d(p).base,
       hrefFor,
     }
@@ -298,7 +307,7 @@ export function PlantAnalytics() {
         <p className="rounded-3xl border-2 border-dashed border-sand-300 py-12 text-center text-sand-700">{t('plantStats.empty')}</p>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
             <Tile
               icon={Sprout}
               label={t('plantStats.total')}
@@ -314,12 +323,20 @@ export function PlantAnalytics() {
               value={t('analytics.pcs', { count: stats.stockUnits })}
               hint={t('plantStats.stockHint', { amount: formatPrice(stats.stockValue, lang) })}
             />
+            <Tile
+              icon={ShoppingBag}
+              label={t('plantStats.onSale')}
+              value={formatPrice(stats.saleValue, lang)}
+              hint={t('plantStats.onSaleHint', { pcs: t('analytics.pcs', { count: stats.saleUnits }), plants: t('plantStats.plants', { count: stats.salePlants }) })}
+              className="col-span-2 sm:col-span-1"
+            />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
             {/* Форми: варієгата, кристата, монстроза, звичайні */}
             <Card title={t('plantStats.forms')} icon={Sparkles}>
               <RankList
+                sorted
                 max={stats.total}
                 rows={[
                   ...STATE_TAGS.map((s) => ({
@@ -352,6 +369,7 @@ export function PlantAnalytics() {
             {/* Походження: природні види, гібриди, відбори */}
             <Card title={t('plantStats.origins')} icon={Dna}>
               <RankList
+                sorted
                 max={stats.total}
                 rows={(['natural', 'hybrid', 'cultivar', 'unknown'] as const).map((o) => ({
                   key: o,
