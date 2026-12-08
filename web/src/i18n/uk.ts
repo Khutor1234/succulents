@@ -968,6 +968,7 @@ export const uk = {
       derived: { form: 'форма {{name}}', selection: 'культивар від {{name}}', hybrid: 'hybrid від {{name}}' },
       selection: 'відбір або мутація',
       withOther: '× {{name}}',
+      withUnknown: '× невідомий',
       formOf: 'форма {{name}}',
       formsCount_one: '{{count}} форма',
       formsCount_few: '{{count}} форми',

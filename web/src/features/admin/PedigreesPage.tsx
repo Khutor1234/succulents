@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowRight, Network, Plus, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SmallImage } from '../../shared/ui'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -137,10 +137,10 @@ export function PedigreesPage() {
   )
 }
 
-/** Стрілка між картками «Нащадків» — посередині фото (висота фото = --w). */
+/** Стрілка від головної рослини до її похідних — у проміжку праворуч від неї, посередині фото (висота фото = --w). */
 function Arrow() {
   return (
-    <span className="flex h-(--w) w-5 shrink-0 items-center justify-center text-sand-700" aria-hidden>
+    <span className="absolute top-0 -right-7 flex h-(--w) w-7 items-center justify-center text-sand-700" aria-hidden>
       <ArrowRight size={18} strokeWidth={2.6} />
     </span>
   )
@@ -151,18 +151,59 @@ function Note({ children, form }: { children: ReactNode; form?: boolean }) {
   return <span className={`mt-0.5 block text-[11px] leading-snug break-words ${form ? 'text-sunset-700' : 'text-sand-700'}`}>{children}</span>
 }
 
+// Сітка нащадків: клітинка = картка (--w) + рамка з відступом (2 × 10 px). Рамка на N рослин займає N клітинок,
+// а проміжок усередині рамки на 20 px більший (тут стоїть стрілка) — тож фото в рамках і поза ними одного розміру й рівно.
+const CELL = 'calc(var(--w) + 20px)'
+const GAP = 8
+const INNER_GAP = GAP + 20
+
+/** Скільки клітинок уміщається в рядок — щоб велика рамка не вилазила за край (тоді її картки переносяться всередині). */
+function useColumns() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [cols, setCols] = useState(4)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // За шириною, а не за колонками сітки: завелика рамка сама додає сітці колонок, і рахунок ішов би по колу
+    const update = () => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+      const cell = parseFloat(getComputedStyle(el).getPropertyValue('--w')) * rem + 20
+      setCols(Math.max(1, Math.floor((el.clientWidth + GAP) / (cell + GAP))))
+    }
+    update()
+    const obs = new ResizeObserver(update)
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [])
+  return { ref, cols }
+}
+
+/** Рамка в сітці нащадків: займає span клітинок, усередині — картки рівно по клітинках. */
+function Box({ span, className, title, children }: { span: number; className: string; title?: ReactNode; children: ReactNode }) {
+  return (
+    <section style={{ gridColumn: `span ${span}` }} className={`rounded-2xl border-2 p-2 ${className}`}>
+      {title}
+      <div className="grid" style={{ gridTemplateColumns: `repeat(${span}, var(--w))`, columnGap: INNER_GAP, rowGap: GAP }}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
 /**
  * Одна родина: батько → спершу його форми (у помаранчевій рамці з підписом), далі діти. Дитина разом з усім,
- * що від неї пішло (форми, культивари, «hybrid»), — в одній рамці, стрілками від неї: «'Orion'» → «'Orion' variegata», «Orion hybrid».
- * Рамка дитини — світло-зелена (форми батька — помаранчева). Дитина без похідних — без рамки (лише такий самий відступ, щоб картки стояли рівно).
+ * що від неї пішло (форми, культивари, «hybrid»), — у світло-зеленій рамці, одна стрілка від неї до них.
+ * Рамки стоять у сітці щільно (grid-flow dense): вільне місце в рядку займає наступна рамка, що туди вміщається.
  */
 function FamilyRow({ f }: { f: Family }) {
   const { t } = useTranslation()
+  const { ref, cols } = useColumns()
   const total = f.forms.length + f.groups.reduce((n, g) => n + 1 + g.derived.length, 0)
+  const span = (n: number) => Math.min(n, cols)
   return (
     <li className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className={`self-center sm:self-start sm:pt-[calc(0.5rem+2px)] ${FAMILY_CARD}`}>
+        <div className={`self-center sm:self-start sm:pt-[10px] ${FAMILY_CARD}`}>
           {f.parent.product ? (
             <Mini p={f.parent.product} highlight />
           ) : (
@@ -177,48 +218,46 @@ function FamilyRow({ f }: { f: Family }) {
             {f.forms.length > 0 && <span className="block font-normal">{t('admin.pedigrees.childrenForms', { count: f.forms.length })}</span>}
           </p>
         </div>
-        <span className="flex justify-center text-sand-700 sm:h-(--w) sm:items-center sm:pt-[calc(1rem+4px)]">
+        <span className="flex justify-center text-sand-700 sm:h-(--w) sm:items-center sm:pt-5">
           <ArrowDown size={22} strokeWidth={2.6} className="sm:hidden" aria-hidden />
           <ArrowRight size={22} strokeWidth={2.6} className="hidden sm:block" aria-hidden />
         </span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-start justify-center gap-2 sm:justify-start">
+        <div
+          ref={ref}
+          className="grid min-w-0 flex-1 grid-flow-row-dense items-start justify-center sm:justify-start"
+          style={{ gridTemplateColumns: `repeat(auto-fill, ${CELL})`, gap: GAP }}
+        >
           {f.forms.length > 0 && (
-            <section className="rounded-2xl border-2 border-sunset-200 bg-sunset-100/50 p-2">
-              <h3 className="mb-1.5 text-[11px] leading-tight font-bold text-sunset-700">{t('admin.pedigrees.ownForms', { name: f.parent.name })}</h3>
-              <div className="flex flex-wrap gap-2">
-                {f.forms.map((p) => (
-                  <div key={p.id} className={FAMILY_CARD}>
-                    <Mini p={p} />
-                  </div>
-                ))}
-              </div>
-            </section>
+            <Box
+              span={span(f.forms.length)}
+              className="border-sunset-200 bg-sunset-100/50"
+              title={<h3 className="mb-1.5 text-[11px] leading-tight font-bold text-sunset-700">{t('admin.pedigrees.ownForms', { name: f.parent.name })}</h3>}
+            >
+              {f.forms.map((p) => (
+                <Mini key={p.id} p={p} />
+              ))}
+            </Box>
           )}
           {f.groups.map((g) => (
-            <div
-              key={g.child.id}
-              className={`flex flex-wrap items-start gap-x-1 gap-y-2 rounded-2xl border-2 p-2 ${g.derived.length ? 'border-brand-100 bg-brand-50' : 'border-transparent'}`}
-            >
-              <div className={FAMILY_CARD}>
+            <Box key={g.child.id} span={span(1 + g.derived.length)} className={g.derived.length ? 'border-brand-100 bg-brand-50' : 'border-transparent'}>
+              <div className="relative">
                 <Mini p={g.child} />
                 {g.formOf ? (
                   <Note form>{t('admin.pedigrees.formOf', { name: g.formOf })}</Note>
                 ) : g.kind === 'selection' ? (
                   <Note>{t('admin.pedigrees.selection')}</Note>
                 ) : (
-                  g.other && <Note>{t('admin.pedigrees.withOther', { name: g.other })}</Note>
+                  <Note>{g.other ? t('admin.pedigrees.withOther', { name: g.other }) : t('admin.pedigrees.withUnknown')}</Note>
                 )}
+                {g.derived.length > 0 && cols > 1 && <Arrow />}
               </div>
               {g.derived.map(({ p, kind }) => (
-                <div key={p.id} className="flex items-start gap-x-1">
-                  <Arrow />
-                  <div className={FAMILY_CARD}>
-                    <Mini p={p} />
-                    <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`, { name: g.child.name.uk })}</Note>
-                  </div>
+                <div key={p.id}>
+                  <Mini p={p} />
+                  <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`, { name: g.child.name.uk })}</Note>
                 </div>
               ))}
-            </div>
+            </Box>
           ))}
         </div>
       </div>
