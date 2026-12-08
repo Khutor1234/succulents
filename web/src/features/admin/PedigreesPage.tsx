@@ -214,7 +214,7 @@ function FamilyRow({ f }: { f: Family }) {
                   <Arrow />
                   <div className={FAMILY_CARD}>
                     <Mini p={p} />
-                    <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`)}</Note>
+                    <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`, { name: g.child.name.uk })}</Note>
                   </div>
                 </div>
               ))}

@@ -965,7 +965,7 @@ export const uk = {
       childrenForms_many: 'з них {{count}} — її форм',
       childrenForms_other: 'з них {{count}} — її форми',
       ownForms: 'Форми {{name}}',
-      derived: { form: 'форма', selection: 'культивар', hybrid: 'hybrid' },
+      derived: { form: 'форма {{name}}', selection: 'культивар від {{name}}', hybrid: 'hybrid від {{name}}' },
       selection: 'відбір або мутація',
       withOther: '× {{name}}',
       formOf: 'форма {{name}}',
