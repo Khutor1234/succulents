@@ -132,9 +132,14 @@ export function PedigreesPage() {
                   <div className={FAMILY_CARD}>
                     <Mini p={parent} highlight />
                   </div>
-                  {/* Рахуємо рослини, а не товари: «Lola» і «Lola variegata» — одна дитина */}
+                  {/* Усі діти, як на картках праворуч; окремо — скільки з них форми інших дітей («Lola variegata» поруч із «Lola») */}
                   <p className="mt-1 text-xs font-bold text-sand-700">
-                    {t('admin.pedigrees.childrenCount', { count: new Set(children.map((c) => baseKey(c.child.name.uk))).size })}
+                    {t('admin.pedigrees.childrenCount', { count: children.length })}
+                    {children.length > new Set(children.map((c) => baseKey(c.child.name.uk))).size && (
+                      <span className="block font-normal">
+                        {t('admin.pedigrees.childrenForms', { count: children.length - new Set(children.map((c) => baseKey(c.child.name.uk))).size })}
+                      </span>
+                    )}
                   </p>
                   {/* Форми самого батька (cristata, variegata, monstrose) — одна під одною під ним */}
                   {parentForms.map((f) => (
