@@ -1,4 +1,4 @@
-import { baseKey, makeNameResolver, nameKey, withoutStates } from '../../lib/plantName'
+import { baseKey, familyKey, makeNameResolver, nameKey, withoutStates } from '../../lib/plantName'
 import { PLANT_CATEGORY, STATE_TAGS } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 
@@ -30,8 +30,13 @@ export interface FamilyGroup {
   kind: 'selection' | 'hybrid'
   /** Сама дитина — форма, звичайної версії якої в магазині немає («Lola variegata»): від якої рослини */
   formOf?: string
-  /** Форми цієї дитини з магазину (на сторінці — стрілкою від неї) */
-  forms: Product[]
+  /** Що пішло від цієї дитини: її форми, культивари («'Champagne Watermelon' variegata») і «hybrid» («Orion hybrid»); на сторінці — стрілкою від неї */
+  derived: Derived[]
+}
+/** Похідна рослина: form — та сама рослина в іншій формі, selection — культивар (відбір), hybrid — «… hybrid» */
+export interface Derived {
+  p: Product
+  kind: 'form' | 'selection' | 'hybrid'
 }
 /** Рослина-батько (або лише назва, якщо її в магазині немає), її форми й усі діти з колекції. */
 export interface Family {
@@ -71,7 +76,7 @@ export function buildPedigrees(products: Product[]) {
   const anyForm = (n: string) => find(n, '') ?? plainOf(n) ?? byKey.get(resolve(n))?.[0]
 
   // Родини — за звичайною версією батька; немає її в магазині — за назвою без форм (пунктирна картка)
-  type Entry = Omit<FamilyGroup, 'forms'>
+  type Entry = Omit<FamilyGroup, 'derived'>
   const families = new Map<string, { key: string; parent: PlantNode; direct: Map<string, Entry> }>()
   const familyOf = (parent: Product | undefined, name: string) => {
     const plain = parent && forms(parent).length === 0 ? parent : plainOf(parent?.name.uk ?? name)
@@ -153,21 +158,44 @@ export function buildPedigrees(products: Product[]) {
     familyOf(undefined, src && baseKey(src) === baseKey(f.name.uk) ? src : f.name.uk)
   }
 
+  // Родина назви (як колишня вкладка «Форми», lib/plantName familyKey): форми, культивари в лапках і «hybrid».
+  // Лише коли сама рослина — корінь родини: у культивару «'Ruby Blush'» родина — це його вид, а не він
+  const famKey = (p: Product) => familyKey(p.name.uk, p.cultivarName)
+  const isRoot = (p: Product) => nameKey(p.name.uk) === famKey(p)
+  const kindOf = (p: Product, head: string): Derived['kind'] =>
+    baseKey(p.name.uk) === baseKey(head) ? 'form' : p.tags?.includes('hybridName') || /hybrid/i.test(p.name.uk) ? 'hybrid' : 'selection'
+  const derivedOf = (head: Product): Derived[] =>
+    (isRoot(head)
+      ? plants.filter((p) => !p.disabled && p.id !== head.id && famKey(p) === famKey(head))
+      : formsOf(head.name.uk, head.id)
+    )
+      .map((p) => ({ p, kind: kindOf(p, head.name.uk) }))
+      .sort((a, b) => Number(a.kind !== 'form') - Number(b.kind !== 'form') || a.p.name.uk.localeCompare(b.p.name.uk))
+
   const formsOf = (name: string, except?: string) =>
     plants.filter((p) => isForm(p) && p.id !== except && baseKey(p.name.uk) === baseKey(name)).sort((a, b) => forms(a).length - forms(b).length || a.name.uk.localeCompare(b.name.uk))
   const rank = { selection: 0, hybrid: 1 }
   const familyList: Family[] = []
   for (const { key, parent, direct } of families.values()) {
+    // Культивари й «hybrid» самого батька теж його діти, навіть якщо «Від» у картці не вписано
+    if (parent.product && isRoot(parent.product)) {
+      for (const d of derivedOf(parent.product)) {
+        if (d.kind !== 'form' && !direct.has(d.p.id)) direct.set(d.p.id, { child: d.p, other: '', kind: d.kind === 'hybrid' ? 'hybrid' : 'selection' })
+      }
+    }
     // Діти однієї рослини в різних формах — одна група: спершу звичайна (або найпростіша форма), далі її форми
     const byBase = new Map<string, Entry[]>()
     for (const e of direct.values()) {
       const k = baseKey(e.child.name.uk)
       byBase.set(k, [...(byBase.get(k) ?? []), e])
     }
-    const groups: FamilyGroup[] = [...byBase.values()].map((list) => {
+    const all: FamilyGroup[] = [...byBase.values()].map((list) => {
       const head = [...list].sort((a, b) => forms(a.child).length - forms(b.child).length || better(a.child, b.child))[0]
-      return { ...head, formOf: forms(head.child).length ? head.formOf ?? withoutStates(head.child.name.uk) : undefined, forms: formsOf(head.child.name.uk, head.child.id) }
+      return { ...head, formOf: forms(head.child).length ? head.formOf ?? withoutStates(head.child.name.uk) : undefined, derived: derivedOf(head.child) }
     })
+    // Дитина, що вже стоїть стрілкою в іншої дитини («Orion hybrid» у «Orion»), окремою групою не показується
+    const nested = new Set(all.flatMap((g) => g.derived.map((d) => d.p.id)))
+    const groups = all.filter((g) => !nested.has(g.child.id))
     groups.sort((a, b) => rank[a.kind] - rank[b.kind] || baseKey(a.child.name.uk).localeCompare(baseKey(b.child.name.uk)))
     const own = formsOf(parent.name, parent.product?.id)
     // Як колишня вкладка «Форми»: потрібні хоч дві різні рослини — звичайної в магазині немає й лише одна форма — нема що показувати
