@@ -28,7 +28,7 @@ export const originOf = (p: Product): PlantOrigin | undefined => p.origin ?? (p.
  * свого ареалу немає — береться з блоку «Походження …» (variegata мексиканського виду — теж з Мексики).
  */
 export const habitatsOf = (p: Product): string[] =>
-  [...new Set((p.habitat?.trim() || p.base?.habitat?.trim() || '').split(/s*[,;]s*/).filter(Boolean))]
+  [...new Set((p.habitat?.trim() || p.base?.habitat?.trim() || '').split(/[,;]/).map((h) => h.trim()).filter(Boolean))]
 
 type Key = 'genus' | 'tag' | 'origin' | 'breeder' | 'habitat'
 

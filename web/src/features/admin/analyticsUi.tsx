@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 
 // Спільні цеглинки сторінок аналітики (продажі й рослини)
 
@@ -52,21 +53,37 @@ export function Bar({ value, max }: { value: number; max: number }) {
 }
 
 /** sorted — від більшого до меншого (інакше — у переданому порядку, напр. статуси замовлень). */
-export function RankList({ rows, max, sorted }: { rows: { key: string; label: ReactNode; value: number; text: string }[]; max?: number; sorted?: boolean }) {
+/** href — рядок веде туди (напр. у каталог з фільтром). */
+export function RankList({ rows, max, sorted }: { rows: { key: string; label: ReactNode; value: number; text: string; href?: string }[]; max?: number; sorted?: boolean }) {
   const top = max ?? Math.max(1, ...rows.map((r) => r.value))
   const list = sorted ? [...rows].sort((a, b) => b.value - a.value) : rows
   return (
     <ul className="space-y-2.5">
       {list.map((r) => (
         <li key={r.key}>
-          <div className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="font-bold">{r.label}</span>
-            <span className="text-sand-700 tabular-nums">{r.text}</span>
-          </div>
-          <Bar value={r.value} max={top} />
+          {r.href ? (
+            <Link to={r.href} className="group -mx-2 block rounded-xl px-2 py-1 hover:bg-sand-100">
+              <RankRow label={r.label} text={r.text} link />
+              <Bar value={r.value} max={top} />
+            </Link>
+          ) : (
+            <>
+              <RankRow label={r.label} text={r.text} />
+              <Bar value={r.value} max={top} />
+            </>
+          )}
         </li>
       ))}
     </ul>
   )
 }
 
+
+function RankRow({ label, text, link }: { label: ReactNode; text: string; link?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-2 text-sm">
+      <span className={`font-bold ${link ? 'underline decoration-sand-300 underline-offset-2 group-hover:text-brand-600 group-hover:decoration-brand-600' : ''}`}>{label}</span>
+      <span className="text-sand-700 tabular-nums">{text}</span>
+    </div>
+  )
+}

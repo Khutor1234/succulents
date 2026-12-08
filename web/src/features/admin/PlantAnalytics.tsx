@@ -27,7 +27,7 @@ import { baseKey, nameKey, parseForms } from '../../lib/plantName'
 import { PLANT_CATEGORY, STATE_TAGS, TAG_DOTS } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { buyerStock } from '../catalog/api'
-import { originOf } from '../catalog/usePlantFilters'
+import { habitatsOf, originOf } from '../catalog/usePlantFilters'
 import { Card, Fact, RankList, Tile } from './analyticsUi'
 import { useAllProducts } from './api'
 
@@ -168,7 +168,8 @@ export function PlantAnalytics() {
     const breeders = new Map<string, number>()
     plants.forEach((p) => p.breeder?.trim() && count(breeders, p.breeder.trim()))
     const habitats = new Map<string, number>()
-    plants.forEach((p) => p.habitat?.trim() && count(habitats, p.habitat.trim()))
+    // Кожна країна окремо («ПАР, Намібія» — і ПАР, і Намібія), як кнопки ареалу в каталозі
+    plants.forEach((p) => p.habitat?.trim() && habitatsOf({ ...p, base: undefined }).forEach((h) => count(habitats, h)))
 
     // Один сорт у кількох формах: «Lola» і «Lola variegata»
     const formsOfBase = new Map<string, Set<string>>()
@@ -462,12 +463,12 @@ export function PlantAnalytics() {
             <div className="space-y-6">
               {stats.breeders.length > 0 && (
                 <Card title={t('plantStats.breeders')} icon={UserRound}>
-                  <RankList rows={stats.breeders.map(([b, n]) => ({ key: b, label: b, value: n, text: plantsWord(n) }))} />
+                  <RankList rows={stats.breeders.map(([b, n]) => ({ key: b, label: b, value: n, text: plantsWord(n), href: `/c/${PLANT_CATEGORY}?breeder=${encodeURIComponent(b)}` }))} />
                 </Card>
               )}
               {stats.habitats.length > 0 && (
                 <Card title={t('plantStats.habitats')} icon={Globe2}>
-                  <RankList rows={stats.habitats.map(([h, n]) => ({ key: h, label: h, value: n, text: plantsWord(n) }))} />
+                  <RankList rows={stats.habitats.map(([h, n]) => ({ key: h, label: h, value: n, text: plantsWord(n), href: `/c/${PLANT_CATEGORY}?habitat=${encodeURIComponent(h)}` }))} />
                 </Card>
               )}
             </div>
