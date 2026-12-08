@@ -30,6 +30,11 @@ export interface FamilyGroup {
   kind: 'selection' | 'hybrid'
   /** Сама дитина — форма, звичайної версії якої в магазині немає («Lola variegata»): від якої рослини */
   formOf?: string
+  /**
+   * Звичайної версії дитини в магазині немає («'Casio' variegata» без «'Casio'», «Orion hybrid» без «Orion») —
+   * на сторінці пунктирна картка з плюсиком «Створити» (з відомим походженням), стрілкою від неї — сама дитина й решта
+   */
+  missing?: { name: string; origin?: string; parents?: string[]; habitat?: string }
   /** Що пішло від цієї дитини: її форми, культивари («'Champagne Watermelon' variegata») і «hybrid» («Orion hybrid»); на сторінці — стрілкою від неї */
   derived: Derived[]
 }
@@ -190,11 +195,30 @@ export function buildPedigrees(products: Product[]) {
       byBase.set(k, [...(byBase.get(k) ?? []), e])
     }
     const all: FamilyGroup[] = [...byBase.values()].map((list) => {
-      const head = [...list].sort((a, b) => forms(a.child).length - forms(b.child).length || better(a.child, b.child))[0]
-      return { ...head, formOf: forms(head.child).length ? head.formOf ?? withoutStates(head.child.name.uk) : undefined, derived: derivedOf(head.child) }
+      const first = [...list].sort((a, b) => forms(a.child).length - forms(b.child).length || better(a.child, b.child))[0]
+      // Звичайна версія є в магазині, але сама «Від» не вписала — усе одно вона голова групи
+      const plain = forms(first.child).length ? plainOf(first.child.name.uk) : undefined
+      const head = plain && !plain.disabled ? { ...first, child: plain, formOf: undefined } : first
+      if (forms(head.child).length) {
+        // Лише форма — звичайна версія пунктиром, від неї стрілкою ця форма й інші
+        const name = head.formOf ?? withoutStates(head.child.name.uk)
+        const b = head.child.base
+        return {
+          ...head,
+          formOf: undefined,
+          missing: { name, origin: b?.origin, parents: b?.parents, habitat: b?.habitat },
+          derived: [head.child, ...formsOf(head.child.name.uk, head.child.id)].map((p) => ({ p, kind: 'form' as const })),
+        }
+      }
+      // «Orion hybrid», а самої «Orion» немає — так само
+      const root = head.child.name.uk.replace(/s+hybrid/i, '').trim()
+      if (root !== head.child.name.uk && baseKey(root) !== baseKey(parent.name) && !byKey.has(nameKey(root))) {
+        return { ...head, missing: { name: root }, derived: [{ p: head.child, kind: 'hybrid' as const }, ...derivedOf(head.child)] }
+      }
+      return { ...head, derived: derivedOf(head.child) }
     })
     // Дитина, що вже стоїть стрілкою в іншої дитини («Orion hybrid» у «Orion»), окремою групою не показується
-    const nested = new Set(all.flatMap((g) => g.derived.map((d) => d.p.id)))
+    const nested = new Set(all.flatMap((g) => g.derived.filter((d) => d.p.id !== g.child.id).map((d) => d.p.id)))
     const groups = all.filter((g) => !nested.has(g.child.id))
     groups.sort((a, b) => rank[a.kind] - rank[b.kind] || baseKey(a.child.name.uk).localeCompare(baseKey(b.child.name.uk)))
     const own = formsOf(parent.name, parent.product?.id)

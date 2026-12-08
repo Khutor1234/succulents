@@ -157,25 +157,36 @@ const CELL = 'calc(var(--w) + 20px)'
 const GAP = 8
 const INNER_GAP = GAP + 20
 
-/** Скільки клітинок уміщається в рядок — щоб велика рамка не вилазила за край (тоді її картки переносяться всередині). */
+// Ряд «батько → нащадки» на комп'ютері: стрілка (22 px) і два проміжки gap-3 (2 × 12 px) між батьком, стрілкою й сіткою
+const ARROW_SPACE = 22 + 2 * 12
+
+/**
+ * Скільки клітинок сітки вміщається в рядок і якої ширини фото батька. Рахуємо за шириною ряду (а не за колонками
+ * сітки — завелика рамка сама додає їй колонок). На комп'ютері сітка займає рівно cols клітинок, а що лишилось
+ * праворуч — дістається фото батька (до 2 × --w): так праворуч не лишається порожнього місця. На телефоні батько зверху.
+ */
 function useColumns() {
   const ref = useRef<HTMLDivElement>(null)
-  const [cols, setCols] = useState(4)
+  const [size, setSize] = useState<{ cols: number; parent?: number }>({ cols: 4 })
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    // За шириною, а не за колонками сітки: завелика рамка сама додає сітці колонок, і рахунок ішов би по колу
     const update = () => {
       const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-      const cell = parseFloat(getComputedStyle(el).getPropertyValue('--w')) * rem + 20
-      setCols(Math.max(1, Math.floor((el.clientWidth + GAP) / (cell + GAP))))
+      const w = parseFloat(getComputedStyle(el).getPropertyValue('--w')) * rem
+      const cell = w + 20
+      const row = window.matchMedia('(min-width: 640px)').matches
+      const free = el.clientWidth - (row ? ARROW_SPACE + w : 0)
+      const cols = Math.max(1, Math.floor((free + GAP) / (cell + GAP)))
+      const grid = cols * cell + (cols - 1) * GAP
+      setSize({ cols, parent: row ? Math.min(2 * w, el.clientWidth - ARROW_SPACE - grid) : undefined })
     }
     update()
     const obs = new ResizeObserver(update)
     obs.observe(el)
     return () => obs.disconnect()
   }, [])
-  return { ref, cols }
+  return { ref, ...size }
 }
 
 /** Рамка в сітці нащадків: займає span клітинок, усередині — картки рівно по клітинках. */
@@ -197,13 +208,13 @@ function Box({ span, className, title, children }: { span: number; className: st
  */
 function FamilyRow({ f }: { f: Family }) {
   const { t } = useTranslation()
-  const { ref, cols } = useColumns()
-  const total = f.forms.length + f.groups.reduce((n, g) => n + 1 + g.derived.length, 0)
+  const { ref, cols, parent } = useColumns()
+  const total = f.forms.length + f.groups.reduce((n, g) => n + (g.missing ? 0 : 1) + g.derived.length, 0)
   const span = (n: number) => Math.min(n, cols)
   return (
     <li className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <div className={`self-center sm:self-start sm:pt-[10px] ${FAMILY_CARD}`}>
+      <div ref={ref} className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className={`shrink-0 self-center sm:self-start sm:pt-[10px] ${parent ? '' : FAMILY_CARD}`} style={parent ? { width: parent } : undefined}>
           {f.parent.product ? (
             <Mini p={f.parent.product} highlight />
           ) : (
@@ -223,9 +234,8 @@ function FamilyRow({ f }: { f: Family }) {
           <ArrowRight size={22} strokeWidth={2.6} className="hidden sm:block" aria-hidden />
         </span>
         <div
-          ref={ref}
           className="grid min-w-0 flex-1 grid-flow-row-dense items-start justify-center sm:justify-start"
-          style={{ gridTemplateColumns: `repeat(auto-fill, ${CELL})`, gap: GAP }}
+          style={{ gridTemplateColumns: `repeat(${cols}, ${CELL})`, gap: GAP }}
         >
           {f.forms.length > 0 && (
             <Box
@@ -241,7 +251,14 @@ function FamilyRow({ f }: { f: Family }) {
           {f.groups.map((g) => (
             <Box key={g.child.id} span={span(1 + g.derived.length)} className={g.derived.length ? 'border-brand-100 bg-brand-50' : 'border-transparent'}>
               <div className="relative">
-                <Mini p={g.child} />
+                {g.missing ? (
+                  <div className="grid gap-1">
+                    <TrioPhoto n={{ name: g.missing.name }} prefill={g.missing} />
+                    <TrioName n={{ name: g.missing.name }} prefill={g.missing} />
+                  </div>
+                ) : (
+                  <Mini p={g.child} />
+                )}
                 {g.formOf ? (
                   <Note form>{t('admin.pedigrees.formOf', { name: g.formOf })}</Note>
                 ) : g.kind === 'selection' ? (
@@ -254,7 +271,7 @@ function FamilyRow({ f }: { f: Family }) {
               {g.derived.map(({ p, kind }) => (
                 <div key={p.id}>
                   <Mini p={p} />
-                  <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`, { name: g.child.name.uk })}</Note>
+                  <Note form={kind === 'form'}>{t(`admin.pedigrees.derived.${kind}`, { name: g.missing?.name ?? g.child.name.uk })}</Note>
                 </div>
               ))}
             </Box>
@@ -275,7 +292,8 @@ function Sign({ children }: { children: ReactNode }) {
 }
 
 /** Куди веде рослина трійки: товар — його сторінка; немає в магазині — нова картка (для дитини — одразу «Гібрид» і батьки). */
-function useTrioLink(n: PlantNode, parents?: [string, string]) {
+type Prefill = { origin?: string; parents?: string[]; habitat?: string }
+function useTrioLink(n: PlantNode, parents?: [string, string], prefill?: Prefill) {
   const { t } = useTranslation()
   if (n.product) return { to: `/product/${n.product.slug}`, title: n.name }
   const params = new URLSearchParams({ category: PLANT_CATEGORY, name: n.name })
@@ -284,14 +302,20 @@ function useTrioLink(n: PlantNode, parents?: [string, string]) {
     params.set('p1', parents[0])
     params.set('p2', parents[1])
   }
+  // Відоме походження відсутньої рослини (з блоку «Походження …» її форми)
+  if (prefill?.origin) {
+    params.set('origin', prefill.origin)
+    prefill.parents?.forEach((x, i) => x.trim() && params.set(`p${i + 1}`, x.trim()))
+  }
+  if (prefill?.habitat) params.set('habitat', prefill.habitat)
   return { to: `/admin/products/new?${params}`, title: t('search.addPlant', { name: n.name }) }
 }
 
 /** Фото рослини в трійці (квадрат). Дитина — у зеленій рамці; немає в магазині — пунктир з плюсиком. */
-function TrioPhoto({ n, child, parents }: { n: PlantNode; child?: boolean; parents?: [string, string] }) {
+function TrioPhoto({ n, child, parents, prefill }: { n: PlantNode; child?: boolean; parents?: [string, string]; prefill?: Prefill }) {
   const { t } = useTranslation()
   const here = useHere()
-  const link = useTrioLink(n, parents)
+  const link = useTrioLink(n, parents, prefill)
   const p = n.product
   if (!p) {
     return (
@@ -334,9 +358,9 @@ function TrioPhoto({ n, child, parents }: { n: PlantNode; child?: boolean; paren
 }
 
 /** Назва під фото в трійці — веде туди ж, куди й фото. */
-function TrioName({ n, parents }: { n: PlantNode; parents?: [string, string] }) {
+function TrioName({ n, parents, prefill }: { n: PlantNode; parents?: [string, string]; prefill?: Prefill }) {
   const here = useHere()
-  const link = useTrioLink(n, parents)
+  const link = useTrioLink(n, parents, prefill)
   return (
     <Link
       {...link}
