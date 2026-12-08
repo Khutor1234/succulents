@@ -1,20 +1,21 @@
-import { ArrowDown, ArrowRight, Layers, Network, Plus, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, Network, Plus, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { SmallImage } from '../../shared/ui'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import type { Product } from '../../lib/types'
-import { baseKey, nameKey } from '../../lib/plantName'
+import { nameKey } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import { useHere } from '../../shared/navigation'
 import { useAllProducts } from './api'
-import { buildPedigrees, type PlantNode } from './pedigrees'
+import { buildPedigrees, type Family, type PlantNode } from './pedigrees'
 import { useTab } from './TabBar'
 
-// «Батько й дитина» прибрано: ті самі пари вже є в «Нащадках» (батько і всі його діти)
-const TABS = ['trios', 'families', 'forms'] as const
+// «Батько й дитина» прибрано: ті самі пари вже є в «Нащадках» (батько і всі його діти).
+// «Форми» прибрано 08.12.2026: форми рослини — перші нащадки в «Нащадках» (стара адреса ?view=forms веде туди)
+const TABS = ['trios', 'families'] as const
 type Tab = (typeof TABS)[number]
-const TAB_ICONS: Record<Tab, LucideIcon> = { trios: UsersRound, families: Network, forms: Layers }
+const TAB_ICONS: Record<Tab, LucideIcon> = { trios: UsersRound, families: Network }
 // «Нащадки»: ширина картки — однакова для рослини-батька і кожної дитини
 // Розмір фото рослини — однаковий на всіх трьох вкладках (--w задано на всю сторінку «Родоводів»)
 const FAMILY_CARD = 'w-(--w) shrink-0'
@@ -27,16 +28,19 @@ export function PedigreesPage() {
   const { t } = useTranslation()
   // Разом із вимкненими: батько, якого тимчасово немає, — посилання на його сторінку, а не «Створити»
   const { data, isLoading, isError } = useAllProducts(true)
-  const [tab, setTab] = useTab<Tab>(TABS, 'view')
+  const [picked, setTab] = useTab<Tab>(TABS, 'view')
+  const [params] = useSearchParams()
+  const tab: Tab = params.get('view') === 'forms' ? 'families' : picked
   const [search, setSearch] = useState('')
   const all = useMemo(() => buildPedigrees(data ?? []), [data])
 
   const q = nameKey(search.trim())
-  const has = (...ps: Product[]) => !q || ps.some((p) => nameKey(p.name.uk).includes(q))
-  const trios = all.trios.filter((x) => !q || [x.child, ...x.parents].some((n) => nameKey(n.name).includes(q)))
-  const forms = all.formGroups.filter((g) => has(...g.items))
-  const families = all.families.filter((f) => has(f.parent, ...f.parentForms, ...f.children.map((c) => c.child)))
-  const counts: Record<Tab, number> = { trios: trios.length, families: families.length, forms: forms.length }
+  const has = (...names: string[]) => !q || names.some((n) => nameKey(n).includes(q))
+  const trios = all.trios.filter((x) => has(...[x.child, ...x.parents].map((n) => n.name)))
+  const families = all.families.filter((f) =>
+    has(f.parent.name, ...[...f.forms, ...f.groups.flatMap((g) => [g.child, ...g.forms])].map((p) => p.name.uk)),
+  )
+  const counts: Record<Tab, number> = { trios: trios.length, families: families.length }
 
   return (
     // --w — розмір фото рослини на всіх вкладках: телефон / планшет / комп'ютер (найбільший — як були «Форми»)
@@ -121,75 +125,96 @@ export function PedigreesPage() {
         </ul>
       )}
 
-      {/* Нащадки: зліва (на телефоні — зверху) рослина-батько, стрілка до її дітей */}
+      {/* Нащадки: зліва (на телефоні — зверху) рослина-батько, стрілка до всього, що від неї пішло */}
       {tab === 'families' && (
         <ul className="space-y-4">
-          {families.map(({ parent, parentForms, children }) => (
-            <li key={parent.id} className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
-              {/* Батько й діти — картки однакового розміру (FAMILY_CARD) */}
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <div className="self-center sm:self-start">
-                  <div className={FAMILY_CARD}>
-                    <Mini p={parent} highlight />
-                  </div>
-                  {/* Усі діти, як на картках праворуч; окремо — скільки з них форми інших дітей («Lola variegata» поруч із «Lola») */}
-                  <p className="mt-1 text-xs font-bold text-sand-700">
-                    {t('admin.pedigrees.childrenCount', { count: children.length })}
-                    {children.length > new Set(children.map((c) => baseKey(c.child.name.uk))).size && (
-                      <span className="block font-normal">
-                        {t('admin.pedigrees.childrenForms', { count: children.length - new Set(children.map((c) => baseKey(c.child.name.uk))).size })}
-                      </span>
-                    )}
-                  </p>
-                  {/* Форми самого батька (cristata, variegata, monstrose) — одна під одною під ним */}
-                  {parentForms.map((f) => (
-                    <div key={f.id} className={`mt-2 ${FAMILY_CARD}`}>
-                      <Mini p={f} />
-                      <span className="mt-0.5 block text-[11px] leading-snug break-words text-sunset-700">{t('admin.pedigrees.formOf', { name: parent.name.uk })}</span>
-                    </div>
-                  ))}
-                </div>
-                <span className="flex justify-center text-sand-700 sm:mt-12">
-                  <ArrowDown size={22} strokeWidth={2.6} className="sm:hidden" aria-hidden />
-                  <ArrowRight size={22} strokeWidth={2.6} className="hidden sm:block" aria-hidden />
-                </span>
-                <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-2 sm:justify-start">
-                  {children.map(({ child, other, formOf }) => (
-                    <div key={child.id} className={FAMILY_CARD}>
-                      <Mini p={child} />
-                      {formOf ? (
-                        <span className="mt-0.5 block text-[11px] leading-snug break-words text-sunset-700">{t('admin.pedigrees.formOf', { name: formOf })}</span>
-                      ) : (
-                        other && <span className="mt-0.5 block text-[11px] leading-snug break-words text-sand-700">{t('admin.pedigrees.withOther', { name: other })}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {tab === 'forms' && (
-        <ul className="space-y-4">
-          {forms.map((g) => (
-            <li key={g.items[0].id} className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
-              <h2 className="mb-2 font-bold">
-                {g.name} <span className="font-normal text-sand-700">· {t('admin.pedigrees.formsCount', { count: g.items.length })}</span>
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {g.items.map((p) => (
-                  <div key={p.id} className={FAMILY_CARD}>
-                    <Mini p={p} />
-                  </div>
-                ))}
-              </div>
-            </li>
+          {families.map((f) => (
+            <FamilyRow key={f.key} f={f} />
           ))}
         </ul>
       )}
     </div>
+  )
+}
+
+/** Стрілка між картками «Нащадків» — посередині фото (висота фото = --w). */
+function Arrow() {
+  return (
+    <span className="flex h-(--w) w-5 shrink-0 items-center justify-center text-sand-700" aria-hidden>
+      <ArrowRight size={18} strokeWidth={2.6} />
+    </span>
+  )
+}
+
+/** Підпис під карткою нащадка: «форма …», «відбір або мутація», «× другий батько». */
+function Note({ children, form }: { children: ReactNode; form?: boolean }) {
+  return <span className={`mt-0.5 block text-[11px] leading-snug break-words ${form ? 'text-sunset-700' : 'text-sand-700'}`}>{children}</span>
+}
+
+/**
+ * Одна родина: батько → спершу його форми (variegata, cristata, monstrose), далі діти; у дитини з формами —
+ * стрілка від звичайної до кожної форми («'Blue Surprise'» → «'Blue Surprise' variegata»).
+ */
+function FamilyRow({ f }: { f: Family }) {
+  const { t } = useTranslation()
+  const total = f.forms.length + f.groups.reduce((n, g) => n + 1 + g.forms.length, 0)
+  const formsCount = f.forms.length + f.groups.reduce((n, g) => n + g.forms.length + (g.formOf ? 1 : 0), 0)
+  return (
+    <li className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <div className={`self-center sm:self-start ${FAMILY_CARD}`}>
+          {f.parent.product ? (
+            <Mini p={f.parent.product} highlight />
+          ) : (
+            <div className="grid gap-1">
+              <TrioPhoto n={f.parent} />
+              <TrioName n={f.parent} />
+            </div>
+          )}
+          {/* Усі картки праворуч; окремо — скільки з них форми */}
+          <p className="mt-1 text-xs font-bold text-sand-700">
+            {t('admin.pedigrees.childrenCount', { count: total })}
+            {formsCount > 0 && <span className="block font-normal">{t('admin.pedigrees.childrenForms', { count: formsCount })}</span>}
+          </p>
+        </div>
+        <span className="flex justify-center text-sand-700 sm:h-(--w) sm:items-center">
+          <ArrowDown size={22} strokeWidth={2.6} className="sm:hidden" aria-hidden />
+          <ArrowRight size={22} strokeWidth={2.6} className="hidden sm:block" aria-hidden />
+        </span>
+        <div className="flex min-w-0 flex-1 flex-wrap justify-center gap-x-2 gap-y-3 sm:justify-start">
+          {f.forms.map((p) => (
+            <div key={p.id} className={FAMILY_CARD}>
+              <Mini p={p} />
+              <Note form>{t('admin.pedigrees.formOf', { name: f.parent.name })}</Note>
+            </div>
+          ))}
+          {f.groups.map((g) => (
+            // Дитина і її форми — разом, зі стрілками від звичайної до форм
+            <div key={g.child.id} className="flex flex-wrap items-start gap-x-1 gap-y-3">
+              <div className={FAMILY_CARD}>
+                <Mini p={g.child} />
+                {g.formOf ? (
+                  <Note form>{t('admin.pedigrees.formOf', { name: g.formOf })}</Note>
+                ) : g.kind === 'selection' ? (
+                  <Note>{t('admin.pedigrees.selection')}</Note>
+                ) : (
+                  g.other && <Note>{t('admin.pedigrees.withOther', { name: g.other })}</Note>
+                )}
+              </div>
+              {g.forms.map((p) => (
+                <div key={p.id} className="flex items-start gap-x-1">
+                  <Arrow />
+                  <div className={FAMILY_CARD}>
+                    <Mini p={p} />
+                    <Note form>{t('admin.pedigrees.formOf', { name: g.child.name.uk })}</Note>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      </div>
+    </li>
   )
 }
 
@@ -288,7 +313,7 @@ function Mini({ p, highlight }: { p: Product; highlight?: boolean }) {
         }`}
       >
         {img ? (
-          <img src={img} alt="" loading="lazy" className={`h-full w-full object-cover transition-transform group-hover:scale-105 ${p.isActive ? '' : 'opacity-80'}`} />
+          <SmallImage src={img} alt="" className={`h-full w-full object-cover transition-transform group-hover:scale-105 ${p.isActive ? '' : 'opacity-80'}`} />
         ) : (
           <span className="flex h-full items-center justify-center text-xs text-sand-700">{t('admin.pedigrees.noPhoto')}</span>
         )}

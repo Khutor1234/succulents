@@ -158,8 +158,11 @@ export function PlantAnalytics() {
       const named = (p.parents ?? []).map((x) => x.trim()).filter(Boolean)
       // Форма, чиїх батьків записано в блоці «Походження …» (звичайної версії в магазині немає) — теж нащадок цих батьків
       const viaBase = p.origin === 'cultivar' && p.base?.origin === 'hybrid' && !plainKeys.has(nameKey(named[0] ?? '')) ? p.base.parents.map((x) => x.trim()).filter(Boolean) : []
-      for (const parent of [...(p.origin === 'cultivar' ? [] : named), ...viaBase]) {
+      // Відбір чи мутація — нащадок рослини з «Від» (agavoides 'Maria' — від agavoides); форма самої рослини
+      // («lilacina variegata» від lilacina) — не нащадок, а та сама рослина
+      for (const parent of [...(p.origin === 'cultivar' ? named.slice(0, 1) : named), ...viaBase]) {
         const key = baseKey(parent)
+        if (key === baseKey(p.name.uk)) continue
         // Нащадок — без форм: «Lola» і «Lola variegata» з тими самими батьками — один нащадок
         children.set(key, (children.get(key) ?? new Set()).add(baseKey(p.name.uk)))
         const sp = spellings.get(key) ?? new Map<string, number>()
