@@ -70,7 +70,7 @@ export function ClaudePage() {
         })}
       </div>
       {view === 'copy' ? (
-        <CopyStep products={products} checked={plan.checked} onNext={() => setView('answer')} />
+        <CopyStep products={products} plan={plan} onNext={() => setView('answer')} />
       ) : (
         <AnswerStep products={products} answers={answers} plan={plan} />
       )}
@@ -84,7 +84,7 @@ const PRESETS = ['origin', 'names', 'descriptions', 'all'] as const
 const UNCHECKED = '__unchecked'
 const OTHER = '__other'
 
-function CopyStep({ products, checked, onNext }: { products: Product[]; checked: Set<string>; onNext: () => void }) {
+function CopyStep({ products, plan, onNext }: { products: Product[]; plan: ClaudePlan; onNext: () => void }) {
   const { t } = useTranslation()
   const [mode, setMode] = useState<'check' | 'new'>('check')
   const [tasks, setTasks] = useState({ check: t('admin.claude.presets.origin.text'), new: t('admin.claude.newTask') })
@@ -107,7 +107,7 @@ function CopyStep({ products, checked, onNext }: { products: Product[]; checked:
     for (const p of plants) if (p.genus) n.set(p.genus, (n.get(p.genus) ?? 0) + 1)
     return [...n].sort(([a], [b]) => a.localeCompare(b))
   }, [plants])
-  const unchecked = plants.filter((p) => !checked.has(p.id))
+  const unchecked = plants.filter((p) => !plan.checked.has(p.id))
   const others = available.filter((p) => p.category !== PLANT_CATEGORY)
 
   const inGroup = group === '' ? plants : group === UNCHECKED ? unchecked : group === OTHER ? others : plants.filter((p) => p.genus === group)
@@ -130,7 +130,7 @@ function CopyStep({ products, checked, onNext }: { products: Product[]; checked:
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(mode === 'check' ? checkTask(task, chosen) : newPlantsTask(task, products))
+      await navigator.clipboard.writeText(mode === 'check' ? checkTask(task, chosen, plan) : newPlantsTask(task, products))
       setStatus('copied')
     } catch {
       setStatus('failed')

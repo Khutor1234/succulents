@@ -102,8 +102,17 @@ const TEXT_RULES = `ЯК ПИСАТИ ОПИСИ:
 - Лише звичайні, поширені слова, зрозумілі кожному покупцеві. Без рідкісних, книжних і вузьких ботанічних слів та дослівних перекладів: не «відміна», а «сорт»; не «куртина», а «група розеток»; не «дочірні розетки», а «дітки».
 - Перед відповіддю перечитай кожен опис: правопис, відмінки, узгодження слів, розділові знаки, повтори. Речення мають звучати природно, ніби їх написала людина. Незграбне — перепиши.`
 
+/** Запропоновані, але ще не розглянуті описи вибраних рослин — щоб і їх можна було перевірити й переписати. */
+function proposedTexts(products: Product[], plan: ClaudePlan): string {
+  const ids = new Set(products.map((p) => p.id))
+  const rows = plan.plants
+    .filter((g) => ids.has(g.product.id))
+    .flatMap((g) => g.changes.filter((c) => c.field === 'description' && !c.hidden && c.to).map((c) => [g.product.id, g.product.name.uk, c.to, c.source].map(clean).join('\t')))
+  return rows.length ? `\n\nЗАПРОПОНОВАНІ ОПИСИ, ЯКИХ ЩЕ НЕМАЄ В МАГАЗИНІ (${rows.length}) — перевір і їх:\nКод\tНазва\tОпис\tДжерело\n${rows.join('\n')}` : ''
+}
+
 /** Текст для чату: саме завдання, правила відповіді й таблиця рослин. */
-export function checkTask(task: string, products: Product[]): string {
+export function checkTask(task: string, products: Product[], plan: ClaudePlan): string {
   return `ЗАВДАННЯ: ${task.trim()}
 
 ЯК ВІДПОВІСТИ:
@@ -117,7 +126,7 @@ ${SHOP_RULES}
 ${TEXT_RULES}
 
 РОСЛИНИ (${products.length}):
-${plantsTable(products)}`
+${plantsTable(products)}${proposedTexts(products, plan)}`
 }
 
 /** Що вже є в магазині — коротко (код, назва, походження, чого бракує): щоб не пропонувати дублів, а доповнити наявне. */
