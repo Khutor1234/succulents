@@ -5,37 +5,42 @@ import type { Product } from '../../lib/types'
 /**
  * «Сімейне дерево» (Родоводи): усі зв'язки між рослинами колекції — гібрид від батьків, відбір чи мутація «від»,
  * форма від звичайної версії. Рослини, яких у магазині немає, — пунктирні вузли (з них можна створити картку).
- * Дерево розірване: природні види не мають батьків, тож кожен окремий шматок зв'язаних рослин — своє дерево.
+ * Форми рослини — усередині неї. На сторінці — картка навколо однієї рослини: батьки (і їхні батьки), вона, діти;
+ * натиснули на іншу рослину — вона стає в центр (FamilyTreeExplorer).
  */
 export type EdgeKind = 'hybrid' | 'selection' | 'form'
-export interface TreeNode {
-  key: string
-  name: string
-  product?: Product
-  /** Для пунктирного вузла — що відомо про походження (для «Створити») */
-  prefill?: { origin?: string; parents?: string[]; habitat?: string }
-  /** Ряд (покоління) і місце в ряду — лише для малювання */
-  row: number
-  col: number
-}
-export interface TreeEdge {
+interface TreeEdge {
   from: string
   to: string
   kind: EdgeKind
 }
-export interface Tree {
+interface TreeNode {
   key: string
-  nodes: TreeNode[]
-  edges: TreeEdge[]
-  /** Скільки місць у найширшому ряду і скільки рядів */
-  width: number
-  rows: number
+  name: string
+  product?: Product
+  prefill?: { origin?: string; parents?: string[]; habitat?: string }
+}
+/** Рослина в дереві (звичайна версія) з її формами; немає в магазині — без product (пунктирна, «Створити»). */
+export interface Unit extends TreeNode {
+  forms: { key: string; name: string; product?: Product }[]
+}
+/** Зв'язок з батьком чи дитиною: гібрид або відбір / мутація «від». */
+export interface Relation {
+  key: string
+  kind: 'hybrid' | 'selection'
+}
+export interface PlantGraph {
+  units: Map<string, Unit>
+  parents: Map<string, Relation[]>
+  children: Map<string, Relation[]>
+  /** Рослини, у яких є хоч якийсь зв'язок, — спершу найбільші родини */
+  top: string[]
 }
 
 const forms = (p: Product) => STATE_TAGS.filter((t) => p.tags?.includes(t))
 const better = (a: Product, b: Product) => Number(!!a.disabled) - Number(!!b.disabled) || Number(b.isActive) - Number(a.isActive) || forms(a).length - forms(b).length
 
-export function buildFamilyTrees(products: Product[]): Tree[] {
+export function buildPlantGraph(products: Product[]): PlantGraph {
   const plants = products.filter((p) => p.category === PLANT_CATEGORY)
   const byKey = new Map<string, Product[]>()
   for (const p of plants) {
@@ -45,7 +50,7 @@ export function buildFamilyTrees(products: Product[]): Tree[] {
   for (const list of byKey.values()) list.sort(better)
   const resolve = makeNameResolver([...byKey.keys()])
 
-  const nodes = new Map<string, Omit<TreeNode, 'row' | 'col'>>()
+  const nodes = new Map<string, TreeNode>()
   const node = (name: string) => {
     const key = resolve(name)
     let n = nodes.get(key)
@@ -93,103 +98,55 @@ export function buildFamilyTrees(products: Product[]): Tree[] {
     }
   }
 
-  // Записано батьком «'Deresina' variegata», а в магазині лише звичайна — пунктирна форма від звичайної
-  for (const n of [...nodes.values()]) {
+  // Рослина-вузол дерева — звичайна версія; її форми (variegata, cristata, monstrose) — усередині неї, а не окремими вузлами.
+  // Звичайної в магазині немає — пунктирна з тією ж назвою без форм.
+  const unitOf = (k: string) => {
+    const n = nodes.get(k)!
     const plain = withoutStates(n.name)
-    if (!n.product && plain !== n.name) link(plain, n.name, 'form')
+    return plain === n.name ? k : node(plain).key
   }
+  for (const k of [...nodes.keys()]) unitOf(k)
+  const units = new Map<string, Unit>()
+  for (const n of nodes.values()) {
+    const u = unitOf(n.key)
+    if (u === n.key) units.set(u, { ...n, forms: units.get(u)?.forms ?? [] })
+  }
+  for (const n of nodes.values()) {
+    const u = unitOf(n.key)
+    if (u !== n.key) units.get(u)!.forms.push({ key: n.key, name: n.name, product: n.product })
+  }
+  // Форми — з тих, що є в магазині (а не лише згадані): усі форми звичайної версії
+  for (const p of plants) {
+    if (p.disabled || !forms(p).length) continue
+    const u = unitOf(node(p.name.uk).key)
+    const list = units.get(u)!.forms
+    if (!list.some((f) => f.key === nameKey(p.name.uk) || f.product?.id === p.id)) list.push({ key: nameKey(p.name.uk), name: p.name.uk, product: p })
+  }
+  for (const u of units.values()) u.forms.sort((a, b) => Number(!b.product) - Number(!a.product) || a.name.localeCompare(b.name))
 
-  // Шматки зв'язаних рослин (union-find); окремі рослини без зв'язків не показуємо
-  const up = new Map<string, string>()
-  const root = (k: string): string => {
-    const r = up.get(k) ?? k
-    if (r === k) return k
-    const top = root(r)
-    up.set(k, top)
-    return top
-  }
-  for (const e of edges.values()) up.set(root(e.from), root(e.to))
-  const groups = new Map<string, string[]>()
+  const parents = new Map<string, Relation[]>()
+  const children = new Map<string, Relation[]>()
   for (const e of edges.values()) {
-    for (const k of [e.from, e.to]) {
-      const r = root(k)
-      const list = groups.get(r) ?? []
-      if (!list.includes(k)) list.push(k)
-      groups.set(r, list)
-    }
+    const a = unitOf(e.from)
+    const b = unitOf(e.to)
+    if (a === b) continue
+    const kind = e.kind === 'form' ? 'selection' : e.kind
+    if (!parents.get(b)?.some((r) => r.key === a)) parents.set(b, [...(parents.get(b) ?? []), { key: a, kind }])
+    if (!children.get(a)?.some((r) => r.key === b)) children.set(a, [...(children.get(a) ?? []), { key: b, kind }])
   }
-
-  const trees: Tree[] = []
-  for (const keys of groups.values()) {
-    const own = [...edges.values()].filter((e) => keys.includes(e.from))
-    trees.push(layout(keys.map((k) => nodes.get(k)!), own))
+  // Для «Створити»: що відомо про пунктирну рослину з її батьків
+  for (const u of units.values()) {
+    if (u.product || u.prefill) continue
+    const up = parents.get(u.key) ?? []
+    const names = up.map((r) => units.get(r.key)!.name)
+    if (up.some((r) => r.kind === 'hybrid')) u.prefill = { origin: 'hybrid', parents: names.slice(0, 2) }
+    else if (up[0]) u.prefill = { origin: 'cultivar', parents: names.slice(0, 1) }
   }
-  // Спершу найбільші дерева
-  return trees.sort((a, b) => b.nodes.length - a.nodes.length || a.nodes[0].name.localeCompare(b.nodes[0].name))
-}
-
-/** Розкладка по поколіннях: батьки вище за дітей, порядок у ряду — щоб лінії менше перетиналися. */
-function layout(list: Omit<TreeNode, 'row' | 'col'>[], edges: TreeEdge[]): Tree {
-  const parents = new Map<string, string[]>()
-  const children = new Map<string, string[]>()
-  for (const e of edges) {
-    parents.set(e.to, [...(parents.get(e.to) ?? []), e.from])
-    children.set(e.from, [...(children.get(e.from) ?? []), e.to])
-  }
-  // Покоління — найдовший шлях від предків (захист від помилкових кіл у даних)
-  const depth = new Map<string, number>()
-  const busy = new Set<string>()
-  const depthOf = (k: string): number => {
-    const known = depth.get(k)
-    if (known !== undefined) return known
-    if (busy.has(k)) return 0
-    busy.add(k)
-    const d = Math.max(-1, ...(parents.get(k) ?? []).map(depthOf)) + 1
-    busy.delete(k)
-    depth.set(k, d)
-    return d
-  }
-  list.forEach((n) => depthOf(n.key))
-  // Предок, чия єдина дитина глибоко внизу, — одразу над нею, а не у верхньому ряду
-  for (const n of list) {
-    if (parents.get(n.key)?.length) continue
-    const kids = children.get(n.key) ?? []
-    if (kids.length) depth.set(n.key, Math.min(...kids.map((k) => depth.get(k)!)) - 1)
-  }
-  const min = Math.min(...list.map((n) => depth.get(n.key)!))
-  const rows: string[][] = []
-  for (const n of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
-    const d = depth.get(n.key)! - min
-    ;(rows[d] ??= []).push(n.key)
-  }
-  for (let i = 0; i < rows.length; i++) rows[i] ??= []
-
-  // Кілька проходів «вниз і вгору»: місце в ряду — середнє місць батьків (дітей)
-  const pos = new Map<string, number>()
-  const place = () => rows.forEach((r) => r.forEach((k, i) => pos.set(k, i - (r.length - 1) / 2)))
-  place()
-  const avg = (ks: string[] | undefined, own: number) => {
-    const xs = (ks ?? []).map((k) => pos.get(k)!).filter((x) => x !== undefined)
-    return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : own
-  }
-  for (let pass = 0; pass < 4; pass++) {
-    const order = pass % 2 === 0 ? rows.keys() : [...rows.keys()].reverse()
-    for (const i of order) {
-      const by = pass % 2 === 0 ? parents : children
-      rows[i].sort((a, b) => avg(by.get(a), pos.get(a)!) - avg(by.get(b), pos.get(b)!))
-      rows[i].forEach((k, j) => pos.set(k, j - (rows[i].length - 1) / 2))
-    }
-  }
-  const width = Math.max(...rows.map((r) => r.length))
-  const nodes: TreeNode[] = []
-  rows.forEach((r, row) => r.forEach((k, j) => nodes.push({ ...list.find((n) => n.key === k)!, row, col: j + (width - r.length) / 2 })))
-  // Для «Створити»: що відомо з ліній до пунктирного вузла
-  for (const n of nodes) {
-    if (n.product || n.prefill) continue
-    const into = edges.filter((e) => e.to === n.key)
-    const names = into.map((e) => nodes.find((x) => x.key === e.from)!.name)
-    if (into.some((e) => e.kind === 'hybrid')) n.prefill = { origin: 'hybrid', parents: names.slice(0, 2) }
-    else if (into[0]?.kind === 'selection') n.prefill = { origin: 'cultivar', parents: names.slice(0, 1) }
-  }
-  return { key: nodes.map((n) => n.key).sort()[0], nodes, edges, width, rows: rows.length }
+  // Рослини з будь-яким зв'язком (батьки, діти чи форми) — спершу ті, в кого найбільша родина
+  const size = (k: string) => (parents.get(k)?.length ?? 0) + (children.get(k)?.length ?? 0)
+  const top = [...units.values()]
+    .filter((u) => size(u.key) > 0 || u.forms.length > 0)
+    .sort((a, b) => size(b.key) - size(a.key) || b.forms.length - a.forms.length || Number(!a.product) - Number(!b.product) || a.name.localeCompare(b.name))
+    .map((u) => u.key)
+  return { units, parents, children, top }
 }
