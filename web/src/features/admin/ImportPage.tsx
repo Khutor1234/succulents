@@ -46,7 +46,7 @@ const renameKey = (id: string) => `rename:${id}`
 const createKey = (id: string) => `create:${id}`
 const updateKey = (id: string) => `update:${id}`
 
-/** «Імпорт з таблиці» — перша вкладка «Інструментів» (/admin/tools). */
+/** «Імпорт з таблиці» — вкладка «Інструментів» (/admin/tools?tab=import). */
 export function ImportPage() {
   const { t } = useTranslation()
   const { data: products, isLoading } = useAllProducts(true)

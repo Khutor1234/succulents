@@ -259,10 +259,15 @@ export function useDeleteOrder() {
   })
 }
 
-/** Збережена перевірка однієї рослини («Перевірка походження»): клітинки рядка таблиці, як їх вставили. */
+/** Збережена відповідь Claude про одну рослину («Завдання Claude», claudeTask.ts). */
 export interface SavedCheck {
   id: string
+  /** Клітинки старих колонок (originCheck.ts) — їх читають «Виправлення» */
   cells: string[]
+  /** Усі клітинки за колонками (у старих перевірок немає — тоді з cells) */
+  fields?: Record<string, string>
+  /** Що з відповіді вже застосовано */
+  applied?: string[]
   checkedAt?: Timestamp
 }
 
@@ -308,23 +313,14 @@ export function useSetFixDismissal() {
   })
 }
 
-/** Видалити збережену перевірку однієї рослини — її правка зникає, а рослина знову «неперевірена». */
-export function useDeleteOriginCheck() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => deleteDoc(doc(db, 'originChecks', id)),
-    onSuccess: (_, id) => qc.setQueryData<SavedCheck[]>(['admin', 'originChecks'], (old) => old?.filter((c) => c.id !== id)),
-  })
-}
-
-/** Зберегти рядки перевірки: та сама рослина (за назвою) — перезаписується новими даними. */
+/** Зберегти відповіді Claude (уже доповнені попередніми — mergeAnswers). */
 export function useSaveOriginChecks() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (rows: { id: string; cells: string[] }[]) => {
+    mutationFn: async (rows: Omit<SavedCheck, 'checkedAt'>[]) => {
       for (let i = 0; i < rows.length; i += 400) {
         const batch = writeBatch(db)
-        for (const r of rows.slice(i, i + 400)) batch.set(doc(db, 'originChecks', r.id), { cells: r.cells, checkedAt: serverTimestamp() })
+        for (const { id, ...r } of rows.slice(i, i + 400)) batch.set(doc(db, 'originChecks', id), { ...r, checkedAt: serverTimestamp() })
         await batch.commit()
       }
     },

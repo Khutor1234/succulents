@@ -37,9 +37,9 @@ export default function AdminApp() {
         {/* Старі адреси */}
         <Route path="categories" element={<Moved to="/admin/products?tab=categories" />} />
         <Route path="pedigrees" element={<Moved to="/admin/analytics?tab=pedigrees" keep="view" />} />
-        <Route path="import" element={<Moved to="/admin/tools" />} />
+        <Route path="import" element={<Moved to="/admin/tools?tab=import" />} />
         <Route path="forms" element={<Moved to="/admin/tools?tab=fixes" />} />
-        <Route path="origins" element={<Moved to="/admin/tools?tab=origins" />} />
+        <Route path="origins" element={<Moved to="/admin/tools?view=answer" />} />
       </Route>
     </Routes>
   )

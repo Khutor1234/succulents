@@ -109,8 +109,8 @@ export function AdminHome() {
           icon={Wrench}
           title={t('admin.home.tools')}
           text={t('admin.home.toolsText')}
-          tabs={(['import', 'fixes', 'origins'] as const).map((id) => ({
-            to: id === 'import' ? '/admin/tools' : `/admin/tools?tab=${id}`,
+          tabs={(['claude', 'fixes', 'import'] as const).map((id) => ({
+            to: id === 'claude' ? '/admin/tools' : `/admin/tools?tab=${id}`,
             label: t(`admin.fixes.tabsShort.${id}`),
           }))}
         />
