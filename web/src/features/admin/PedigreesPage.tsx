@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowRight, Network, Plus, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
+import { ArrowDown, ArrowRight, Network, Plus, TreeDeciduous, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { SmallImage } from '../../shared/ui'
 import { useTranslation } from 'react-i18next'
@@ -8,14 +8,15 @@ import { nameKey } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import { useHere } from '../../shared/navigation'
 import { useAllProducts } from './api'
+import { buildFamilyTrees, type EdgeKind, type Tree } from './familyTree'
 import { buildPedigrees, type Family, type PlantNode } from './pedigrees'
 import { useTab } from './TabBar'
 
 // «Батько й дитина» прибрано: ті самі пари вже є в «Нащадках» (батько і всі його діти).
 // «Форми» прибрано 08.12.2026: форми рослини — перші нащадки в «Нащадках» (стара адреса ?view=forms веде туди)
-const TABS = ['trios', 'families'] as const
+const TABS = ['trios', 'families', 'tree'] as const
 type Tab = (typeof TABS)[number]
-const TAB_ICONS: Record<Tab, LucideIcon> = { trios: UsersRound, families: Network }
+const TAB_ICONS: Record<Tab, LucideIcon> = { trios: UsersRound, families: Network, tree: TreeDeciduous }
 // «Нащадки»: ширина картки — однакова для рослини-батька і кожної дитини
 // Розмір фото рослини — однаковий на всіх трьох вкладках (--w задано на всю сторінку «Родоводів»)
 const FAMILY_CARD = 'w-(--w) shrink-0'
@@ -33,6 +34,7 @@ export function PedigreesPage() {
   const tab: Tab = params.get('view') === 'forms' ? 'families' : picked
   const [search, setSearch] = useState('')
   const all = useMemo(() => buildPedigrees(data ?? []), [data])
+  const allTrees = useMemo(() => buildFamilyTrees(data ?? []), [data])
 
   const q = nameKey(search.trim())
   const has = (...names: string[]) => !q || names.some((n) => nameKey(n).includes(q))
@@ -40,7 +42,8 @@ export function PedigreesPage() {
   const families = all.families.filter((f) =>
     has(f.parent.name, ...[...f.forms, ...f.groups.flatMap((g) => [g.child, ...g.derived.map((d) => d.p)])].map((p) => p.name.uk)),
   )
-  const counts: Record<Tab, number> = { trios: trios.length, families: families.length }
+  const trees = allTrees.filter((x) => has(...x.nodes.map((n) => n.name)))
+  const counts: Record<Tab, number> = { trios: trios.length, families: families.length, tree: trees.length }
 
   return (
     // --w — розмір фото рослини на всіх вкладках: телефон / планшет / комп'ютер (найбільший — як були «Форми»)
@@ -133,7 +136,110 @@ export function PedigreesPage() {
           ))}
         </ul>
       )}
+
+      {/* Сімейне дерево: кожен окремий шматок зв'язаних рослин — своє дерево, предки вгорі */}
+      {tab === 'tree' && counts.tree > 0 && (
+        <>
+          <TreeLegend />
+          <ul className="space-y-4">
+            {trees.map((x) => (
+              <TreeView key={x.key} tree={x} />
+            ))}
+          </ul>
+        </>
+      )}
     </div>
+  )
+}
+
+// Дерево: картка рослини (фото + назва до 3 рядків), проміжки між картками й рядами (у рядах — лінії)
+const TW = 120
+const TGAP = 28
+const TNAME = 60
+const TROW = 64
+const TX = TW + TGAP
+const TY = TW + TNAME + TROW
+const STROKE: Record<EdgeKind, string> = { hybrid: 'stroke-brand-500', selection: 'stroke-lavender-400', form: 'stroke-sunset-500' }
+const FILL: Record<EdgeKind, string> = { hybrid: 'fill-brand-500', selection: 'fill-lavender-400', form: 'fill-sunset-500' }
+const KINDS: EdgeKind[] = ['hybrid', 'selection', 'form']
+
+/** Що означають кольори ліній. */
+function TreeLegend() {
+  const { t } = useTranslation()
+  return (
+    <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-sand-700">
+      {KINDS.map((k) => (
+        <li key={k} className="flex items-center gap-1.5">
+          <svg width="28" height="8" aria-hidden>
+            <line x1="0" y1="4" x2="28" y2="4" strokeWidth="2.5" className={STROKE[k]} strokeDasharray={k === 'form' ? '5 3' : undefined} />
+          </svg>
+          {t(`admin.pedigrees.legend.${k}`)}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Одне дерево: картки на своїх місцях, лінії від батька (низ картки) до дитини (верх картки) зі стрілкою. */
+function TreeView({ tree }: { tree: Tree }) {
+  const width = tree.width * TX - TGAP
+  const height = tree.rows * TY - TROW
+  const at = new Map(tree.nodes.map((n) => [n.key, n]))
+  const id = `tree-${tree.key.replace(/[^a-z0-9]/gi, '')}`
+  // Ширше за екран — спершу показуємо середину (там предки), а не лівий край
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = scroller.current
+    if (el) el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+  }, [width])
+  return (
+    <li className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
+      {/* Широке дерево гортається вбік */}
+      <div ref={scroller} className="overflow-x-auto pb-1">
+        <div className="relative mx-auto" style={{ width, height }}>
+          <svg className="absolute inset-0 overflow-visible" width={width} height={height} aria-hidden>
+            <defs>
+              {KINDS.map((k) => (
+                <marker key={k} id={`${id}-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                  <path d="M0 0 L10 5 L0 10 z" className={FILL[k]} />
+                </marker>
+              ))}
+            </defs>
+            {tree.edges.map((e) => {
+              const a = at.get(e.from)!
+              const b = at.get(e.to)!
+              const x1 = a.col * TX + TW / 2
+              const y1 = a.row * TY + TW + TNAME
+              const x2 = b.col * TX + TW / 2
+              const y2 = b.row * TY - 3
+              const mid = (y1 + y2) / 2
+              return (
+                <path
+                  key={`${e.from}|${e.to}`}
+                  d={`M${x1} ${y1} C${x1} ${mid} ${x2} ${mid} ${x2} ${y2}`}
+                  fill="none"
+                  strokeWidth={2.2}
+                  strokeDasharray={e.kind === 'form' ? '6 4' : undefined}
+                  className={STROKE[e.kind]}
+                  markerEnd={`url(#${id}-${e.kind})`}
+                />
+              )
+            })}
+          </svg>
+          {tree.nodes.map((n) => {
+            const plant = { name: n.name, product: n.product }
+            return (
+              <div key={n.key} className="absolute grid gap-1" style={{ left: n.col * TX, top: n.row * TY, width: TW }}>
+                <TrioPhoto n={plant} prefill={n.prefill} />
+                <div className="line-clamp-3 text-xs leading-snug" title={n.name}>
+                  <TrioName n={plant} prefill={n.prefill} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </li>
   )
 }
 
