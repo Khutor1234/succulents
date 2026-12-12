@@ -95,6 +95,13 @@ ${HEADER_LINE}
 - «Походження» — природний вид / гібрид / відбір або мутація.
 - Нічого не вигадуй: лише те, що є в надійному джерелі. Посилання — у «Джерело», коротке пояснення — у «Примітка».`
 
+/** Як писати описи — однаково для обох завдань. */
+const TEXT_RULES = `ЯК ПИСАТИ ОПИСИ:
+- 2–4 короткі речення грамотною українською: колір і форма листя, як змінюється на сонці чи в холод, як росте, коли і як цвіте.
+- Розміри розеток (діаметр, висоту, сантиметри) НЕ вказуй.
+- Лише звичайні, поширені слова, зрозумілі кожному покупцеві. Без рідкісних, книжних і вузьких ботанічних слів та дослівних перекладів: не «відміна», а «сорт»; не «куртина», а «група розеток»; не «дочірні розетки», а «дітки».
+- Перед відповіддю перечитай кожен опис: правопис, відмінки, узгодження слів, розділові знаки, повтори. Речення мають звучати природно, ніби їх написала людина. Незграбне — перепиши.`
+
 /** Текст для чату: саме завдання, правила відповіді й таблиця рослин. */
 export function checkTask(task: string, products: Product[]): string {
   return `ЗАВДАННЯ: ${task.trim()}
@@ -106,6 +113,8 @@ export function checkTask(task: string, products: Product[]): string {
 ${COMMON_RULES}
 
 ${SHOP_RULES}
+
+${TEXT_RULES}
 
 РОСЛИНИ (${products.length}):
 ${plantsTable(products)}`
@@ -145,6 +154,8 @@ export function newPlantsTask(task: string, products: Product[]): string {
 ${COMMON_RULES}
 
 ${SHOP_RULES}
+
+${TEXT_RULES}
 
 УЖЕ Є В МАГАЗИНІ:
 ${shopList(products)}`
@@ -228,7 +239,8 @@ export function mergeAnswers(rows: TaskFields[], saved: SavedCheck[]) {
     out.set(id, {
       id,
       fields,
-      applied: was.applied.filter((a) => a !== CREATED && !fresh.includes(a as ChangeField)),
+      // За рядком уже створили рослину — пропонуємо лише те, що є в новій відповіді (напр., не стару ціну)
+      applied: (was.applied.includes(CREATED) ? [...CHANGE_FIELDS] : was.applied).filter((a) => !fresh.includes(a as ChangeField)),
       cells: LEGACY.map((key) => fields[key] ?? ''),
     })
   }
