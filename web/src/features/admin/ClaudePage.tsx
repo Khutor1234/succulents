@@ -17,6 +17,7 @@ import {
   checkTask,
   CREATED,
   draftOf,
+  lineageText,
   mergeAnswers,
   newPlantsTask,
   newProduct,
@@ -129,7 +130,7 @@ function CopyStep({ products, checked, onNext }: { products: Product[]; checked:
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(mode === 'check' ? checkTask(task, chosen) : newPlantsTask(task))
+      await navigator.clipboard.writeText(mode === 'check' ? checkTask(task, chosen) : newPlantsTask(task, products))
       setStatus('copied')
     } catch {
       setStatus('failed')
@@ -626,6 +627,11 @@ function NewCard({
         </div>
         {taken && <p className="text-sm font-semibold text-sunset-600">{t('admin.claude.taken')}</p>}
         {info.length > 0 && <p className="text-sm">{info.join(' · ')}</p>}
+        {n.base && (
+          <p className="text-sm text-sand-700">
+            {n.parents[0]} — {lineageText(n.base)}
+          </p>
+        )}
         {n.description && <p className="line-clamp-3 text-sm text-sand-700">{n.description}</p>}
         <Why note={n.note} source={n.source} />
         <div className="flex flex-wrap items-center gap-2">

@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
-import { detectGenus, nameKey, parseForms } from '../../lib/plantName'
-import { NAME_TAGS, PLANT_CATEGORY } from '../../lib/plants'
+import { detectGenus, nameKey, parseForms, withoutStates } from '../../lib/plantName'
+import { NAME_TAGS, PLANT_CATEGORY, STATE_TAGS } from '../../lib/plants'
 import { slugify } from '../../lib/slug'
 import type { PlantOrigin, Product } from '../../lib/types'
 import { useAllProducts, useFixDismissals, useOriginChecks, type FixDismissal, type SavedCheck } from './api'
+import { caseName, normalizeHabitat, normalizeName } from './dataRules'
 import { ORIGIN_WORDS, parseOrigin } from './originCheck'
 import { splitAliases, splitCultivar } from './productSchema'
 
@@ -79,9 +80,19 @@ function plantsTable(products: Product[]): string {
 }
 
 const HEADER_LINE = TASK_COLUMNS.map(([, title]) => title).join('\t')
+/** Правила назв і походження магазину — однакові для обох завдань (так само їх перевіряють «Виправлення»). */
+const SHOP_RULES = `ЯК ПИСАТИ НАЗВИ Й ПОХОДЖЕННЯ (правила магазину):
+- Природний вид — з малої літери, без лапок: Echeveria purpusorum. Походження — «природний вид», з ареалом (країна українською: Мексика, ПАР, Китай), без батьків і селекціонера.
+- Гібрид — власна назва в одинарних прямих лапках після роду: Echeveria 'Lola'. Походження — «гібрид», батьки — материнська рослина й батьківська.
+- Культивар (відбір) виду — вид з малої, культивар у лапках: Echeveria agavoides 'Ebony'. Походження — «відбір або мутація», «Батько 1» — сам вид (Echeveria agavoides).
+- Форма (variegata, cristata, monstrose) — одним словом у кінці, після лапок, без «f.» і «variegated»: Echeveria 'Lola' variegata. Походження — «відбір або мутація», «Батько 1» — та сама рослина без форми (Echeveria 'Lola'). Батьків цієї звичайної рослини — у «Походження звичайної версії», «Її батько 1 / 2», «Її ареал».
+- Назви батьків — за цими ж правилами й точно так, як вони вже записані в магазині. Рід — повністю, не «E.», і той, що вже вживається в магазині (Senecio, а не Curio чи Caputia — нова наукова назва йде в «Інші назви»).
+- Назва має бути логічною: описки й торгові назви — в «Інші назви» (без роду й лапок), а в «Назва» — правильна.
+- Батьки невідомі або джерела суперечать одне одному — залиш порожніми й поясни в «Примітка».`
+
 const COMMON_RULES = `- Відповідь — одна таблиця в блоці коду, клітинки розділені табуляцією, перший рядок — заголовки:
 ${HEADER_LINE}
-- «Походження» — природний вид / гібрид / відбір або мутація. Природний вид — з ареалом і без батьків; відбір — лише «Батько 1».
+- «Походження» — природний вид / гібрид / відбір або мутація.
 - Нічого не вигадуй: лише те, що є в надійному джерелі. Посилання — у «Джерело», коротке пояснення — у «Примітка».`
 
 /** Текст для чату: саме завдання, правила відповіді й таблиця рослин. */
@@ -94,20 +105,49 @@ export function checkTask(task: string, products: Product[]): string {
 - Неправильна назва — напиши правильну в колонці «Правильна назва».
 ${COMMON_RULES}
 
+${SHOP_RULES}
+
 РОСЛИНИ (${products.length}):
 ${plantsTable(products)}`
 }
 
+/** Що вже є в магазині — коротко (код, назва, походження, чого бракує): щоб не пропонувати дублів, а доповнити наявне. */
+function shopList(products: Product[]): string {
+  const rows = products
+    .filter((p) => p.category === PLANT_CATEGORY)
+    .sort((a, b) => a.name.uk.localeCompare(b.name.uk))
+    .map((p) => {
+      const parents = list(p.parents)
+      const form = p.tags?.some((t) => STATE_TAGS.includes(t))
+      const missing = [
+        !p.origin && 'походження',
+        p.origin !== 'natural' && !parents.length && 'батьки',
+        p.origin === 'natural' && !p.habitat && 'ареал',
+        form && !p.base && 'батьки звичайної версії',
+        !p.description?.uk?.trim() && 'опис',
+      ].filter(Boolean)
+      const origin = p.origin || parents.length ? lineageText({ origin: p.origin ?? 'hybrid', parents, habitat: p.habitat ?? '' }) : ''
+      return [p.id, p.name.uk, origin, list(p.aliases).join(', '), missing.join(', ')].map(clean).join('\t')
+    })
+  return ['Код\tНазва\tПоходження\tІнші назви\tБракує', ...rows].join('\n')
+}
+
 /** Текст для чату, коли треба додати нові рослини з фото замовлення чи списку. */
-export function newPlantsTask(task: string): string {
+export function newPlantsTask(task: string, products: Product[]): string {
   return `ЗАВДАННЯ: ${task.trim()}
 
 ЯК ВІДПОВІСТИ:
-- Один рядок — одна рослина. «Код» і «Правильна назва» — порожні.
-- «Назва» — латиною повністю: рід, вид чи назва, культивар у лапках, форма в кінці. Напр.: Echeveria agavoides 'Maria' variegata.
+- Один рядок — одна рослина. «Правильна назва» — порожня.
+- Спершу шукай кожну рослину в списку «УЖЕ Є В МАГАЗИНІ» (і за іншими назвами). Є — постав її «Код» і «Назву» зі списку та заповни лише те, чого їй бракує чи що записано неправильно; ціну з фото для неї напиши в «Примітка», а не в «Ціна».
+- Немає — нова рослина: «Код» порожній, решта — якнайповніше: походження, батьки, ареал, селекціонер, інші назви, короткий опис українською.
+- Якщо є форми чи культивари тієї самої рослини, яким бракує батьків, — доповни й їх.
 - «Ціна, грн» і «Кількість» — числа з фото. Не видно чи нерозбірливо — залиш порожньою й напиши про це в «Примітка».
-- Походження, батьків, селекціонера й короткий опис українською — додай, якщо знайдеш.
-${COMMON_RULES}`
+${COMMON_RULES}
+
+${SHOP_RULES}
+
+УЖЕ Є В МАГАЗИНІ:
+${shopList(products)}`
 }
 
 /* ---------- Відповідь ---------- */
@@ -226,6 +266,8 @@ export interface NewPlant {
   habitat: string
   breeder: string
   aliases: string[]
+  /** Походження звичайної версії (для форми) чи виду (для культивару): з відповіді або з картки в магазині */
+  base: Lineage | null
   description: string
   /** У гривнях; null — не вказано */
   price: number | null
@@ -253,8 +295,8 @@ const toNumber = (s?: string) => {
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 
-type Lineage = { origin: PlantOrigin; parents: string[]; habitat: string }
-const lineageText = (l: Lineage) => {
+export type Lineage = { origin: PlantOrigin; parents: string[]; habitat: string }
+export const lineageText = (l: Lineage) => {
   const word = ORIGIN_WORDS[l.origin]
   const rest = l.origin === 'natural' ? l.habitat : l.parents.join(' × ')
   return (word[0].toUpperCase() + word.slice(1)) + (rest ? `: ${rest}` : '')
@@ -341,6 +383,19 @@ function diffField(p: Product, field: ChangeField, f: TaskFields): Diff {
   }
 }
 
+/**
+ * Назва нової рослини за правилами магазину: вид з малої, гібрид і культивар у лапках, форма одним словом.
+ * `parent` — від кого відбір: слова виду в назві лишаються з малої.
+ */
+function shopName(raw: string, origin: PlantOrigin | undefined, parent: string): string {
+  const name = normalizeName(raw)
+  const species = origin === 'cultivar' && parent ? parseForms(parent).base.split(' ').slice(1).filter((w) => /^\p{Ll}/u.test(w)) : []
+  return caseName(name, { mode: origin === 'natural' ? 'natural' : 'quote', species })
+}
+
+const known = (l: Lineage) => l.origin === 'natural' || l.parents.length > 0
+const productLineage = (p: Product): Lineage => ({ origin: p.origin ?? 'hybrid', parents: p.origin === 'natural' ? [] : list(p.parents), habitat: p.origin === 'natural' ? (p.habitat ?? '') : '' })
+
 const sigOf = (text: string) => `${text.length}:${text.slice(0, 400)}`
 
 /** Відповіді (новіші першими) → зміни по рослинах і нові рослини. */
@@ -350,15 +405,20 @@ export function planAnswers(products: Product[], answers: SavedCheck[], dismissa
   const byKey = new Map<string, Product>()
   const byAlias = new Map<string, Product>()
   for (const p of products) if (!byKey.has(nameKey(p.name.uk))) byKey.set(nameKey(p.name.uk), p)
-  for (const p of products) for (const a of list(p.aliases)) if (!byKey.has(nameKey(a))) byAlias.set(nameKey(a), p)
+  // Інші назви в магазині записані без роду («Michella») — знаходимо й «Echeveria Michella»
+  for (const p of products)
+    for (const k of list(p.aliases).flatMap((a) => [nameKey(a), nameKey(`${p.genus ?? ''} ${a}`)])) if (!byKey.has(k) && !byAlias.has(k)) byAlias.set(k, p)
 
   const groups = new Map<string, { product: Product; rows: { id: string; f: TaskFields; applied: string[] }[] }>()
   const plan: ClaudePlan = { plants: [], created: [], related: [], checked: new Set() }
   for (const answer of answers) {
     const f = fieldsOf(answer)
     const applied = answer.applied ?? []
-    const names = [f.name ?? '', f.newName ?? '', ...splitAliases(f.aliases ?? '')].filter(Boolean).map(nameKey)
-    const product = (f.code && byId.get(f.code)) || names.map((k) => byKey.get(k)).find(Boolean) || names.map((k) => byAlias.get(k)).find(Boolean)
+    const own = [f.name ?? '', f.newName ?? ''].filter(Boolean)
+    const genusName = (own[0] ?? '').split(' ')[0]
+    // Інша назва з відповіді може бути назвою картки в магазині; спільна інша назва двох рослин — ще не та сама рослина
+    const names = [...own, ...splitAliases(f.aliases ?? '').flatMap((a) => [a, `${genusName} ${a}`])].map(nameKey)
+    const product = (f.code && byId.get(f.code)) || names.map((k) => byKey.get(k)).find(Boolean) || own.map((n) => byAlias.get(nameKey(n))).find(Boolean)
     if (product) {
       plan.checked.add(product.id)
       const g = groups.get(product.id) ?? { product, rows: [] }
@@ -368,8 +428,17 @@ export function planAnswers(products: Product[], answers: SavedCheck[], dismissa
     }
     // Був код, але товару вже немає (видалили), або за рядком уже створювали рослину — не пропонуємо знову
     if (f.code || applied.includes(CREATED)) continue
-    const name = f.newName || f.name || ''
-    const origin = parseOrigin(f.origin ?? '') ?? undefined
+    const raw = normalizeName(f.newName || f.name || '')
+    const isForm = parseForms(raw).states.some((s) => STATE_TAGS.includes(s))
+    // Форма — завжди мутація від звичайної версії
+    const origin = parseOrigin(f.origin ?? '') ?? (isForm ? 'cultivar' : undefined)
+    const p1 = cell(f, 'p1') || (isForm && origin === 'cultivar' ? withoutStates(raw) : '')
+    const name = shopName(raw, origin, p1)
+    // Батько вже є в магазині — пишемо точно як там
+    const spelled = (n: string) => byKey.get(nameKey(n))?.name.uk ?? normalizeName(n)
+    const isPlain = isForm && nameKey(p1) === nameKey(withoutStates(name))
+    const parent1 = p1 && isPlain ? (byKey.get(nameKey(p1))?.name.uk ?? withoutStates(name)) : p1 && spelled(p1)
+    const told = nextLineage({ origin: 'hybrid', parents: [], habitat: '' }, f, BASE_GROUP)
     const plant: NewPlant = {
       key: `new__${answer.id}`,
       sig: 'new',
@@ -377,10 +446,11 @@ export function planAnswers(products: Product[], answers: SavedCheck[], dismissa
       answerId: answer.id,
       name,
       origin,
-      parents: origin === 'natural' ? [] : [cell(f, 'p1') ?? '', origin === 'cultivar' ? '' : (cell(f, 'p2') ?? '')].filter(Boolean),
-      habitat: origin === 'natural' ? (cell(f, 'habitat') ?? '') : '',
+      parents: origin === 'natural' ? [] : [parent1, origin === 'cultivar' ? '' : spelled(cell(f, 'p2') ?? '')].filter(Boolean),
+      habitat: origin === 'natural' ? normalizeHabitat(cell(f, 'habitat') ?? '') : '',
       breeder: origin === 'natural' ? '' : (cell(f, 'breeder') ?? ''),
       aliases: splitAliases(cell(f, 'aliases') ?? '').filter((a) => nameKey(a) !== nameKey(name)),
+      base: origin === 'cultivar' && known(told) ? { ...told, parents: told.parents.map(spelled) } : null,
       description: cell(f, 'description') ?? '',
       price: toNumber(f.price),
       stock: toNumber(f.stock),
@@ -388,6 +458,16 @@ export function planAnswers(products: Product[], answers: SavedCheck[], dismissa
       note: f.note ?? '',
     }
     ;(f.price || f.stock ? plan.created : plan.related).push(plant)
+  }
+
+  // Від кого форма чи культивар, уже відомо (картка в магазині або інша рослина з відповіді) — доповнюємо його походженням
+  const fresh = new Map([...plan.created, ...plan.related].map((n) => [nameKey(n.name), n]))
+  for (const n of fresh.values()) {
+    if (n.origin !== 'cultivar' || n.base || !n.parents[0]) continue
+    const p = byKey.get(nameKey(n.parents[0]))
+    const other = fresh.get(nameKey(n.parents[0]))
+    const from = p ? productLineage(p) : other?.origin ? { origin: other.origin, parents: other.parents, habitat: other.habitat } : null
+    if (from && known(from)) n.base = from
   }
 
   for (const { product, rows } of groups.values()) {
@@ -460,6 +540,7 @@ export function newProduct(n: NewPlant, draft: NewPlantDraft, used: Set<string>)
       aliases: n.aliases,
       ...(n.origin ? { origin: n.origin } : {}),
       parents: n.parents,
+      base: n.base,
       habitat: n.habitat,
       breeder: n.breeder,
       importedFrom: 'claude',
