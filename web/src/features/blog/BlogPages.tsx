@@ -69,7 +69,6 @@ export function BlogPage() {
   return (
     <div>
       <PageTitle>{t('blog.title')}</PageTitle>
-      <p className="-mt-2 mb-5 max-w-2xl text-sand-700">{t('blog.intro')}</p>
       {/* На телефоні розділи гортаються вбік одним рядком */}
       <div className="-mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" role="group" aria-label={t('blog.categories')}>
         <button type="button" onClick={() => setParams({}, { replace: true, preventScrollReset: true })} className={chip(!cat)} aria-pressed={!cat}>

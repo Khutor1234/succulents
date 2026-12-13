@@ -23,6 +23,7 @@ import {
   useSearchParams,
 } from "react-router";
 import { canGoBack, useHere } from "../../shared/navigation";
+import { GrowingLoader } from "../../shared/desert";
 import { ICON } from "../../shared/icon";
 import { useLang } from "../../i18n";
 import { formatPrice, pick } from "../../lib/format";
@@ -37,6 +38,7 @@ import { PLANT_CATEGORY } from "../../lib/plants";
 import type { Product } from "../../lib/types";
 import { KIND_NOTE, kindsOf, useMarkName } from "../../shared/kinds";
 import { useCategories } from "./categories";
+import { CategoryIcon } from "./CategoryIcon";
 import { ParentsLinks } from "./ParentsLinks";
 import { PlantFilters, TagBadges } from "./PlantFilters";
 import {
@@ -71,7 +73,7 @@ function Status({
   isError: boolean;
 }) {
   const { t } = useTranslation();
-  if (isLoading) return <p className="text-sand-700">{t("loading")}</p>;
+  if (isLoading) return <GrowingLoader />;
   if (isError) return <p className="text-red-700">{t("errors.loading")}</p>;
   return null;
 }
@@ -102,6 +104,12 @@ function DesertIllustration() {
       aria-hidden="true"
       className="w-72 max-w-full"
     >
+      {/* Пальма вдалині (листя гойдається) й алое біля кактуса */}
+      <path d="M34 122c2-14 3-26 3-40" strokeWidth="2.5" />
+      <g className="origin-[37px_82px] animate-sway" strokeWidth="2.5">
+        <path d="M37 82c-6-9-16-9-21 0M37 82c-9-3-16 3-17 12M37 82c6-9 16-9 21 0M37 82c9-3 16 3 17 12M37 82c-1-8-6-13-13-13M37 82c1-8 6-13 13-13" />
+      </g>
+      <path d="M160 132c-8-4-13-10-15-17M160 132c-4-8-5-15-3-22M160 132c4-8 5-15 3-22M160 132c8-4 13-10 15-17" strokeWidth="2.5" />
       <path d="M100 140V46c0-10 12-10 12 0v94" />
       <path d="M112 82h10c6 0 8-4 8-10V58c0-8 10-8 10 0v16c0 12-8 20-18 20h-10" />
       <path d="M100 96H88c-10 0-16-8-16-18V66c0-8 10-8 10 0v10c0 6 2 9 8 9h10" />
@@ -157,9 +165,10 @@ export function CategoryPills() {
           key={c}
           to={`/c/${c}`}
           className={({ isActive }) =>
-            `inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"} ${isVisible(c) ? "" : "outline-2 -outline-offset-2 outline-lavender-400 outline-dashed"}`
+            `inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"} ${isVisible(c) ? "" : "outline-2 -outline-offset-2 outline-lavender-400 outline-dashed"}`
           }
         >
+          <CategoryIcon id={c} name={nameOf(c)} />
           {!isVisible(c) && <EyeOff size={16} strokeWidth={2.25} aria-label={t("product.hidden")} />}
           {nameOf(c)}
         </NavLink>

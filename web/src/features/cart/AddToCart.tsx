@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import type { Product } from '../../lib/types'
 import { Minus, Plus, ShoppingBag, Trash } from 'lucide-react'
 import { track } from '../../lib/monitoring'
+import { ButtonDesert, ButtonOasis } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { Button } from '../../shared/ui'
 import { useCart } from './cartStore'
@@ -48,9 +49,10 @@ export function AddToCart({ product, size = 'md' }: { product: Product; size?: '
 
   if (qty === 0) {
     return (
-      <Button className={`group ${size === 'lg' ? 'px-8' : 'w-full'}`} onClick={addOne}>
-        <ShoppingBag {...ICON} className="group-hover:animate-wiggle" />
-        {t('product.addToCart')}
+      <Button variant="sand" className={`group/buy relative overflow-hidden ${size === 'lg' ? 'min-h-14 min-w-60 px-14 text-lg' : 'min-h-12 w-full'}`} onClick={addOne}>
+        <ButtonDesert />
+        <ShoppingBag {...ICON} className="relative group-hover/buy:animate-wiggle" />
+        <span className="relative">{t('product.addToCart')}</span>
       </Button>
     )
   }
@@ -62,20 +64,23 @@ export function AddToCart({ product, size = 'md' }: { product: Product; size?: '
   }
 
   const step =
-    'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-xl font-bold transition-transform hover:brightness-125 active:scale-90 disabled:cursor-not-allowed disabled:bg-transparent disabled:opacity-35 disabled:active:scale-100'
+    'relative flex h-12 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-700 text-xl font-bold transition-transform hover:brightness-125 active:scale-90 disabled:cursor-not-allowed disabled:bg-transparent disabled:opacity-35 disabled:active:scale-100'
 
   return (
-    <div className={`flex items-center gap-2 ${size === 'lg' ? '' : 'w-full'}`}>
+    <div className={`relative flex min-h-12 items-center gap-2 ${size === 'lg' ? '' : 'w-full'}`}>
       <div
-        className={`flex flex-1 items-center justify-between rounded-xl bg-brand-600 text-sand-50 ${size === 'lg' ? 'min-w-44' : ''}`}
+        className={`flex min-h-12 flex-1 items-center justify-between rounded-xl bg-brand-600 text-sand-50 ${size === 'lg' ? 'min-w-60' : ''}`}
         role="group"
         aria-label={t('cart.quantity')}
       >
         <button className={step} onClick={decrease} aria-label={qty > 1 ? t('cart.decrease') : t('cart.remove')} title={qty > 1 ? undefined : t('cart.remove')}>
           {qty > 1 ? <Minus {...ICON} /> : <Trash {...ICON} />}
         </button>
-        <span key={bump} className="inline-block animate-pop text-center font-bold" aria-live="polite">
-          {t('cart.inCartShort', { count: qty })}
+        <span className="relative flex flex-1 items-center justify-center self-stretch">
+          <ButtonOasis />
+          <span key={bump} className="relative inline-block animate-pop text-center font-bold" aria-live="polite">
+            {t('cart.inCartShort', { count: qty })}
+          </span>
         </span>
         <button
           className={step}

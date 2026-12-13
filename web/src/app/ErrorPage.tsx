@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 import { reportError } from '../lib/monitoring'
-import { SucculentIcon } from '../shared/ui'
+import { DesertScene } from '../shared/desert'
 
 /** Замість технічного «Unexpected Application Error!» — зрозуміла сторінка; сама помилка йде в Sentry. */
 export function ErrorPage() {
@@ -17,9 +17,7 @@ export function ErrorPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-sand-100 p-4">
       <div className="max-w-md rounded-[32px] bg-sand-50 px-6 py-10 text-center">
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-sand-200 text-brand-600">
-          <SucculentIcon className="w-12" />
-        </div>
+        <DesertScene main="palm" />
         <h1 className="mt-5 font-display text-3xl font-extrabold text-brand-600">
           {notFound ? t('errorPage.notFound') : t('errorPage.title')}
         </h1>

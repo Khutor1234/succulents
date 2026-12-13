@@ -13,11 +13,13 @@ import {
 import { imageUrl } from '../firebase/config'
 import { thumbUrl } from '../lib/thumbs'
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'accent' }
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'accent' | 'sand' }
 
 const BUTTON_STYLES = {
   primary: 'bg-brand-600 text-sand-50 hover:bg-brand-700 disabled:bg-sand-300 disabled:text-sand-700',
   accent: 'bg-sunset-600 text-sand-50 hover:bg-sunset-500 disabled:bg-sand-300 disabled:text-sand-700',
+  /** Пісочна з пейзажем (ButtonDesert) — шлях покупки: «У кошик», «Оформити», «Підтвердити» */
+  sand: 'bg-linear-to-b from-dune-100 to-dune-300 text-dune-ink hover:brightness-[1.03] disabled:opacity-60',
   secondary: 'bg-sand-200 text-ink hover:bg-sand-300 disabled:text-sand-700',
 }
 

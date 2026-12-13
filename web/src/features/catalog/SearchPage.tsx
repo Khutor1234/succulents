@@ -1,5 +1,6 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
+import { DesertScene, GrowingLoader } from '../../shared/desert'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { GENERA } from '../../lib/plants'
@@ -83,7 +84,7 @@ export function SearchPage() {
         )}
       </form>
 
-      {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {isLoading && <GrowingLoader />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
 
       {!query && genera.length > 0 && (
@@ -108,7 +109,12 @@ export function SearchPage() {
           <p className="font-bold" aria-live="polite">
             {results.length ? t('search.found', { count: results.length }) : t('search.nothing', { query })}
           </p>
-          {results.length === 0 && <p className="text-sand-700">{t('search.nothingHint')}</p>}
+          {results.length === 0 && (
+            <>
+              <p className="text-sand-700">{t('search.nothingHint')}</p>
+              <DesertScene main="palm" />
+            </>
+          )}
           <ProductGrid products={results} sellerTools={{}} />
         </>
       )}

@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link, useLocation, useParams } from "react-router";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
-import { SucculentIcon } from "../../shared/ui";
+import { OrderTrail } from "../../shared/desert";
 import { CareGuide } from "../account/CareGuide";
 
 export function OrderSuccessPage() {
@@ -18,10 +18,8 @@ export function OrderSuccessPage() {
 
   return (
     <div className="space-y-8">
-      <div className="mx-auto max-w-xl rounded-[32px] bg-sand-50 px-6 py-12 text-center">
-        <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-brand-100 text-brand-600">
-          <SucculentIcon className="w-14" />
-        </div>
+      <div className="mx-auto max-w-xl rounded-[32px] bg-sand-50 px-4 pt-4 pb-12 text-center sm:px-6 sm:pt-6">
+        <OrderTrail step={2} />
         <h1 className="mt-6 font-display text-4xl font-extrabold text-brand-600">
           {t("success.title")}
         </h1>

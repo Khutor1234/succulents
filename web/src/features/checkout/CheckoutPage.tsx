@@ -14,7 +14,8 @@ import { useDeliveryProfile, useSaveDeliveryProfile } from '../account/profile'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { Button, Input, PageTitle, Section } from '../../shared/ui'
+import { ButtonDesert, OrderTrail } from '../../shared/desert'
+import { Button, Input, ProductImage, Section } from '../../shared/ui'
 import { useAuth } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
 import { itemKinds, selectTotal, useCart } from '../cart/cartStore'
@@ -182,126 +183,134 @@ export function CheckoutPage() {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-8 md:grid-cols-[1fr_320px]">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        <div>
-          <PageTitle>{t('checkout.title')}</PageTitle>
-          <CartChanges />
-          {!user && <p className="-mt-3 text-sand-700">{t(filledFromDevice ? 'checkout.filledFromDevice' : 'checkout.guestHint')}</p>}
-        </div>
-
-        <Section title={t('checkout.contacts')} icon={<User {...ICON} />}>
-          <Input label={t('checkout.fullName')} autoComplete="name" {...register('fullName')} error={err(errors.fullName?.message)} />
-          <Input label={t('checkout.phone')} type="tel" autoComplete="tel" placeholder="+380 67 123 45 67" {...register('phone')} error={err(errors.phone?.message)} />
-          {/* Залогіненому email не редагується: замовлення прив'язане до акаунта, і сервер однаково бере email з нього. */}
-          <Input
-            label={t('checkout.email')}
-            type="email"
-            autoComplete="email"
-            readOnly={!!user?.email}
-            className={user?.email ? '[&_input]:cursor-not-allowed [&_input]:bg-sand-200 [&_input]:text-sand-700' : ''}
-            {...register('email')}
-            error={err(errors.email?.message)}
-          />
-        </Section>
-
-        <Section title={t('checkout.delivery')} icon={<Truck {...ICON} />}>
-          <Input label={t('checkout.city')} autoComplete="address-level2" {...register('city')} error={err(errors.city?.message)} />
-          <Input label={t('checkout.warehouse')} placeholder="№ 12" {...register('warehouse')} error={err(errors.warehouse?.message)} />
-          <Input label={t('checkout.comment')} {...register('comment')} />
-          {user && (
-            <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input
-                type="checkbox"
-                checked={rememberProfile}
-                onChange={(e) => setRememberProfile(e.target.checked)}
-                className="h-5 w-5 accent-brand-600"
-              />
-              {t('profile.remember')}
-            </label>
-          )}
-        </Section>
-
-        <Section title={t('checkout.payment')} icon={<CreditCard {...ICON} />}>
-          {/* Єдиний спосіб — передоплата; поле лишається прихованим, щоб формат замовлення не змінювався. */}
-          <input type="hidden" value="card_transfer" {...register('paymentMethod')} />
-          <div className="rounded-xl border-2 border-brand-500 bg-brand-50 px-4 py-3">
-            <p className="font-bold">{t('checkout.prepaymentTitle')}</p>
-            <p className="mt-1 text-sm text-sand-700">{t('checkout.prepaymentText')}</p>
+    <div className="mx-auto max-w-5xl">
+      <OrderTrail step={1} title={t('checkout.title')} />
+      <div className="grid gap-8 md:grid-cols-[1fr_320px]">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+          <div>
+            <CartChanges />
+            {!user && <p className="text-sand-700">{t(filledFromDevice ? 'checkout.filledFromDevice' : 'checkout.guestHint')}</p>}
           </div>
-        </Section>
 
-        {submitError && (
-          <p className="text-red-700">
-            {submitError === 'min'
-              ? t('checkout.errorMinOrder', { amount: formatPrice(MIN_ORDER, lang) })
-              : submitError === 'changed'
-                ? t('checkout.errorCartChanged')
-                : t('checkout.error')}
-          </p>
-        )}
-        <Button type="submit" disabled={isSubmitting} className="w-full">
-          {isSubmitting ? t('checkout.submitting') : t('checkout.submit')}
-        </Button>
-      </form>
-
-      <aside className="h-fit rounded-3xl bg-brand-600 p-5 text-sand-100 md:sticky md:top-32">
-        <ul className="space-y-2 text-sm">
-          {items.map((i) => (
-            <li key={i.productId} className="flex justify-between gap-2">
-              <span>
-                {markName(pick(i.name, lang), itemKinds(i))} × {i.qty}
-              </span>
-              <span className="shrink-0">{formatPrice(i.price * i.qty, lang)}</span>
-            </li>
-          ))}
-        </ul>
-        {bonusUsed > 0 && (
-          <div className="mt-4 space-y-1 border-t border-brand-500 pt-4 text-sm">
-            <p className="flex justify-between">
-              <span>{t('cart.total')}</span>
-              <span>{formatPrice(subtotal, lang)}</span>
-            </p>
-            <p className="flex justify-between text-sand-300">
-              <span>{t('bonus.discount')}</span>
-              <span>−{formatPrice(bonusUsed, lang)}</span>
-            </p>
-          </div>
-        )}
-        <p className="mt-4 flex items-baseline justify-between border-t border-brand-500 pt-4 font-bold text-sand-50">
-          <span>{t('bonus.toPay')}</span>
-          <span className="font-display text-2xl font-extrabold">{formatPrice(toPay, lang)}</span>
-        </p>
-
-        {user && balance > 0 && (
-          <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-brand-700 px-3 py-2.5">
-            <input
-              type="checkbox"
-              checked={applyBonuses}
-              onChange={(e) => setApplyBonuses(e.target.checked)}
-              className="h-5 w-5 accent-sunset-500"
+          <Section title={t('checkout.contacts')} icon={<User {...ICON} />}>
+            <Input label={t('checkout.fullName')} autoComplete="name" {...register('fullName')} error={err(errors.fullName?.message)} />
+            <Input label={t('checkout.phone')} type="tel" autoComplete="tel" placeholder="+380 67 123 45 67" {...register('phone')} error={err(errors.phone?.message)} />
+            {/* Залогіненому email не редагується: замовлення прив'язане до акаунта, і сервер однаково бере email з нього. */}
+            <Input
+              label={t('checkout.email')}
+              type="email"
+              autoComplete="email"
+              readOnly={!!user?.email}
+              className={user?.email ? '[&_input]:cursor-not-allowed [&_input]:bg-sand-200 [&_input]:text-sand-700' : ''}
+              {...register('email')}
+              error={err(errors.email?.message)}
             />
-            <span>
-              <span className="block font-bold text-sand-50">
-                {t('bonus.useBalance', { amount: formatPrice(Math.min(balance, subtotal), lang) })}
-              </span>
-              <span className="text-xs">{t('bonus.available', { amount: formatPrice(balance, lang) })}</span>
-            </span>
-          </label>
-        )}
-        <p className="mt-4 rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-ink">
-          {user ? (
-            t('bonus.willEarn', { amount: formatPrice(willEarn, lang) })
-          ) : (
-            <>
-              {t('bonus.guestHint', { amount: formatPrice(willEarn, lang) })}{' '}
-              <Link to="/login" className="font-bold text-brand-600 underline">
-                {t('bonus.signIn')}
-              </Link>
-            </>
+          </Section>
+
+          <Section title={t('checkout.delivery')} icon={<Truck {...ICON} />}>
+            <Input label={t('checkout.city')} autoComplete="address-level2" {...register('city')} error={err(errors.city?.message)} />
+            <Input label={t('checkout.warehouse')} placeholder="№ 12" {...register('warehouse')} error={err(errors.warehouse?.message)} />
+            <Input label={t('checkout.comment')} {...register('comment')} />
+            {user && (
+              <label className="flex min-h-11 cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={rememberProfile}
+                  onChange={(e) => setRememberProfile(e.target.checked)}
+                  className="h-5 w-5 accent-brand-600"
+                />
+                {t('profile.remember')}
+              </label>
+            )}
+          </Section>
+
+          <Section title={t('checkout.payment')} icon={<CreditCard {...ICON} />}>
+            {/* Єдиний спосіб — передоплата; поле лишається прихованим, щоб формат замовлення не змінювався. */}
+            <input type="hidden" value="card_transfer" {...register('paymentMethod')} />
+            <div className="rounded-xl border-2 border-brand-500 bg-brand-50 px-4 py-3">
+              <p className="font-bold">{t('checkout.prepaymentTitle')}</p>
+              <p className="mt-1 text-sm text-sand-700">{t('checkout.prepaymentText')}</p>
+            </div>
+          </Section>
+
+          {submitError && (
+            <p className="text-red-700">
+              {submitError === 'min'
+                ? t('checkout.errorMinOrder', { amount: formatPrice(MIN_ORDER, lang) })
+                : submitError === 'changed'
+                  ? t('checkout.errorCartChanged')
+                  : t('checkout.error')}
+            </p>
           )}
-        </p>
-      </aside>
+          <Button type="submit" variant="sand" disabled={isSubmitting} className="group/buy relative min-h-14 w-full overflow-hidden px-12 text-lg">
+            <ButtonDesert />
+            <span className="relative">{isSubmitting ? t('checkout.submitting') : t('checkout.submit')}</span>
+          </Button>
+        </form>
+
+        <aside className="h-fit overflow-hidden rounded-3xl bg-brand-600 text-sand-100 md:sticky md:top-32">
+          <div className="p-5">
+            <ul className="space-y-2 text-sm">
+              {items.map((i) => (
+                <li key={i.productId} className="flex items-center gap-3">
+                  <span className="w-12 shrink-0">
+                    <ProductImage src={i.image} alt="" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {markName(pick(i.name, lang), itemKinds(i))} × {i.qty}
+                  </span>
+                  <span className="shrink-0">{formatPrice(i.price * i.qty, lang)}</span>
+                </li>
+              ))}
+            </ul>
+            {bonusUsed > 0 && (
+              <div className="mt-4 space-y-1 border-t border-brand-500 pt-4 text-sm">
+                <p className="flex justify-between">
+                  <span>{t('cart.total')}</span>
+                  <span>{formatPrice(subtotal, lang)}</span>
+                </p>
+                <p className="flex justify-between text-sand-300">
+                  <span>{t('bonus.discount')}</span>
+                  <span>−{formatPrice(bonusUsed, lang)}</span>
+                </p>
+              </div>
+            )}
+            <p className="mt-4 flex items-baseline justify-between border-t border-brand-500 pt-4 font-bold text-sand-50">
+              <span>{t('bonus.toPay')}</span>
+              <span className="font-display text-2xl font-extrabold">{formatPrice(toPay, lang)}</span>
+            </p>
+
+            {user && balance > 0 && (
+              <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-brand-700 px-3 py-2.5">
+                <input
+                  type="checkbox"
+                  checked={applyBonuses}
+                  onChange={(e) => setApplyBonuses(e.target.checked)}
+                  className="h-5 w-5 accent-sunset-500"
+                />
+                <span>
+                  <span className="block font-bold text-sand-50">
+                    {t('bonus.useBalance', { amount: formatPrice(Math.min(balance, subtotal), lang) })}
+                  </span>
+                  <span className="text-xs">{t('bonus.available', { amount: formatPrice(balance, lang) })}</span>
+                </span>
+              </label>
+            )}
+            <p className="mt-4 rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-ink">
+              {user ? (
+                t('bonus.willEarn', { amount: formatPrice(willEarn, lang) })
+              ) : (
+                <>
+                  {t('bonus.guestHint', { amount: formatPrice(willEarn, lang) })}{' '}
+                  <Link to="/login" className="font-bold text-brand-600 underline">
+                    {t('bonus.signIn')}
+                  </Link>
+                </>
+              )}
+            </p>
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }

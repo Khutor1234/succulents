@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
-import { Heart } from 'lucide-react'
+import { DesertScene, GrowingLoader } from '../../shared/desert'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { db } from '../../firebase/config'
@@ -48,7 +48,7 @@ export function FavoritesPage() {
       <PageTitle>{t('favorites.title')}</PageTitle>
       {ids.length === 0 ? (
         <div className="rounded-3xl border-2 border-dashed border-sand-300 px-6 py-10 text-center">
-          <Heart size={40} strokeWidth={1.75} className="mx-auto text-sunset-500" aria-hidden />
+          <DesertScene main="barrel" />
           <p className="mt-4 font-bold">{t('favorites.empty')}</p>
           <p className="mx-auto mt-1 max-w-md text-sand-700">{t('favorites.emptyHint')}</p>
           <Link to="/c/plants" className="mt-6 inline-block rounded-xl bg-brand-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-brand-700">
@@ -57,7 +57,7 @@ export function FavoritesPage() {
         </div>
       ) : (
         <>
-          {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+          {isLoading && <GrowingLoader />}
           {isError && <p className="text-red-700">{t('errors.loading')}</p>}
           {data && (
             <p className="-mt-2 mb-4 text-sand-700">
