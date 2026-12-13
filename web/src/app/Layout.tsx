@@ -13,10 +13,11 @@ import { formatPrice } from '../lib/format'
 import { ICON } from '../shared/icon'
 import { openSearchKeyboard, searchHref } from '../shared/navigation'
 import { BottomNav } from './BottomNav'
+import { Footer } from './Footer'
+import { Logo } from './Logo'
 import { useTheme } from './theme'
 import { BookOpen, ChevronRight, Construction, Heart, LayoutGrid, LogIn, LogOut, Menu, Moon, Package, Search, ShieldCheck, ShoppingBag, Sun, User, X } from 'lucide-react'
 
-const YEAR = new Date().getFullYear()
 /** Плашка «у розробці» над шапкою. Прибрати — VITE_UNDER_CONSTRUCTION=false у web/.env.production і опублікувати. */
 const UNDER_CONSTRUCTION = import.meta.env.VITE_UNDER_CONSTRUCTION === 'true'
 // Без display: кожна кнопка сама каже, коли її видно (inline-flex — завжди, hidden md:inline-flex — лише на комп’ютері)
@@ -52,41 +53,6 @@ function useElementHeight<T extends HTMLElement>() {
     return () => observer.disconnect()
   }, [el])
   return [setEl, height] as const
-}
-
-/**
- * Мінімалістична ехеверія згори — лише тонкі лінії: вісім зовнішніх листків, п'ять внутрішніх і серединка.
- * Внутрішні листки зафарбовані кольором фону (`bg`), щоб перекривати лінії зовнішніх — без зайвих перетинів.
- */
-function EcheveriaIcon({ className = '', bg = 'fill-sand-100' }: { className?: string; bg?: string }) {
-  const leaf = (length: number, width: number) =>
-    `M0 0C${-width} ${-length * 0.35} ${-width * 0.75} ${-length * 0.8} 0 ${-length}C${width * 0.75} ${-length * 0.8} ${width} ${-length * 0.35} 0 0Z`
-  return (
-    <svg viewBox="0 0 32 32" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true" className={className}>
-      <g transform="translate(16 16)" className={bg}>
-        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
-          <path key={a} d={leaf(14, 5.5)} transform={`rotate(${a + 22.5})`} />
-        ))}
-        {[0, 72, 144, 216, 288].map((a) => (
-          <path key={a} d={leaf(9, 4.5)} transform={`rotate(${a})`} />
-        ))}
-        <circle r="1.4" fill="currentColor" stroke="none" />
-      </g>
-    </svg>
-  )
-}
-
-function Logo({ className = '', bg }: { className?: string; bg?: string }) {
-  const { t } = useTranslation()
-  return (
-    <span className={`inline-flex items-center gap-1.5 font-display font-extrabold lowercase ${className}`}>
-      <span>
-        {t('brand')}
-        <span className="text-sunset-500">.</span>
-      </span>
-      <EcheveriaIcon bg={bg} className="h-[1.2em] w-[1.2em] shrink-0" />
-    </span>
-  )
 }
 
 /** Меню на телефоні: великі кнопки на всі розділи, вхід і вихід. */
@@ -284,29 +250,7 @@ export function Layout() {
       <BottomNav />
       {/* Нова сторінка відкривається зверху; «Назад» повертає туди, де людина була */}
       <ScrollRestoration />
-      <footer className="bg-ink text-sand-300 dark:bg-sand-50 dark:text-sand-700">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-9 text-sm">
-          <Logo className="text-xl text-sand-100 dark:text-ink" bg="fill-ink dark:fill-sand-50" />
-          <span>{t('footer.delivery')}</span>
-          <Link to="/blog" className="font-bold text-sand-100 hover:underline dark:text-ink">
-            {t('blog.title')}
-          </Link>
-          <a
-            href="https://www.instagram.com/succulent__vibes/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 font-bold text-sand-100 hover:underline dark:text-ink"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden>
-              <rect x="2" y="2" width="20" height="20" rx="5" />
-              <circle cx="12" cy="12" r="4" />
-              <circle cx="17.5" cy="6.5" r="0.5" fill="currentColor" />
-            </svg>
-            {t('footer.instagram')}
-          </a>
-          <span className="ml-auto">© {YEAR}</span>
-        </div>
-      </footer>
+      <Footer />
     </div>
   )
 }

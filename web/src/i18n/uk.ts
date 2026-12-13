@@ -16,8 +16,11 @@ export const uk = {
     allProductsShort: 'Усі рослини',
   },
   footer: {
-    instagram: 'Наші рослинки в Instagram',
-    delivery: 'Доставка Новою Поштою по всій Україні · Замовлення від 500 грн · Оплата перед відправкою' },
+    instagram: 'Наші рослинки в\u00a0Instagram',
+    delivery: 'Новою Поштою по всій Україні',
+    minOrder: 'Замовлення від 500 грн',
+    payment: 'Оплата перед відправкою',
+  },
   product: {
     addToCart: 'У кошик',
     // Дописується до назви живця в дужках: «Echeveria 'Lola' (живець)»
