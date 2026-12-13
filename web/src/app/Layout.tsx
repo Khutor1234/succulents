@@ -18,7 +18,7 @@ import { Logo } from './Logo'
 import { useTheme } from './theme'
 import { BookOpen, ChevronRight, Construction, Heart, LayoutGrid, LogIn, LogOut, Menu, Moon, Package, Search, ShieldCheck, ShoppingBag, Sun, User, X } from 'lucide-react'
 
-/** Плашка «у розробці» над шапкою. Прибрати — VITE_UNDER_CONSTRUCTION=false у web/.env.production і опублікувати. */
+/** Плашка «у розробці» над шапкою, зараз вимкнена. Повернути — VITE_UNDER_CONSTRUCTION=true у web/.env.production і опублікувати. */
 const UNDER_CONSTRUCTION = import.meta.env.VITE_UNDER_CONSTRUCTION === 'true'
 // Без display: кожна кнопка сама каже, коли її видно (inline-flex — завжди, hidden md:inline-flex — лише на комп’ютері)
 const NAV_BTN = 'min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 font-medium transition-colors'

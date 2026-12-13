@@ -1,4 +1,4 @@
-import { Ban, Check, CheckSquare, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Pencil, Pin, Plus, Power, PowerOff, Scissors, Tag, Trash2 } from 'lucide-react'
+import { Ban, Check, CheckSquare, ChevronLeft, ChevronRight, Copy, Eye, EyeOff, Pencil, Plus, Power, PowerOff, Scissors, Tag, Trash2 } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -6,6 +6,7 @@ import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { KIND_TAGS, PLANT_CATEGORY, type KindTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
+import { PinButton } from '../../shared/PinButton'
 import { ProductImage, SmallImage } from '../../shared/ui'
 import { KIND_BG, KIND_HOVER, KIND_ICONS, KIND_ON, PHOTO_FIELD, kindsOf, useMarkName } from '../../shared/kinds'
 import { useHere } from '../../shared/navigation'
@@ -406,33 +407,17 @@ export function SellerStock({ product, compact = false }: { product: Product; co
 
 /** Шпилька «на головну»: позначена — зелена й зафарбована. */
 export function HomePin({ product, name, className = '', compact = false }: { product: Product; name: string; className?: string; compact?: boolean }) {
-  const { t } = useTranslation()
   const toggle = useToggleOnHome()
   const on = !!product.onHome
-  const label = t(on ? 'admin.onHomeRemove' : 'admin.onHomeAdd', { name })
   return (
-    <button
-      type="button"
-      onClick={(e) => {
-        // Кнопка лежить на фото-посиланні — не відкриваємо товар
-        e.preventDefault()
-        e.stopPropagation()
-        toggle.mutate({ id: product.id, onHome: !on })
-      }}
-      disabled={toggle.isPending}
-      aria-pressed={on}
-      aria-label={label}
-      title={label}
-      className={
-        compact
-          ? `${iconBtn(true)} ${on ? 'border-brand-600 bg-brand-600 text-sand-50 hover:bg-brand-700' : 'border-sand-300 text-sand-700 hover:border-brand-600'} ${className}`
-          : `flex h-10 w-10 items-center justify-center rounded-full shadow-sm transition-transform hover:scale-110 active:scale-95 disabled:opacity-60 ${
-              on ? 'bg-brand-600 text-sand-50' : 'bg-sand-50/95 text-ink'
-            } ${className}`
-      }
-    >
-      <Pin size={18} strokeWidth={2.25} fill={on ? 'currentColor' : 'none'} aria-hidden />
-    </button>
+    <PinButton
+      on={on}
+      name={name}
+      onToggle={() => toggle.mutate({ id: product.id, onHome: !on })}
+      pending={toggle.isPending}
+      rowClass={compact ? iconBtn(true) : undefined}
+      className={className}
+    />
   )
 }
 

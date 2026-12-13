@@ -1,7 +1,10 @@
 import { ArticleGrid } from './ArticleCards'
-import { ARTICLES } from './articles'
+import { homeArticles, usePinnedArticles } from './pins'
 
-/** Три свіжі статті на головній. Окремий модуль — тексти статей вантажаться вже після основного вмісту сторінки. */
+/** Три статті на головній: закріплені шпилькою, решта — найсвіжіші. Окремий модуль — тексти статей вантажаться вже після основного вмісту сторінки. */
 export default function HomeArticles() {
-  return <ArticleGrid articles={ARTICLES.slice(0, 3)} />
+  const { data, isLoading } = usePinnedArticles()
+  // Чекаємо на закріплені, щоб картки не мінялись на очах
+  if (isLoading) return null
+  return <ArticleGrid articles={homeArticles(data ?? [])} />
 }

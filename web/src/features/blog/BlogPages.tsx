@@ -6,7 +6,7 @@ import { ICON } from '../../shared/icon'
 import { ImageCropper } from '../../shared/ImageCropper'
 import { PageTitle } from '../../shared/ui'
 import { ARTICLES, BLOG_CATEGORIES, categoryLabel, findArticle, SOIL_RECIPES, type Article, type BlogCategory, type Block } from './articles'
-import { ArticleGrid, Cover } from './ArticleCards'
+import { ArticleGrid, ArticlePin, Cover } from './ArticleCards'
 import { ArticleExamples } from './ArticleExamples'
 import { ArticlePhotos } from './ArticlePhotos'
 import { useAuth } from '../auth/authStore'
@@ -220,7 +220,10 @@ export function ArticlePage() {
         {t('blog.title')}
       </Link>
       <article className="mx-auto mt-5 max-w-2xl">
-        <Cover icon={article.icon} big cover={covers?.get(article.slug)} />
+        <div className="relative">
+          <Cover icon={article.icon} big cover={covers?.get(article.slug)} />
+          <ArticlePin article={article} />
+        </div>
         {isSeller && <CoverEditor slug={article.slug} hasCover={!!covers?.get(article.slug)} />}
         <Link
           to={`/blog?cat=${article.category}`}

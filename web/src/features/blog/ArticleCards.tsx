@@ -19,8 +19,11 @@ import {
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { imageUrl } from '../../firebase/config'
-import { categoryLabel, type Article, type ArticleIcon } from './articles'
+import { PinButton } from '../../shared/PinButton'
+import { useAuth } from '../auth/authStore'
+import { categoryLabel, findArticle, type Article, type ArticleIcon } from './articles'
 import { useArticleCovers } from './covers'
+import { HOME_ARTICLES, usePinnedArticles, useTogglePinnedArticle } from './pins'
 
 // Картки статей окремо від сторінки статті: головна показує їх, не завантажуючи важкі ілюстрації.
 
@@ -67,6 +70,27 @@ export function Cover({ icon, big, cover }: { icon: ArticleIcon; big?: boolean; 
 }
 
 
+/** Продавцю на заставці статті — шпилька «закріпити на головній», як у рослин. Закріпити можна щонайбільше HOME_ARTICLES. */
+export function ArticlePin({ article }: { article: Article }) {
+  const { t } = useTranslation()
+  const isSeller = useAuth((s) => s.role === 'seller')
+  const { data: pinned } = usePinnedArticles()
+  const toggle = useTogglePinnedArticle()
+  if (!isSeller || !pinned) return null
+  const on = pinned.includes(article.slug)
+  const names = pinned.map((slug) => `«${findArticle(slug)?.title}»`).join(', ')
+  return (
+    <PinButton
+      on={on}
+      name={article.title}
+      onToggle={() => toggle.mutate({ slug: article.slug, on: !on })}
+      pending={toggle.isPending}
+      full={pinned.length >= HOME_ARTICLES ? t('blog.pinsFull', { count: pinned.length, names }) : undefined}
+      className="absolute top-2 right-2"
+    />
+  )
+}
+
 /** Картка статті — у списку блогу й на головній. */
 export function ArticleCard({ article }: { article: Article }) {
   const { t } = useTranslation()
@@ -76,7 +100,10 @@ export function ArticleCard({ article }: { article: Article }) {
       to={`/blog/${article.slug}`}
       className="group flex flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-sand-300 hover:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.25)]"
     >
-      <Cover icon={article.icon} cover={covers?.get(article.slug)} />
+      <div className="relative">
+        <Cover icon={article.icon} cover={covers?.get(article.slug)} />
+        <ArticlePin article={article} />
+      </div>
       <div className="mx-1.5 mt-3 flex flex-1 flex-col">
         <p className="mb-1 text-xs font-bold tracking-wider text-sunset-600 uppercase">{categoryLabel(article.category)}</p>
         <h3 className="font-display text-lg leading-snug font-extrabold group-hover:text-brand-600">{article.title}</h3>
