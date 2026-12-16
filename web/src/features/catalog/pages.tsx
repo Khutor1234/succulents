@@ -184,10 +184,12 @@ function BonusPromo({ compact = false }: { compact?: boolean }) {
   const lang = useLang();
   const user = useAuth((s) => s.user);
   const isSeller = useAuth((s) => s.role === "seller");
+  const authLoading = useAuth((s) => s.loading);
   const { balance } = useBonusBalance();
 
-  // Продавець не купує — бонусна програма йому ні до чого
-  if (isSeller) return null;
+  // Продавець не купує — бонусна програма йому ні до чого. Поки не відомо, хто зайшов, — нічого не показуємо,
+  // інакше на мить блимає гостьове «100 грн бонусів за реєстрацію» (прохання власниці 16.12.2026)
+  if (isSeller || authLoading) return null;
 
   // Компактна смужка — для сторінок категорій, щоб не відсувати товари вниз.
   if (compact) {

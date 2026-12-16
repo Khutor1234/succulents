@@ -182,7 +182,10 @@ function BonusHint({ subtotal }: { subtotal: number }) {
   const { t } = useTranslation()
   const lang = useLang()
   const user = useAuth((s) => s.user)
+  const authLoading = useAuth((s) => s.loading)
   const earn = formatPrice(Math.floor(subtotal * BONUS_RATE), lang)
+  // Поки не відомо, хто зайшов, — не блимаємо гостьовим «100 грн за реєстрацію»
+  if (authLoading) return null
 
   return (
     <Link

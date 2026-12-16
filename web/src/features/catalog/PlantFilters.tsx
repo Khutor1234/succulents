@@ -31,14 +31,26 @@ function Count({ n = 0, on }: { n?: number; on: boolean }) {
   )
 }
 
+interface Group {
+  key: string
+  icon: typeof Sprout
+  label: string
+  /** Вибране значення для показу на кнопці групи ('' — нічого не вибрано) */
+  value: string
+  italic?: boolean
+  options: { id: string; label: string; count?: number; dot?: string }[]
+  selected: string
+  pick: (id: string) => void
+}
+
 /**
- * Фільтри за видом і особливістю. Згорнуті за замовчуванням (видів може бути багато) — зверху кнопка
- * «Фільтри» з кількістю вибраних і підсумком («Echeveria · Variegata»); натиснув — панель розгортається.
- * Показує лише ті види, які реально є серед товарів категорії, з кількістю.
+ * Фільтри — компактно (прохання власниці 16.12.2026): один ряд кнопок-груп («Рід», «Особливості», «Походження»,
+ * «Ареал», «Селекціонер»); значення групи видно, лише коли її відкрити (відкрита одна група за раз). На кнопці
+ * групи з вибором — саме значення («Echeveria»). Показує лише ті варіанти, які реально є серед товарів категорії, з кількістю.
  */
 export function PlantFilters({ products, filters, category }: { products: Product[]; filters: Filters; category: string }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState('')
 
   // Варіанти — з усіх товарів категорії, а кількість — з урахуванням інших вибраних фільтрів:
   // вибрали Aeonium — біля Variegata стоїть, скільки саме варієгатних еоніумів.
@@ -64,156 +76,88 @@ export function PlantFilters({ products, filters, category }: { products: Produc
   // навіть якщо зараз таких товарів немає.
   const tags = tagsFor(category)
 
-  if (genera.length === 0 && tags.length === 0 && !hasOrigins && breeders.length === 0 && habitats.length === 0) return null
+  const groups: Group[] = []
+  if (genera.length > 0)
+    groups.push({
+      key: 'genus', icon: Sprout, label: t('catalog.genus'), value: filters.genus, italic: true,
+      options: genera.map((g) => ({ id: g, label: g, count: genusCounts.get(g) })),
+      selected: filters.genus, pick: filters.setGenus,
+    })
+  if (tags.length > 0)
+    groups.push({
+      key: 'tag', icon: Sparkles, label: t('catalog.filterTags'), value: filters.tag ? t(`tags.${filters.tag}`) : '',
+      options: tags.map((tag) => ({ id: tag, label: t(`tags.${tag}`), count: tagCounts.get(tag), dot: TAG_DOTS[tag] })),
+      selected: filters.tag,
+      // Особливість — перемикач: setTag того самого тегу знімає його
+      pick: (id) => (id ? id !== filters.tag && filters.setTag(id as PlantTag) : filters.tag && filters.setTag(filters.tag)),
+    })
+  if (hasOrigins)
+    groups.push({
+      key: 'origin', icon: Leaf, label: t('catalog.origin'), value: filters.origin ? t(`admin.fields.origins.${filters.origin}`) : '',
+      options: ORIGINS.map((o) => ({ id: o, label: t(`admin.fields.origins.${o}`), count: originCounts.get(o) })),
+      selected: filters.origin, pick: (id) => filters.setOrigin(id as typeof filters.origin),
+    })
+  if (habitats.length > 0)
+    groups.push({
+      key: 'habitat', icon: Globe2, label: t('catalog.habitat'), value: filters.habitat,
+      options: habitats.map((h) => ({ id: h, label: h, count: habitatCounts.get(h) })),
+      selected: filters.habitat, pick: filters.setHabitat,
+    })
+  if (breeders.length > 0)
+    groups.push({
+      key: 'breeder', icon: Award, label: t('search.breeder'), value: filters.breeder,
+      options: breeders.map((b) => ({ id: b, label: b, count: breederCounts.get(b) })),
+      selected: filters.breeder, pick: filters.setBreeder,
+    })
 
-  const summary = [filters.genus, filters.tag && t(`tags.${filters.tag}`), filters.origin && t(`admin.fields.origins.${filters.origin}`), filters.habitat, filters.breeder]
-    .filter(Boolean)
-    .join(' · ')
+  if (groups.length === 0) return null
+  const current = groups.find((g) => g.key === open)
 
   return (
-    <div className="rounded-3xl border-2 border-sand-200 bg-sand-50/60">
-      <button
-        type="button"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-controls="plant-filters"
-        className="flex min-h-12 w-full items-center gap-3 rounded-3xl px-4 py-2.5 text-left font-bold transition-colors hover:bg-sand-200/60"
-      >
-        <SlidersHorizontal {...ICON} className="text-brand-600" />
-        {t('catalog.filters')}
-        {filters.activeCount > 0 && (
-          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs text-sand-50">
-            {filters.activeCount}
-          </span>
-        )}
-        {summary && <span className="min-w-0 truncate text-sm font-medium text-sand-700 italic">{summary}</span>}
-        <ChevronDown {...ICON} className={`ml-auto shrink-0 text-brand-600 transition-transform duration-300 ${open ? 'rotate-180' : ''}`} />
-      </button>
-
-      {/* Плавне розгортання: висота анімується через grid-rows 0fr → 1fr */}
-      <div
-        id="plant-filters"
-        className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
-      >
-        <div className="overflow-hidden" inert={!open}>
-          <div className="space-y-3 px-4 pt-1 pb-4">
-      {genera.length > 0 && (
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-sand-700">
-            <Sprout size={16} strokeWidth={2.25} aria-hidden />
-            {t('catalog.genus')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => filters.setGenus('')} className={`${chip(!filters.genus)} pr-4`} aria-pressed={!filters.genus}>
-              {t('catalog.allGenera')}
+    <div>
+      {/* Телефон: один ряд, що гортається пальцем убік; ширше — переноситься */}
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+        <SlidersHorizontal {...ICON} className="my-auto shrink-0 text-brand-600" aria-label={t('catalog.filters')} />
+        {groups.map((g) => {
+          const isOpen = open === g.key
+          const Icon = g.icon
+          return (
+            <button
+              key={g.key}
+              type="button"
+              onClick={() => setOpen(isOpen ? '' : g.key)}
+              aria-expanded={isOpen}
+              className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold whitespace-nowrap transition-colors ${
+                g.value ? 'border-brand-600 bg-brand-600 text-sand-50' : isOpen ? 'border-brand-500 bg-sand-50' : 'border-sand-200 bg-sand-50 hover:border-brand-500'
+              }`}
+            >
+              <Icon size={16} strokeWidth={2.25} aria-hidden />
+              <span className={g.value && g.italic ? 'italic' : ''}>{g.value || g.label}</span>
+              <ChevronDown size={16} strokeWidth={2.25} aria-hidden className={`transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
             </button>
-            {genera.map((g) => {
-              const on = filters.genus === g
-              return (
-                <button key={g} onClick={() => filters.setGenus(g)} className={`${chip(on)} ${dim(on, genusCounts.get(g))}`} aria-pressed={on}>
-                  {/* Латинські назви родів — курсивом, як прийнято в ботаніці */}
-                  <span className="italic">{g}</span>
-                  <Count n={genusCounts.get(g)} on={on} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {tags.length > 0 && (
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-sand-700">
-            <Sparkles size={16} strokeWidth={2.25} aria-hidden />
-            {t('catalog.filterTags')}
-          </p>
-          {/* Особливість — лише одна (як перемикач): вибір іншої замінює попередню */}
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => filters.tag && filters.setTag(filters.tag)} className={`${chip(!filters.tag)} pr-4`} aria-pressed={!filters.tag}>
-              {t('catalog.allGenera')}
-            </button>
-            {tags.map((tag) => {
-              const on = filters.tag === tag
-              return (
-                <button key={tag} onClick={() => filters.setTag(tag)} className={`${chip(on)} ${dim(on, tagCounts.get(tag))}`} aria-pressed={on}>
-                  {/* Кружечок того ж кольору, що й бейдж тегу на картці товару — так легше зв'язати фільтр із карткою */}
-                  <span className={`h-2.5 w-2.5 rounded-full ${TAG_DOTS[tag]} ${on ? 'ring-2 ring-sand-50' : ''}`} aria-hidden="true" />
-                  {t(`tags.${tag}`)}
-                  <Count n={tagCounts.get(tag)} on={on} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {hasOrigins && (
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-sand-700">
-            <Leaf size={16} strokeWidth={2.25} aria-hidden />
-            {t('catalog.origin')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => filters.setOrigin('')} className={`${chip(!filters.origin)} pr-4`} aria-pressed={!filters.origin}>
-              {t('catalog.allGenera')}
-            </button>
-            {ORIGINS.map((o) => {
-              const on = filters.origin === o
-              return (
-                <button key={o} onClick={() => filters.setOrigin(o)} className={`${chip(on)} ${dim(on, originCounts.get(o))}`} aria-pressed={on}>
-                  {t(`admin.fields.origins.${o}`)}
-                  <Count n={originCounts.get(o)} on={on} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {habitats.length > 0 && (
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-sand-700">
-            <Globe2 size={16} strokeWidth={2.25} aria-hidden />
-            {t('catalog.habitat')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => filters.setHabitat('')} className={`${chip(!filters.habitat)} pr-4`} aria-pressed={!filters.habitat}>
-              {t('catalog.allGenera')}
-            </button>
-            {habitats.map((h) => {
-              const on = filters.habitat === h
-              return (
-                <button key={h} onClick={() => filters.setHabitat(h)} className={`${chip(on)} ${dim(on, habitatCounts.get(h))}`} aria-pressed={on}>
-                  {h}
-                  <Count n={habitatCounts.get(h)} on={on} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-      {breeders.length > 0 && (
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-sm font-bold text-sand-700">
-            <Award size={16} strokeWidth={2.25} aria-hidden />
-            {t('search.breeder')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={() => filters.setBreeder('')} className={`${chip(!filters.breeder)} pr-4`} aria-pressed={!filters.breeder}>
-              {t('catalog.allGenera')}
-            </button>
-            {breeders.map((b) => {
-              const on = filters.breeder === b
-              return (
-                <button key={b} onClick={() => filters.setBreeder(b)} className={`${chip(on)} ${dim(on, breederCounts.get(b))}`} aria-pressed={on}>
-                  {b}
-                  <Count n={breederCounts.get(b)} on={on} />
-                </button>
-              )
-            })}
-          </div>
-        </div>
-      )}
-          </div>
-        </div>
+          )
+        })}
       </div>
+
+      {current && (
+        <div className="mt-3 flex animate-page-in flex-wrap gap-2 rounded-3xl border-2 border-sand-200 bg-sand-50/60 p-3">
+          <button onClick={() => { current.pick(''); setOpen('') }} className={`${chip(!current.selected)} pr-4`} aria-pressed={!current.selected}>
+            {t('catalog.allGenera')}
+          </button>
+          {current.options.map((o) => {
+            const on = current.selected === o.id
+            return (
+              <button key={o.id} onClick={() => { current.pick(o.id); setOpen('') }} className={`${chip(on)} ${dim(on, o.count)}`} aria-pressed={on}>
+                {/* Кружечок того ж кольору, що й бейдж тегу на картці товару */}
+                {o.dot && <span className={`h-2.5 w-2.5 rounded-full ${o.dot} ${on ? 'ring-2 ring-sand-50' : ''}`} aria-hidden="true" />}
+                {/* Латинські назви родів — курсивом, як прийнято в ботаніці */}
+                <span className={current.italic ? 'italic' : ''}>{o.label}</span>
+                <Count n={o.count} on={on} />
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
