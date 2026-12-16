@@ -153,8 +153,8 @@ function DesertIllustration() {
 
 // Лише показані категорії — і продавцю теж: приховані видно тільки в адмінці «Товари → Категорії» (прохання власниці 16.12.2026)
 export function CategoryPills() {
-  const { visible: shown, nameOf, single } = useCategories();
-  if (single) return null;
+  const { visible: shown, nameOf, single, known } = useCategories();
+  if (single || !known) return null;
   return (
     // Телефон: один рядок, що гортається пальцем убік (не три рядки кнопок над товарами); ширше — переноситься
     <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">

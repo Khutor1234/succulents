@@ -243,7 +243,7 @@ export function CheckoutPage() {
             </p>
           )}
           <Button type="submit" variant="sand" disabled={isSubmitting} className="group/buy relative min-h-14 w-full overflow-hidden px-12 text-lg">
-            <ButtonDesert />
+            <ButtonDesert edge />
             <span className="relative">{isSubmitting ? t('checkout.submitting') : t('checkout.submit')}</span>
           </Button>
         </form>

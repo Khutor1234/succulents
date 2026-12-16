@@ -129,7 +129,7 @@ export function CartPage() {
                 to="/checkout"
                 className="group/buy relative mt-4 flex min-h-14 items-center justify-center overflow-hidden rounded-xl bg-linear-to-b from-dune-100 to-dune-300 px-12 text-center text-lg font-bold text-dune-ink transition-transform active:scale-[0.97]"
               >
-                <ButtonDesert />
+                <ButtonDesert edge />
                 <span className="relative">{t('cart.checkout')}</span>
               </Link>
             )}

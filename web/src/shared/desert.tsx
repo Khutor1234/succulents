@@ -217,7 +217,8 @@ const FLOWER_SPOTS: [number, number][] = [
  * на кактусі розцвітає стільки ж квіток (до 5); `green` — зелена кнопка (дюна темніше-зелена); кактус і сонце самі не змінюються (прохання власниці 16.12.2026).
  * Кнопка має бути `group/buy relative overflow-hidden`.
  */
-export function ButtonDesert({ flowers = 0, green = false, raised = false }: { flowers?: number; green?: boolean; raised?: boolean }) {
+export function ButtonDesert({ flowers = 0, green = false, raised = false, edge = false }: { flowers?: number; green?: boolean; raised?: boolean; edge?: boolean }) {
+  // edge — сонце й кактус біля самих країв (кнопки з довгим текстом: «Оформити замовлення»), щоб не налазили на текст
   // raised — підняті, хоч курсора й нема: зелена кнопка або щойно прибрали з кошика (опустяться, коли курсор відведуть)
   const up = green || raised
   return (
@@ -225,7 +226,7 @@ export function ButtonDesert({ flowers = 0, green = false, raised = false }: { f
       <svg
         viewBox="0 0 80 80"
         strokeWidth="3"
-        className={`absolute bottom-0 left-[max(16%,3.75rem)] h-7 fill-sunset-200 stroke-sunset-500 dark:fill-[#f5c7a0] dark:stroke-[#d9662f] transition-transform duration-500 ease-out ${up ? '-translate-y-2' : 'translate-y-2 group-hover/buy:-translate-y-2 group-focus-visible/buy:-translate-y-2 group-active/buy:-translate-y-2'}`}
+        className={`absolute bottom-0 ${edge ? 'left-3' : 'left-[max(16%,3.75rem)]'} h-7 fill-sunset-200 stroke-sunset-500 dark:fill-[#f5c7a0] dark:stroke-[#d9662f] transition-transform duration-500 ease-out ${up ? '-translate-y-2' : 'translate-y-2 group-hover/buy:-translate-y-2 group-focus-visible/buy:-translate-y-2 group-active/buy:-translate-y-2'}`}
       >
         <circle cx="40" cy="40" r="35" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -233,7 +234,7 @@ export function ButtonDesert({ flowers = 0, green = false, raised = false }: { f
         viewBox="0 -6 70 112"
         {...DRAW}
         strokeWidth={5}
-        className={`absolute right-[max(16%,3.75rem)] -bottom-1 h-10 fill-dune-100 stroke-dune-cactus transition-transform duration-500 ease-[cubic-bezier(0.3,1.6,0.5,1)] ${up ? '' : 'translate-y-2 group-hover/buy:translate-y-0 group-focus-visible/buy:translate-y-0 group-active/buy:translate-y-0'}`}
+        className={`absolute ${edge ? 'right-3' : 'right-[max(16%,3.75rem)]'} -bottom-1 h-10 fill-dune-100 stroke-dune-cactus transition-transform duration-500 ease-[cubic-bezier(0.3,1.6,0.5,1)] ${up ? '' : 'translate-y-2 group-hover/buy:translate-y-0 group-focus-visible/buy:translate-y-0 group-active/buy:translate-y-0'}`}
       >
         <path d="M27 106V20a8 8 0 0 1 16 0v42h5a5 5 0 0 0 5-5V42a6 6 0 0 1 12 0v17a15 15 0 0 1-15 15h-7v32Z" />
         <path d="M27 82h-7A15 15 0 0 1 5 67V54a6 6 0 0 1 12 0v11a5 5 0 0 0 5 5h5" />

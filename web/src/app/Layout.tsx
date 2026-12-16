@@ -243,7 +243,7 @@ export function Layout() {
       <div aria-hidden="true" style={{ height: headerHeight }} />
       <AccountBanner />
       {/* key — щоб анімація появи спрацьовувала на кожному переході між сторінками */}
-      <main key={pathname} className="mx-auto w-full max-w-6xl flex-1 animate-page-in px-4 pt-6 pb-16">
+      <main key={pathname} className="mx-auto min-h-svh w-full max-w-6xl flex-1 animate-page-in px-4 pt-6 pb-16">
         <Outlet />
       </main>
       <CartToast />
