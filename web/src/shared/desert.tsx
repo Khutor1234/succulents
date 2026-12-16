@@ -202,39 +202,53 @@ export function GrowingLoader() {
   )
 }
 
+/** Місця квіток на кактусі кнопки (координати малюнка 70×106): верхівка, права гілка, ліва гілка, боки стовбура */
+const FLOWER_SPOTS: [number, number][] = [
+  [35, 13],
+  [59, 37],
+  [11, 49],
+  [43, 46],
+  [27, 34],
+]
+
 /**
- * Пейзаж усередині пісочної кнопки «У кошик»: унизу дюна, праворуч визирає кактус. Навели мишкою чи натиснули — кактус
- * підростає, а ліворуч вище підіймається сонце (у темній темі — місяць). Кнопка має бути `group/buy relative overflow-hidden`.
+ * Пейзаж усередині кнопки «У кошик»: унизу дюна, ліворуч помаранчеве сонце (і в темній темі), праворуч кактус —
+ * завжди на тому самому місці, і на пісочній кнопці, і на зеленій «уже в кошику»; на пісочній у спокої трохи опущені й підіймаються, коли навели мишкою; на зеленій уже стоять підняті й нікуди не рухаються — після «У кошик» міняється лише колір і з'являється квітка. `flowers` — скільки штук цієї рослини в кошику:
+ * на кактусі розцвітає стільки ж квіток (до 5); `green` — зелена кнопка (дюна темніше-зелена); кактус і сонце самі не змінюються (прохання власниці 16.12.2026).
+ * Кнопка має бути `group/buy relative overflow-hidden`.
  */
-export function ButtonDesert() {
+export function ButtonDesert({ flowers = 0, green = false, raised = false }: { flowers?: number; green?: boolean; raised?: boolean }) {
+  // raised — підняті, хоч курсора й нема: зелена кнопка або щойно прибрали з кошика (опустяться, коли курсор відведуть)
+  const up = green || raised
   return (
     <span className="pointer-events-none absolute inset-0" aria-hidden>
-      <SunMoon
-        className="absolute bottom-0 left-[8%] h-7 translate-y-2 transition-transform duration-500 ease-out group-hover/buy:-translate-y-2 group-focus-visible/buy:-translate-y-2 group-active/buy:-translate-y-2 dark:h-6 dark:-translate-y-2 dark:group-hover/buy:-translate-y-4"
-      />
       <svg
-        viewBox="0 0 70 106"
+        viewBox="0 0 80 80"
+        strokeWidth="3"
+        className={`absolute bottom-0 left-[max(16%,3.75rem)] h-7 fill-sunset-200 stroke-sunset-500 dark:fill-[#f5c7a0] dark:stroke-[#d9662f] transition-transform duration-500 ease-out ${up ? '-translate-y-2' : 'translate-y-2 group-hover/buy:-translate-y-2 group-focus-visible/buy:-translate-y-2 group-active/buy:-translate-y-2'}`}
+      >
+        <circle cx="40" cy="40" r="35" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <svg
+        viewBox="0 -6 70 112"
         {...DRAW}
         strokeWidth={5}
-        className="absolute -bottom-1 right-[6%] h-10 translate-y-2 fill-dune-100 stroke-dune-cactus transition-transform duration-500 ease-[cubic-bezier(0.3,1.6,0.5,1)] group-hover/buy:translate-y-0 group-focus-visible/buy:translate-y-0 group-active/buy:translate-y-0"
+        className={`absolute right-[max(16%,3.75rem)] -bottom-1 h-10 fill-dune-100 stroke-dune-cactus transition-transform duration-500 ease-[cubic-bezier(0.3,1.6,0.5,1)] ${up ? '' : 'translate-y-2 group-hover/buy:translate-y-0 group-focus-visible/buy:translate-y-0 group-active/buy:translate-y-0'}`}
       >
         <path d="M27 106V20a8 8 0 0 1 16 0v42h5a5 5 0 0 0 5-5V42a6 6 0 0 1 12 0v17a15 15 0 0 1-15 15h-7v32Z" />
         <path d="M27 82h-7A15 15 0 0 1 5 67V54a6 6 0 0 1 12 0v11a5 5 0 0 0 5 5h5" />
+        {FLOWER_SPOTS.slice(0, flowers).map(([x, y]) => (
+          <g key={`${x}-${y}`} transform={`translate(${x - 30 * 1.5} ${y - 14 * 1.5}) scale(1.5)`}>
+            <path
+              d={BLOSSOM}
+              strokeWidth={3}
+              className="origin-bottom animate-blossom fill-sunset-200 stroke-sunset-500 [transform-box:fill-box] dark:fill-[#f5c7a0] dark:stroke-[#d9662f]"
+            />
+          </g>
+        ))}
       </svg>
-      <svg viewBox="0 0 200 14" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-3 w-full fill-dune-500">
+      <svg viewBox="0 0 200 14" preserveAspectRatio="none" className={`absolute inset-x-0 -bottom-px h-3 w-full ${green ? 'fill-brand-700' : 'fill-dune-500'}`}>
         <path d="M0 8C40-2 80 0 110 7s60 6 90-4V14H0Z" />
-      </svg>
-    </span>
-  )
-}
-
-/** Рослина вже в кошику: на зеленій кнопці виростає круглий кактус на дюні. */
-export function ButtonOasis() {
-  return (
-    <span className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-      <BarrelCactus tone={ON_GREEN} stroke={4} className="absolute right-[8%] bottom-0.5 h-8 animate-grow" />
-      <svg viewBox="0 0 200 14" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-2.5 w-full fill-brand-500">
-        <path d="M0 14C25 1 60 2 100 7s75-5 100 7Z" />
       </svg>
     </span>
   )
