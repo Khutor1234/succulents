@@ -151,12 +151,10 @@ function DesertIllustration() {
   );
 }
 
+// Лише показані категорії — і продавцю теж: приховані видно тільки в адмінці «Товари → Категорії» (прохання власниці 16.12.2026)
 export function CategoryPills() {
-  const { t } = useTranslation();
-  const { all, visible, nameOf, isVisible } = useCategories();
-  // Продавець бачить і приховані категорії — з пунктирною рамкою й закресленим оком
-  const seller = useAuth((s) => s.role === "seller");
-  const shown = seller ? all.map((c) => c.id) : visible;
+  const { visible: shown, nameOf, single } = useCategories();
+  if (single) return null;
   return (
     // Телефон: один рядок, що гортається пальцем убік (не три рядки кнопок над товарами); ширше — переноситься
     <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
@@ -165,11 +163,10 @@ export function CategoryPills() {
           key={c}
           to={`/c/${c}`}
           className={({ isActive }) =>
-            `inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"} ${isVisible(c) ? "" : "outline-2 -outline-offset-2 outline-lavender-400 outline-dashed"}`
+            `inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"}`
           }
         >
           <CategoryIcon id={c} name={nameOf(c)} />
-          {!isVisible(c) && <EyeOff size={16} strokeWidth={2.25} aria-label={t("product.hidden")} />}
           {nameOf(c)}
         </NavLink>
       ))}
@@ -404,7 +401,7 @@ export function HomePage() {
 export function CategoryPage() {
   const { t } = useTranslation();
   const { category } = useParams();
-  const { isVisible, exists, nameOf, isLoading: settingsLoading } = useCategories();
+  const { isVisible, nameOf, isLoading: settingsLoading } = useCategories();
   const realSeller = useAuth((s) => s.role === "seller");
   // Продавцю — перемикач «Як бачить покупець» (?view=buyer): сторінка точно така, як у покупця — лише показані рослини,
   // наявність без тих, що не продаються, звичайні картки (лише зі шпилькою «на головну»)
@@ -419,7 +416,7 @@ export function CategoryPage() {
   const products = useProducts(category ?? "", realSeller);
   const filters = usePlantFilters();
 
-  if (!category || (!settingsLoading && !isVisible(category) && !(realSeller && exists(category))))
+  if (!category || (!settingsLoading && !isVisible(category)))
     return <Navigate to="/" replace />;
 
   // «Як бачить покупець»: з даних продавця робимо покупцеву версію — те саме, що завантажив би покупець
@@ -551,7 +548,7 @@ export function ProductPage() {
   const isSeller = useAuth((s) => s.role === "seller");
   // Продавець відкриває й приховані товари (напр. з пошуку) — покупцям вони «не знайдено».
   const { data: product, isLoading, isError } = useProduct(slug, isSeller);
-  const { isVisible, nameOf } = useCategories();
+  const { isVisible, nameOf, single } = useCategories();
   const navigate = useNavigate();
   const here = useHere();
 
@@ -630,9 +627,11 @@ export function ProductPage() {
         <ProductGallery images={product.images} alt={name} cuttingPhoto={product.cuttingPhoto} babyPhoto={product.babyPhoto} />
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-block rounded-full bg-sand-200 px-4 py-1.5 text-sm font-bold">
-              {nameOf(product.category)}
-            </span>
+            {!single && (
+              <span className="inline-block rounded-full bg-sand-200 px-4 py-1.5 text-sm font-bold">
+                {nameOf(product.category)}
+              </span>
+            )}
             {product.genus && (
               <Link
                 to={`/c/${product.category}?genus=${encodeURIComponent(product.genus)}`}

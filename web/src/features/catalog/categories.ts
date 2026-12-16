@@ -38,6 +38,8 @@ export function useCategories() {
     visible,
     exists: (id: Category) => all.some((c) => c.id === id),
     isVisible: (id: Category) => visible.includes(id),
+    /** Показана лише одна категорія — тоді її назви на сайті немає ніде (лише в адмінці), прохання власниці 16.12.2026 */
+    single: visible.length <= 1,
     /** Назва для показу; якщо категорію видалили — показуємо сам id, щоб нічого не ламалось. */
     nameOf: (id: Category) => all.find((c) => c.id === id)?.name ?? id,
     isLoading: query.isLoading,
