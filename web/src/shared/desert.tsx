@@ -38,6 +38,27 @@ export const BarrelCactus = draw(
   </>,
 )
 
+/** Для лоадера: ті самі кактуси, але квіточки розкриваються й закриваються (прохання власниці 16.12.2026) */
+const BLOOM = `${WARM} origin-bottom animate-bloom [transform-box:fill-box]`
+const BloomingCactus = draw(
+  '0 -10 70 110',
+  <>
+    <path d="M27 100V14a8 8 0 0 1 16 0v42h5a5 5 0 0 0 5-5V36a6 6 0 0 1 12 0v17a15 15 0 0 1-15 15h-7v32Z" />
+    <path d="M27 76h-7A15 15 0 0 1 5 61V48a6 6 0 0 1 12 0v11a5 5 0 0 0 5 5h5" />
+    <path d="M35 20v10M35 42v10M35 66v10" fill="none" />
+    <g transform="translate(5 -9)"><path d={BLOSSOM} className={BLOOM} /></g>
+    <g transform="translate(35 21) scale(0.7)"><path d={BLOSSOM} className={BLOOM} style={{ animationDelay: '-1.2s' }} /></g>
+  </>,
+)
+const BloomingBarrel = draw(
+  '0 0 60 56',
+  <>
+    <path d={BLOSSOM} className={BLOOM} style={{ animationDelay: '-0.6s' }} />
+    <ellipse cx="30" cy="35" rx="26" ry="20" />
+    <path d="M30 15v40M19 18c-6 11-6 24 0 34M41 18c6 11 6 24 0 34" fill="none" />
+  </>,
+)
+
 export const Palm = draw(
   '0 0 84 100',
   <>
@@ -170,10 +191,11 @@ export function GrowingLoader() {
   const { t } = useTranslation()
   return (
     <div role="status" className="flex flex-col items-center gap-2 py-8 text-sm font-bold text-sand-700">
-      <div className="flex h-16 items-end gap-1 border-b-3 border-sand-300 px-3">
-        <BarrelCactus className="h-7 animate-grow-loop" delay="200ms" />
-        <Cactus className="h-14 animate-grow-loop" />
-        <Aloe className="h-6 animate-grow-loop" delay="400ms" />
+      {/* Рослинки стоять на піску й гойдаються кожна у свій час, наче від вітру в пустелі */}
+      <div className="flex h-16 items-end gap-1.5 border-b-3 border-sand-300 px-3">
+        <BloomingBarrel className="h-7 animate-breeze" delay="-0.5s" />
+        <BloomingCactus className="h-16 animate-breeze" />
+        <Aloe className="h-6 animate-breeze" delay="-1s" />
       </div>
       {t('loading')}
     </div>
