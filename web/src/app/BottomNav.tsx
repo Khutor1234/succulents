@@ -20,7 +20,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
 import { useOrders } from '../features/admin/api'
-import { useAuth } from '../features/auth/authStore'
+import { useWho } from '../features/auth/authStore'
 import { selectCount, useCart } from '../features/cart/cartStore'
 import { openSearchKeyboard, searchHref } from '../shared/navigation'
 
@@ -31,7 +31,7 @@ import { openSearchKeyboard, searchHref } from '../shared/navigation'
  * У формі товару не показуємо — там унизу своя панель «Зберегти».
  */
 export function BottomNav() {
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useWho() === 'seller'
   const { pathname } = useLocation()
   const hidden = /^\/admin\/products\/.+/.test(pathname)
 
@@ -130,7 +130,7 @@ function Item({
 function BuyerNav() {
   const { t } = useTranslation()
   const count = useCart(selectCount)
-  const user = useAuth((s) => s.user)
+  const user = useWho() !== 'guest'
   return (
     <Bar cols={5} label={t('nav.bottom')}>
       <Item to="/" end icon={<Home {...ICON} />} label={t('nav.home')} />

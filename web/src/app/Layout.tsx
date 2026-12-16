@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { AccountBanner } from '../features/auth/AccountBanner'
-import { useAuth } from '../features/auth/authStore'
+import { useWho } from '../features/auth/authStore'
 import { CartToast } from '../features/cart/CartToast'
 import { useFavorites, useFavoritesSync } from '../features/favorites/favoritesStore'
 import { selectCount, useCart } from '../features/cart/cartStore'
@@ -58,7 +58,7 @@ function useElementHeight<T extends HTMLElement>() {
 /** Меню на телефоні: великі кнопки на всі розділи, вхід і вихід. */
 function MobileMenu({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
-  const { user, role } = useAuth()
+  const who = useWho()
   const { balance } = useBonusBalance()
   const favorites = useFavorites((s) => s.ids.length)
   useEffect(() => {
@@ -87,16 +87,16 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
         {item('/c/plants', <LayoutGrid {...ICON} />, t('nav.catalog'))}
         {item('/blog', <BookOpen {...ICON} />, t('blog.title'))}
         {/* Кабінет, улюблене й замовлення — для покупця; у продавця замість них адмінка */}
-        {user && role !== 'seller' && (
+        {who === 'customer' && (
           <>
             {item('/account', <User {...ICON} />, t('account.nav'), balance > 0 ? badge(formatPrice(balance, 'uk')) : null)}
             {item('/account/favorites', <Heart {...ICON} />, t('favorites.title'), favorites > 0 ? badge(favorites) : null)}
             {item('/account/orders', <Package {...ICON} />, t('account.orders'))}
           </>
         )}
-        {role === 'seller' && item('/admin', <ShieldCheck {...ICON} />, t('nav.admin'))}
+        {who === 'seller' && item('/admin', <ShieldCheck {...ICON} />, t('nav.admin'))}
         <div className="pt-2">
-          {user ? (
+          {who !== 'guest' ? (
             <button
               type="button"
               onClick={() => {
@@ -123,7 +123,7 @@ function MobileMenu({ onClose }: { onClose: () => void }) {
 export function Layout() {
   const { t } = useTranslation()
   const count = useCart(selectCount)
-  const { user, role } = useAuth()
+  const who = useWho()
   const { balance } = useBonusBalance()
   const { pathname } = useLocation()
   useFavoritesSync()
@@ -176,21 +176,21 @@ export function Layout() {
               <BookOpen {...ICON} />
               <span>{t('blog.title')}</span>
             </Link>
-            {role === 'seller' && (
+            {who === 'seller' && (
               // Продавцю кошик і кабінет у шапці не потрібні — на їхньому місці адмінка, і на телефоні теж
               <Link to="/admin" aria-label={t('nav.admin')} className={NAV_BTN + ' hidden bg-sand-200 font-bold hover:bg-sand-300 md:inline-flex'}>
                 <ShieldCheck {...ICON} />
                 <span className="hidden sm:inline">{t('nav.admin')}</span>
               </Link>
             )}
-            {user && role !== 'seller' && (
+            {who === 'customer' && (
               <Link to="/account" aria-label={t('account.nav')} className={NAV_BTN + ' hidden bg-sand-200 hover:bg-sand-300 md:inline-flex'}>
                 <User {...ICON} />
                 <span className="hidden md:inline">{t('account.nav')}</span>
                 {balance > 0 && <span className="font-bold text-sunset-600">{formatPrice(balance, 'uk')}</span>}
               </Link>
             )}
-            {role !== 'seller' && (
+            {who !== 'seller' && (
             <Link to="/cart" aria-label={t('nav.cart')} className={`group ${NAV_BTN} hidden bg-sand-200 font-bold hover:bg-sand-300 md:inline-flex`}>
               <ShoppingBag {...ICON} className="group-hover:animate-wiggle" />
               <span className="hidden sm:inline">{t('nav.cart')}</span>
@@ -206,7 +206,7 @@ export function Layout() {
             </Link>
             )}
             {/* Вхід і вихід — завжди найправіші: зелений «Увійти», червоний «Вийти» */}
-            {user ? (
+            {who !== 'guest' ? (
               <button
                 onClick={() => void signOut(auth)}
                 aria-label={t('nav.logout')}

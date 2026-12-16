@@ -76,15 +76,45 @@ const SELLER_EMAILS = (import.meta.env.VITE_SELLER_EMAILS ?? '')
   .filter(Boolean)
 const isListedSeller = (user: User) => user.emailVerified && !!user.email && SELLER_EMAILS.includes(user.email.toLowerCase())
 
+/**
+ * Хто зайшов — для шапки й меню внизу. Поки Firebase ще перевіряє вхід (мить після перезавантаження), беремо
+ * те, що було минулого разу (localStorage), щоб кошик / адмінка / «Увійти» не блимали (прохання власниці 16.12.2026).
+ * Лише для показу кнопок: доступ однаково перевіряють правила й сторінки адмінки.
+ */
+export type Who = 'guest' | 'customer' | 'seller'
+const WHO_KEY = 'succulents.who'
+const lastWho = (): Who => {
+  try {
+    const v = localStorage.getItem(WHO_KEY)
+    return v === 'seller' || v === 'customer' ? v : 'guest'
+  } catch {
+    return 'guest'
+  }
+}
+const rememberWho = (who: Who) => {
+  try {
+    localStorage.setItem(WHO_KEY, who)
+  } catch {
+    /* приватний режим */
+  }
+}
+export function useWho(): Who {
+  const { user, role, loading } = useAuth()
+  if (loading) return lastWho()
+  return role === 'seller' ? 'seller' : user ? 'customer' : 'guest'
+}
+
 // Роль береться з custom claims токена — клієнт не може її підробити.
 onIdTokenChanged(auth, async (user) => {
   if (!user) {
+    rememberWho('guest')
     useAuth.setState({ user: null, role: 'customer', loading: false })
     setMonitoringUser(null)
     return
   }
   const token = await user.getIdTokenResult()
   const role: Role = token.claims.role === 'seller' || isListedSeller(user) ? 'seller' : 'customer'
+  rememberWho(role === 'seller' ? 'seller' : 'customer')
   useAuth.setState({ user, role, loading: false })
   setMonitoringUser({ uid: user.uid, role })
 

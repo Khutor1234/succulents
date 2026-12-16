@@ -108,7 +108,8 @@ firestore.rules, storage.rules, firestore.indexes.json
 
 ## Ролі й видимість
 
-- Продавець (адмін) — `useAuth((s) => s.role === 'seller')`. Список email-ів має збігатися в чотирьох місцях:
+- Продавець (адмін) — `useAuth((s) => s.role === 'seller')`.
+  Шапка й меню внизу беруть `useWho()` (authStore): поки вхід перевіряється — тип відвідувача з минулого разу (localStorage `succulents.who`), щоб кошик / адмінка / «Увійти» не блимали. Список email-ів має збігатися в чотирьох місцях:
   `firestore.rules`, `storage.rules`, `web/.env.production` (`VITE_SELLER_EMAILS`), `functions/.env.succulents-shop-ua`.
 - Товар з `isActive: false` прихований: покупці його не бачать (так і в Rules). Продавець бачить приховані **скрізь**
   (каталог, головна, пошук, сторінка товару) з позначкою «Приховано» — запити в `catalog/api.ts` мають параметр `withHidden`.
