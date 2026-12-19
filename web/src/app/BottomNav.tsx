@@ -1,33 +1,27 @@
 import {
-  BarChart3,
+  BookOpen,
   ClipboardList,
   Home,
   LayoutDashboard,
   LayoutGrid,
   LogIn,
-  MoreHorizontal,
-  Search,
   ShoppingBag,
-  List,
   Store,
-  Wrench,
-  User,
-  Users,
-  X,
-  type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useLocation } from 'react-router'
+import { AccountIcon } from '../features/account/AccountIcon'
+import { usePop } from '../shared/usePop'
 import { useOrders } from '../features/admin/api'
 import { useWho } from '../features/auth/authStore'
 import { selectCount, useCart } from '../features/cart/cartStore'
-import { openSearchKeyboard, searchHref } from '../shared/navigation'
 
 /**
  * Нижнє меню на телефоні — як у застосунках: найпотрібніше завжди під пальцем. Одне й те саме на всіх сторінках:
- * - покупцю: головна, каталог, пошук, кошик, кабінет (або «Увійти»);
- * - продавцю (і в магазині, і в адмінці): магазин, каталог (товари керуються в ньому), замовлення, адмінка й «Ще».
+ * - покупцю: головна, каталог, блог, кошик, кабінет (або «Увійти»);
+ * - продавцю (і в магазині, і в адмінці): магазин, каталог, блог, замовлення, адмінка (розділи — з її огляду).
+ * Це єдине меню на телефоні: кнопки «☰» вгорі й «Ще» прибрано (прохання власниці 20.12.2026); пошук — у шапці, «Вийти» — внизу кабінету й огляду.
  * У формі товару не показуємо — там унизу своя панель «Зберегти».
  */
 export function BottomNav() {
@@ -73,13 +67,12 @@ function useTyping() {
 
 const ICON = { size: 22, strokeWidth: 2.2, 'aria-hidden': true } as const
 
-function Bar({ children, cols, label, above }: { children: ReactNode; cols: number; label: string; above?: ReactNode }) {
+function Bar({ children, cols, label }: { children: ReactNode; cols: number; label: string }) {
   return (
     <nav
       aria-label={label}
       className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-sand-200 bg-sand-50/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      {above}
       <div className="grid" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {children}
       </div>
@@ -109,6 +102,7 @@ function Item({
   onClick?: () => void
 }) {
   const { pathname } = useLocation()
+  const pop = usePop(badge)
   return (
     <NavLink to={to} end={end} onClick={onClick} className={({ isActive }) => itemClass(match ? match(pathname) : isActive)}>
       <span className="relative">
@@ -116,7 +110,7 @@ function Item({
         {badge > 0 && (
           <span
             key={badge}
-            className="absolute -top-1.5 left-1/2 ml-1.5 inline-flex min-w-5 animate-pop justify-center rounded-full bg-sunset-600 px-1 text-[11px] leading-5 font-extrabold text-sand-50"
+            className={`absolute -top-1.5 left-1/2 ml-1.5 inline-flex min-w-5 justify-center rounded-full bg-sunset-600 px-1 text-[11px] leading-5 font-extrabold text-sand-50 ${pop}`}
           >
             {badge}
           </span>
@@ -135,10 +129,10 @@ function BuyerNav() {
     <Bar cols={5} label={t('nav.bottom')}>
       <Item to="/" end icon={<Home {...ICON} />} label={t('nav.home')} />
       <Item to="/c/plants" match={(p) => p.startsWith('/c/')} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
-      <Item to={searchHref()} match={(p) => p.startsWith('/search')} icon={<Search {...ICON} />} label={t('nav.search')} onClick={openSearchKeyboard} />
+      <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/cart" icon={<ShoppingBag {...ICON} />} label={t('nav.cart')} badge={count} />
       {user ? (
-        <Item to="/account" match={(p) => p.startsWith('/account')} icon={<User {...ICON} />} label={t('nav.account')} />
+        <Item to="/account" match={(p) => p.startsWith('/account')} icon={<AccountIcon size={ICON.size} strokeWidth={ICON.strokeWidth} />} label={t('nav.account')} />
       ) : (
         <Item to="/login" icon={<LogIn {...ICON} />} label={t('nav.login')} />
       )}
@@ -146,53 +140,19 @@ function BuyerNav() {
   )
 }
 
-// Продавцю під «Ще» — решта розділів магазину й адмінки
-const MORE: { to: string; label: string; Icon: LucideIcon }[] = [
-  { to: '/search', label: 'nav.search', Icon: Search },
-  { to: '/admin/products', label: 'admin.list.title', Icon: List },
-  { to: '/admin/customers', label: 'admin.customers.title', Icon: Users },
-  { to: '/admin/analytics', label: 'analytics.title', Icon: BarChart3 },
-  { to: '/admin/tools', label: 'admin.home.tools', Icon: Wrench },
-]
-
 function SellerNav() {
   const { t } = useTranslation()
-  const { pathname } = useLocation()
   const { data: orders } = useOrders()
   const newCount = orders?.filter((o) => o.status === 'new').length ?? 0
-  // «Ще» відкрите лише на тій сторінці, де його відкрили: перейшли деінде — закрилось само
-  const [openOn, setOpenOn] = useState<string | null>(null)
-  const moreOpen = openOn === pathname
-  const moreActive = MORE.some((m) => pathname.startsWith(m.to))
-
-  const sheet = moreOpen && (
-    <div className="absolute inset-x-3 bottom-full mb-2 animate-rise rounded-3xl border-2 border-sand-200 bg-sand-50 p-2 shadow-[0_-12px_30px_-12px_rgba(43,33,24,0.3)]">
-      {MORE.map(({ to, label, Icon }) => (
-        <NavLink
-          key={to}
-          to={to === '/search' ? searchHref() : to}
-          onClick={to === '/search' ? openSearchKeyboard : undefined}
-          className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-2xl px-4 font-bold ${isActive ? 'bg-brand-600 text-sand-50' : 'text-ink hover:bg-sand-200'}`}
-        >
-          <Icon size={20} strokeWidth={2.25} aria-hidden />
-          {t(label)}
-        </NavLink>
-      ))}
-    </div>
-  )
-
   return (
-    <Bar cols={5} label={t('admin.menu')} above={sheet}>
+    <Bar cols={5} label={t('admin.menu')}>
       {/* «Магазин» — швидкий перехід із адмінки на вітрину; підсвічений на будь-якій сторінці магазину */}
-      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !p.startsWith('/c/') && !p.startsWith('/search')} />
+      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !p.startsWith('/c/') && !p.startsWith('/blog')} />
       <Item to="/c/plants" match={(p) => p.startsWith('/c/')} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
+      <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/admin/orders" icon={<ClipboardList {...ICON} />} label={t('admin.orders')} badge={newCount} />
-      {/* Адмінка — огляд з усіма розділами */}
-      <Item to="/admin" end icon={<LayoutDashboard {...ICON} />} label={t('nav.admin')} />
-      <button type="button" onClick={() => setOpenOn(moreOpen ? null : pathname)} aria-expanded={moreOpen} className={itemClass(moreActive || moreOpen)}>
-        {moreOpen ? <X {...ICON} /> : <MoreHorizontal {...ICON} />}
-        {t('admin.more')}
-      </button>
+      {/* Адмінка — огляд з усіма розділами; підсвічена в кожному з них (крім «Замовлень» — вони поруч) */}
+      <Item to="/admin" match={(p) => p.startsWith('/admin') && !p.startsWith('/admin/orders')} icon={<LayoutDashboard {...ICON} />} label={t('nav.admin')} />
     </Bar>
   )
 }

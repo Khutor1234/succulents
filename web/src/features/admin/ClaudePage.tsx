@@ -32,6 +32,8 @@ import {
 } from './claudeTask'
 import { useTab } from './TabBar'
 
+const NO_PRODUCTS: Product[] = []
+const NO_PLAN: ClaudePlan = { plants: [], created: [], related: [], checked: new Set() }
 const VIEWS = ['copy', 'answer'] as const
 const FIELD = 'w-full rounded-xl border-2 border-sand-200 bg-sand-50 px-3.5 py-2.5 focus:border-brand-500 focus:outline-none'
 
@@ -69,10 +71,11 @@ export function ClaudePage() {
           )
         })}
       </div>
-      {!products || !answers || !plan ? (
-        <FormSkeleton />
-      ) : view === 'copy' ? (
-        <CopyStep products={products} plan={plan} onNext={() => setView('answer')} />
+      {view === 'copy' ? (
+        // Поки рослини вантажаться — та сама сторінка з порожнім списком, а не інші обриси
+        <CopyStep products={products ?? NO_PRODUCTS} plan={plan ?? NO_PLAN} onNext={() => setView('answer')} />
+      ) : !products || !answers || !plan ? (
+        <FormSkeleton sections={1} />
       ) : (
         <AnswerStep products={products} answers={answers} plan={plan} />
       )}

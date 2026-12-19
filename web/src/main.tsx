@@ -5,6 +5,7 @@ import { RouterProvider } from 'react-router'
 import { queryClient } from './app/queryClient'
 import { restoreData } from './app/remember'
 import { router } from './app/router'
+import { loadAdmin } from './features/admin/preload'
 import './i18n'
 import './index.css'
 import { initMonitoring } from './lib/monitoring'
@@ -39,10 +40,29 @@ trackVisit()
 // Показуємо одразу те, що було минулого разу, — а свіже довантажиться тихо
 restoreData()
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
-    </QueryClientProvider>
-  </StrictMode>,
+const root = createRoot(document.getElementById('root')!)
+/**
+ * Перше малювання — одразу справжня сторінка, а не спершу загальні обриси, потім сторінка (це й «стрибало», прохання власниці 20.12.2026):
+ * чекаємо на код відкритої сторінки. Довше ніж півтори секунди не чекаємо — тоді вже показуємо обриси.
+ */
+const pageCode = Promise.all([
+  router.state.initialized
+    ? null
+    : new Promise<void>((done) => {
+        const stop = router.subscribe((s) => {
+          if (!s.initialized) return
+          stop()
+          done()
+        })
+      }),
+  window.location.pathname.startsWith('/admin/') ? loadAdmin().catch(() => null) : null,
+])
+void Promise.race([pageCode, new Promise((done) => setTimeout(done, 1500))]).then(() =>
+  root.render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </StrictMode>,
+  ),
 )

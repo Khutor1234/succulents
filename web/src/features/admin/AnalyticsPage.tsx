@@ -179,7 +179,7 @@ function SalesAnalytics() {
             role="radio"
             aria-checked={period === p}
             onClick={() => setPeriod(p)}
-            className={`min-h-10 rounded-xl px-2.5 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 ${
+            className={`min-h-10 rounded-xl px-1 text-[13px] font-bold whitespace-nowrap transition-colors min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4 ${
               period === p ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
             }`}
           >

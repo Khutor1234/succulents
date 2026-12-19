@@ -15,8 +15,6 @@ export interface CartItem {
   cutting?: boolean
   /** Дітка (тег «baby») — так само підказка, що це одна маленька рослинка. */
   baby?: boolean
-  /** Додано з блоку «Додайте до замовлення» — зі знижкою (lib/promo.ts) */
-  upsell?: boolean
   /** Ключ набору «Разом дешевше» (id трьох рослин) — знижка, поки всі три в кошику */
   bundle?: string
 }

@@ -1,7 +1,8 @@
+import { useRemembered } from '../../app/remember'
 import { Gift, Minus, Plus, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useShopTexts } from '../cart/promo'
-import { RowsSkeleton } from '../../shared/Skeleton'
+import { RowsSkeleton, Line } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { ICON } from '../../shared/icon'
@@ -62,6 +63,7 @@ export function BonusesPage() {
     else months.push({ month, entries: [e] })
   }
 
+  const rows = Math.min(6, useRemembered('bonusRows', months[0]?.entries.length) ?? 3)
   return (
     <div className="mx-auto max-w-3xl">
       <BackToAccount />
@@ -85,7 +87,8 @@ export function BonusesPage() {
         </div>
       </div>
 
-      {history.isPending && <RowsSkeleton count={6} className="rounded-3xl border-2 border-sand-200 bg-sand-50 px-3.5 sm:px-5" />}
+      {history.isPending && <Line className="w-40" text="mb-2 font-display text-lg" />}
+      {history.isPending && <RowsSkeleton count={rows} className="rounded-3xl border-2 border-sand-200 bg-sand-50 px-3.5 sm:px-5" />}
       {history.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {history.data?.length === 0 && <p className="text-sand-700">{t('account.noHistory')}</p>}
 

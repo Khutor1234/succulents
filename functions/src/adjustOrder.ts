@@ -2,7 +2,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus } from './bonuses.js'
-import { orderBonus } from './promo.js'
+import { discounted, orderBonus } from './promo.js'
 import { withLogging } from './observability.js'
 import { adjustOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -80,10 +80,14 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       const req = requested.get(id)!
       const image = itemPhoto(product)
       const kinds = itemKinds(product.tags)
+      // Знижка рівня діє й на те, що додав продавець (свою ціну, якщо вписав іншу, не чіпаємо)
+      const levelPrice = discounted(product.price, order.level?.percent ?? 0)
+      const price = req.price ?? levelPrice
       kept.push({
         productId: id,
         name: product.name,
-        price: req.price ?? product.price,
+        price,
+        ...(price === levelPrice && price < product.price ? { basePrice: product.price, promo: 'level' as const } : {}),
         qty: req.qty,
         originalQty: 0,
         added: true,

@@ -12,6 +12,7 @@ import { cartPhoto, useMarkName } from '../../shared/kinds'
 import { ProductImage } from '../../shared/ui'
 import { useAllProducts } from '../catalog/api'
 import { useFavorites } from '../favorites/favoritesStore'
+import { useMyLevel } from '../account/level'
 import { useCart } from './cartStore'
 import { genusOf, toCartItem, usePromo } from './promo'
 
@@ -25,11 +26,13 @@ export function BundleOffer({ product }: { product: Product }) {
   const lang = useLang()
   const markName = useMarkName()
   const { bundlePercent } = usePromo()
+  const { level } = useMyLevel()
   const { data } = useAllProducts()
   const favorites = useFavorites((s) => s.ids)
   const items = useCart((s) => s.items)
   const addBundle = useCart((s) => s.addBundle)
-  if (bundlePercent <= 0 || product.category !== PLANT_CATEGORY || product.stock <= 0 || !data) return null
+  // Рівень покупця вже дає не меншу знижку — набір нічого не додає
+  if (bundlePercent <= (level?.percent ?? 0) || product.category !== PLANT_CATEGORY || product.stock <= 0 || !data) return null
 
   const bundleOf = (id: string) => items.find((i) => i.productId === id)?.bundle
   // Набір діє, поки в кошику всі три; розпався — його рослини знову можна брати в новий
@@ -55,10 +58,10 @@ export function BundleOffer({ product }: { product: Product }) {
   const price = set.reduce((sum, p) => sum + discounted(p.price, bundlePercent), 0)
   return (
     <section className="mt-6 max-w-lg rounded-3xl border-2 border-sand-200 bg-sand-50 p-4" aria-labelledby="bundle-title">
-      <h2 id="bundle-title" className="font-display text-xl font-extrabold text-brand-600">
+      <h2 id="bundle-title" className="flex items-center gap-2.5 font-display text-xl font-extrabold text-brand-600">
         {t('promo.bundleTitle')}
+        <span className="rounded-full bg-sunset-100 px-2.5 py-0.5 text-base text-sunset-700">{t('promo.mark.upsell', { percent: bundlePercent })}</span>
       </h2>
-      <p className="text-sm text-sand-700">{t('promo.bundleText', { genus, percent: bundlePercent })}</p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1.5">
         {set.map((p, i) => {
           const name = markName(pick(p.name, lang), p.tags)

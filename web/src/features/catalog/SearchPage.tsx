@@ -1,7 +1,7 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
 import { DesertScene } from '../../shared/desert'
-import { CardsSkeleton } from '../../shared/Skeleton'
+import { CardsSkeleton, Line } from '../../shared/Skeleton'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { GENERA } from '../../lib/plants'
@@ -85,7 +85,12 @@ export function SearchPage() {
         )}
       </form>
 
-      {isLoading && query && <CardsSkeleton seller={isSeller} />}
+      {isLoading && query && (
+        <>
+          <Line className="w-32" />
+          <CardsSkeleton seller={isSeller} />
+        </>
+      )}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
 
       {!query && genera.length > 0 && (

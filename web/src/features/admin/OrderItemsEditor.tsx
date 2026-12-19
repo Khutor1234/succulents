@@ -7,6 +7,7 @@ import { RowsSkeleton } from '../../shared/Skeleton'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
+import { discounted } from '../../lib/promo'
 import type { Localized, Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { Button, ProductImage } from '../../shared/ui'
@@ -93,8 +94,10 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
       : update(row.productId, { qty: 0 })
 
   function addProduct(p: { id: string; name: Localized; price: number; images: string[] }) {
-    setRows((rs) => [...rs, { productId: p.id, name: p.name, image: p.images[0], price: p.price, qty: 1, ordered: 0, added: true }])
-    setPrices((pr) => ({ ...pr, [p.id]: toUah(p.price) }))
+    // Знижка рівня покупця — і на додане; ціну можна виправити
+    const price = discounted(p.price, order.level?.percent ?? 0)
+    setRows((rs) => [...rs, { productId: p.id, name: p.name, image: p.images[0], price, qty: 1, ordered: 0, added: true }])
+    setPrices((pr) => ({ ...pr, [p.id]: toUah(price) }))
     setPicking(false)
   }
 

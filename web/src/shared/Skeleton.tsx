@@ -14,7 +14,7 @@ export function Bone({ className = '' }: { className?: string }) {
 }
 
 /** Рядок тексту: висота рядка — як у справжнього (text-*), смужка всередині трохи нижча */
-function Line({ className = 'w-full', text = 'text-base' }: { className?: string; text?: string }) {
+export function Line({ className = 'w-full', text = 'text-base' }: { className?: string; text?: string }) {
   return (
     <span className={`flex items-center ${text}`}>
       <Bone className={`my-[0.2em] h-[0.8em] rounded-full ${className}`} />
@@ -109,9 +109,11 @@ export function CarouselSkeleton() {
 export function ProductSkeleton({ seller }: { seller: boolean }) {
   return (
     <Skeleton className="mt-5 grid gap-8 md:grid-cols-2">
-      <PhotoBone className="aspect-square w-full rounded-[32px]" />
+      <div className="pb-[22px]">
+        <PhotoBone className="aspect-square w-full rounded-[32px]" />
+      </div>
       <div>
-        <Bone className="h-9 w-28 rounded-full" />
+        <Bone className="h-8 w-28 rounded-full" />
         <div className="mt-4 font-display leading-tight">
           <Line className="w-5/6" text="text-4xl sm:text-5xl" />
         </div>
@@ -163,11 +165,11 @@ export function ArticlesSkeleton({ count = 3 }: { count?: number }) {
 }
 
 /** Замовлення: покупцю («Мої замовлення») чи продавцю (згорнутий рядок в адмінці) */
-export function OrdersSkeleton({ admin = false, count = 5 }: { admin?: boolean; count?: number }) {
+export function OrdersSkeleton({ admin = false, count = 5, heights = [] }: { admin?: boolean; count?: number; heights?: number[] }) {
   return (
     <Skeleton className="space-y-3">
       {times(count).map((i) => (
-        <div key={i} className={`${CARD} ${admin ? 'relative overflow-hidden py-4 pr-4 pl-6' : 'p-5'}`}>
+        <div key={i} style={{ height: heights[i] }} className={`${CARD} ${admin ? 'relative overflow-hidden py-4 pr-4 pl-6' : 'p-5'}`}>
           {admin && <Bone className="absolute inset-y-0 left-0 w-1.5 !rounded-none" />}
           <div className="flex flex-wrap items-center gap-2">
             <Line className="w-24" text="text-xl" />
@@ -183,10 +185,25 @@ export function OrdersSkeleton({ admin = false, count = 5 }: { admin?: boolean; 
               <Line className="w-32" text="text-sm" />
             </div>
           )}
-          <div className="mt-3 flex items-center gap-3">
-            <Bone className="h-11 w-11 shrink-0 rounded-2xl" />
-            <Line className={admin ? 'w-24' : 'w-48'} text="text-sm" />
-          </div>
+          {admin ? (
+            <div className="mt-3 flex items-center gap-3">
+              <Bone className="h-11 w-11 shrink-0 rounded-2xl" />
+              <Line className="w-24" text="text-sm" />
+            </div>
+          ) : (
+            <div className="mt-3 divide-y-2 divide-sand-200">
+              {times(heights[i] ? Math.max(1, Math.floor((heights[i] - 90) / 90)) : 2).map((k) => (
+                <div key={k} className="flex items-center gap-3 py-3">
+                  <Bone className="h-16 w-16 shrink-0 rounded-2xl" />
+                  <div className="min-w-0 flex-1">
+                    <Line className={['w-1/2', 'w-2/5'][k % 2]} />
+                    <Line className="w-24" text="text-sm" />
+                  </div>
+                  <Line className="w-16" />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ))}
     </Skeleton>
@@ -197,7 +214,7 @@ export function OrdersSkeleton({ admin = false, count = 5 }: { admin?: boolean; 
 export function ProductRowsSkeleton({ count = 12 }: { count?: number }) {
   return (
     <Skeleton>
-      <Line className="mb-4 w-24" text="text-sm" />
+      <Line className="w-24" text="mb-4 text-sm" />
       <div className="divide-y-2 divide-sand-200 rounded-2xl border-2 border-sand-200 bg-sand-50">
         {times(count).map((i) => (
           <div key={i} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-2.5 py-2 sm:flex-nowrap sm:py-1.5">
@@ -251,7 +268,7 @@ export function CustomersSkeleton() {
   return (
     <Skeleton className="space-y-3">
       {times(6).map((i) => (
-        <div key={i} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${CARD}`}>
+        <div key={i} className={`grid min-h-[202px] gap-3 p-4 sm:min-h-[134px] sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center ${CARD}`}>
           <div>
             <Line className="w-40" />
             <Line className="w-52" text="text-sm" />
@@ -269,11 +286,11 @@ export function CustomersSkeleton() {
 }
 
 /** Плитки з цифрами */
-export function TilesSkeleton({ count = 4, className = 'grid-cols-2 lg:grid-cols-4' }: { count?: number; className?: string }) {
+export function TilesSkeleton({ count = 4, className = 'grid-cols-2 gap-3 lg:grid-cols-4', tile = '' }: { count?: number; className?: string; tile?: string }) {
   return (
-    <Skeleton className={`grid gap-3 ${className}`}>
+    <Skeleton className={`grid ${className}`}>
       {times(count).map((i) => (
-        <div key={i} className={`p-4 ${CARD}`}>
+        <div key={i} className={`p-4 ${CARD} ${tile}`}>
           <Line className="w-2/3" text="text-sm" />
           <Line className="w-1/2" text="mt-1 text-xl sm:text-3xl" />
           <Line className="w-3/4" text="mt-0.5 text-xs" />
@@ -283,46 +300,178 @@ export function TilesSkeleton({ count = 4, className = 'grid-cols-2 lg:grid-cols
   )
 }
 
-/** Блок із заголовком і стовпчиками чи рядками (аналітика) */
-function ChartBone({ bars }: { bars: boolean }) {
+/** Кабінет покупця: дві плитки, рівень із бонусами, нижче рядки */
+export function AccountSkeleton() {
   return (
-    <div className={`p-5 ${CARD}`}>
-      <Line className="w-48" text="mb-4 text-xl" />
-      {bars ? (
-        <div className="flex h-56 items-end gap-2">
-          {[35, 60, 45, 80, 55, 70, 40, 90, 65, 50, 75, 60].map((h, i) => (
-            <span key={i} className="flex-1" style={{ height: `${h}%` }}>
-              <Bone className="h-full rounded-t-lg" />
-            </span>
-          ))}
+    <Skeleton className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Bone className="h-21 rounded-[28px]" />
+        <Bone className="h-21 rounded-[28px]" />
+      </div>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Bone className="h-60 rounded-[28px]" />
+        <Bone className="h-60 rounded-[28px]" />
+      </div>
+      <Bone className="h-40 rounded-[28px]" />
+      <Bone className="h-21 rounded-[28px]" />
+      <Bone className="h-21 rounded-[28px]" />
+    </Skeleton>
+  )
+}
+
+/** Три цифри над покупцями й відвідувачами (Stat у CustomersPage) — без дрібного рядка під числом */
+export function StatsSkeleton({ className = '' }: { className?: string }) {
+  return (
+    <Skeleton className={`grid grid-cols-3 gap-2 sm:gap-3 ${className}`}>
+      {times(3).map((i) => (
+        <div key={i} className="rounded-2xl border-2 border-sand-200 bg-sand-50 p-3 sm:p-4">
+          <Line className="w-2/3" text="text-xs leading-tight sm:text-sm" />
+          <Line className="w-1/2" text="mt-1 font-display text-xl sm:text-3xl" />
         </div>
-      ) : (
-        <div className="space-y-3">
-          {times(6).map((i) => (
-            <div key={i} className="space-y-1.5">
-              <Line className={['w-1/2', 'w-2/3', 'w-2/5'][i % 3]} text="text-sm" />
-              <Bone className="h-2 rounded-full" />
-            </div>
-          ))}
-        </div>
-      )}
+      ))}
+    </Skeleton>
+  )
+}
+
+/** Відвідування: цифри, пояснення, графік */
+export function VisitsSkeleton() {
+  return (
+    <div>
+      <StatsSkeleton />
+      <Line className="w-72" text="mt-2 text-sm" />
+      <Bone className="mt-3 h-[270px] rounded-2xl" />
     </div>
   )
 }
 
-/** Аналітика: цифри, графік, рейтинги */
+/** Заголовок блоку аналітики (Card в analyticsUi) */
+function ChartCard({ children }: { children: ReactNode }) {
+  return (
+    <div className={`p-4 sm:p-5 ${CARD}`}>
+      <Line className="w-48" text="mb-4 font-display text-lg" />
+      {children}
+    </div>
+  )
+}
+/** Рядки «назва — число» зі смужкою (RankList) */
+function RankBones({ rows }: { rows: number }) {
+  return (
+    <div className="space-y-2.5">
+      {times(rows).map((i) => (
+        <div key={i}>
+          <Line className={['w-1/2', 'w-2/3', 'w-2/5'][i % 3]} text="text-sm" />
+          <Bone className="mt-1 h-2 rounded-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Аналітика продажів: цифри, графік, найпопулярніші товари, роди й міста */
 export function AnalyticsSkeleton() {
   return (
     <div className="space-y-6">
       <TilesSkeleton />
       <Skeleton className="space-y-6">
-        <ChartBone bars />
+        <ChartCard>
+          <Line className="w-72 max-w-full" text="mb-3 min-h-10 text-sm leading-5 sm:min-h-5" />
+          <div className="flex h-44 items-end gap-2 border-b-2 border-sand-200">
+            {[35, 60, 45, 80, 55, 70, 40, 90, 65, 50, 75, 60].map((h, i) => (
+              <span key={i} className="flex-1" style={{ height: `${h}%` }}>
+                <Bone className="h-full rounded-t-lg" />
+              </span>
+            ))}
+          </div>
+          <Line className="w-full" text="mt-1 text-[11px]" />
+        </ChartCard>
         <div className="grid gap-6 lg:grid-cols-2">
-          <ChartBone bars={false} />
-          <ChartBone bars={false} />
+          <ChartCard>
+            <div className="space-y-3">
+              {times(8).map((i) => (
+                <div key={i} className="flex items-center gap-3">
+                  <Bone className="ml-8 h-10 w-10 shrink-0 rounded-xl" />
+                  <div className="min-w-0 flex-1">
+                    <Line className={['w-1/2', 'w-2/3', 'w-2/5'][i % 3]} text="text-sm" />
+                    <Bone className="mt-1 h-2 rounded-full" />
+                  </div>
+                  <Bone className="h-8 w-14 rounded-lg" />
+                </div>
+              ))}
+            </div>
+          </ChartCard>
+          <div className="space-y-6">
+            <ChartCard>
+              <RankBones rows={6} />
+            </ChartCard>
+            <ChartCard>
+              <RankBones rows={5} />
+            </ChartCard>
+          </div>
         </div>
       </Skeleton>
     </div>
+  )
+}
+
+/** Аналітика рослин: п'ять цифр і рейтинги */
+export function PlantStatsSkeleton() {
+  return (
+    <div className="space-y-6">
+      <TilesSkeleton count={5} className="grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5 [&>*:last-child]:col-span-2 sm:[&>*:last-child]:col-span-1" tile="xl:min-h-[130px]" />
+      <Skeleton className="grid gap-6 lg:grid-cols-2">
+        <ChartCard>
+          <RankBones rows={4} />
+        </ChartCard>
+        <ChartCard>
+          <RankBones rows={4} />
+        </ChartCard>
+      </Skeleton>
+    </div>
+  )
+}
+
+/** «Чати»: ліворуч розмови, праворуч місце для вибраної */
+export function ChatsSkeleton() {
+  return (
+    <Skeleton className="md:grid md:h-[calc(100dvh-19rem)] md:min-h-[28rem] md:grid-cols-[20rem_minmax(0,1fr)] md:gap-4">
+      <div className="space-y-2 overflow-hidden md:pr-1">
+        {times(5).map((i) => (
+          <div key={i} className="flex items-center gap-3 rounded-2xl border-2 border-sand-200 bg-sand-50 p-3">
+            <Bone className="h-11 w-11 shrink-0 rounded-full" />
+            <div className="min-w-0 flex-1">
+              <Line className={['w-3/5', 'w-2/5', 'w-1/2'][i % 3]} />
+              <Line className="w-4/5" text="mt-0.5 text-sm" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="hidden rounded-3xl border-2 border-dashed border-sand-300 md:block" />
+    </Skeleton>
+  )
+}
+
+/** Список «Виправлень» під поясненням: кнопки правил, рядок і картки рослин */
+export function FixesSkeleton() {
+  return (
+    <Skeleton className="space-y-4">
+      <div className="flex flex-wrap gap-1.5">
+        {['w-20', 'w-36', 'w-40', 'w-44', 'w-40', 'w-32', 'w-48'].map((w, i) => (
+          <Bone key={i} className={`h-[30px] rounded-full ${w}`} />
+        ))}
+      </div>
+      <Line className="w-40" />
+      <div className="space-y-3">
+        {times(4).map((i) => (
+          <div key={i} className="rounded-2xl border-2 border-sand-200 bg-sand-50 p-3">
+            <div className="flex items-center gap-3">
+              <Bone className="h-12 w-12 shrink-0 rounded-xl" />
+              <Line className="w-48" />
+            </div>
+            <Bone className="mt-2 h-24 rounded-xl" />
+          </div>
+        ))}
+      </div>
+    </Skeleton>
   )
 }
 
@@ -331,7 +480,7 @@ export function BoxesSkeleton({ count = 6 }: { count?: number }) {
   return (
     <Skeleton className="grid gap-3 lg:grid-cols-2">
       {times(count).map((i) => (
-        <div key={i} className={`flex items-center gap-4 p-3 ${CARD}`}>
+        <div key={i} className={`flex items-center gap-4 p-3 lg:min-h-[217px] ${CARD}`}>
           <PhotoBone className="aspect-square w-28 shrink-0 rounded-2xl" />
           <div className="min-w-0 flex-1 space-y-2">
             <Line className="w-3/5" />

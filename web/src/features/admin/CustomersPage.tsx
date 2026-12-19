@@ -11,7 +11,7 @@ import { httpsCallable } from "firebase/functions";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { CustomersSkeleton, TilesSkeleton } from "../../shared/Skeleton";
+import { CustomersSkeleton, StatsSkeleton, VisitsSkeleton } from "../../shared/Skeleton";
 import { db, functions } from "../../firebase/config";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
@@ -158,13 +158,13 @@ export function CustomersPage() {
                     preventScrollReset: true,
                   })
                 }
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-colors ${
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-bold transition-colors min-[360px]:px-3 sm:px-4 ${
                   tab === id
                     ? "bg-brand-600 text-sand-50 shadow-sm"
                     : "text-sand-700 hover:text-ink"
                 }`}
               >
-                <Icon size={16} strokeWidth={2.25} aria-hidden />
+                <Icon size={16} strokeWidth={2.25} className="max-sm:hidden" aria-hidden />
                 {t(`admin.customers.tabs.${id}`)}
               </button>
             );
@@ -176,7 +176,7 @@ export function CustomersPage() {
               void (tab === "visits" ? visitors.refetch() : refetch())
             }
             disabled={fetching}
-            className="ml-auto min-h-10 rounded-xl px-3 text-sm font-bold text-brand-600 hover:bg-sand-200 disabled:opacity-50"
+            className="ml-auto min-h-10 min-w-34 rounded-xl px-3 text-right text-sm font-bold text-brand-600 hover:bg-sand-200 disabled:opacity-50"
           >
             {fetching ? t("loading") : t("admin.customers.refresh")}
           </button>
@@ -185,7 +185,7 @@ export function CustomersPage() {
 
       {tab === "reviews" && <ReviewsTab />}
       {tab === "visits" && visitors.isLoading && (
-        <TilesSkeleton count={3} className="grid-cols-3" />
+        <VisitsSkeleton />
       )}
       {tab === "visits" && visitors.isError && (
         <p className="text-red-700">{t("errors.loading")}</p>
@@ -216,7 +216,7 @@ export function CustomersPage() {
 
       {tab === "customers" && (
         <>
-          {isLoading && <TilesSkeleton count={3} className="mb-4 grid-cols-3" />}
+          {isLoading && <StatsSkeleton className="mb-4 max-sm:[&>div]:min-h-[90px]" />}
           {data && (
             <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
               <Stat
@@ -274,11 +274,10 @@ export function CustomersPage() {
           {/* Картки замість таблиці — однаково зручно з телефона й комп'ютера */}
           {rows.length > 0 && (
             <ul className="space-y-3">
-              {rows.map((c, i) => (
+              {rows.map((c) => (
                 <li
                   key={c.uid}
-                  style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
-                  className="grid animate-rise gap-3 rounded-3xl border-2 border-sand-200 bg-sand-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                  className="grid gap-3 rounded-3xl border-2 border-sand-200 bg-sand-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
                   <div className="min-w-0">
                     <p className="font-bold">
@@ -304,7 +303,7 @@ export function CustomersPage() {
                       {c.phone && (
                         <a
                           href={`tel:${c.phone}`}
-                          className="inline-flex items-center gap-1.5 font-medium text-brand-600 hover:underline"
+                          className="-my-2 inline-flex min-h-10 items-center gap-1.5 font-medium text-brand-600 hover:underline"
                         >
                           <Phone size={15} strokeWidth={2.25} aria-hidden />
                           {c.phone}

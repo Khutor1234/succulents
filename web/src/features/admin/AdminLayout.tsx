@@ -21,7 +21,7 @@ const tab = ({ isActive }: { isActive: boolean }) =>
 /**
  * Каркас адмінки. Комп'ютер: вкладки зліва (огляд, товари, покупці, аналітика, інструменти), «Замовлення» праворуч (у магазин — логотипом або кнопкою «Каталог» у шапці).
  * Товари керуються й прямо в магазині (кнопки продавця на картках).
- * Телефон: верхніх вкладок немає — усі розділи в нижньому меню (app/BottomNav, однакове з магазином).
+ * Телефон: верхніх вкладок немає — унизу «Замовлення» й «Адмінка» (app/BottomNav), решта розділів — з огляду /admin.
  */
 export function AdminLayout() {
   const { t } = useTranslation()
@@ -54,7 +54,7 @@ export function AdminLayout() {
           {newCount > 0 && (
             <span
               key={newCount}
-              className="inline-flex min-w-7 animate-pop justify-center rounded-full bg-sand-50 px-2 text-sm leading-7 text-sunset-600"
+              className="inline-flex min-w-7 justify-center rounded-full bg-sand-50 px-2 text-sm leading-7 text-sunset-600"
               aria-label={t('admin.newOrdersCount', { count: newCount })}
             >
               {newCount}

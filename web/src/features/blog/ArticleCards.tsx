@@ -99,7 +99,7 @@ export function ArticleCard({ article }: { article: Article }) {
   return (
     <Link
       to={`/blog/${article.slug}`}
-      className="group flex flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-1 hover:border-sand-300 hover:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.25)]"
+      className="group flex flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-3 transition-[border-color,box-shadow] duration-200 hover:border-sand-300 hover:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.25)]"
     >
       <div className="relative">
         <Cover icon={article.icon} cover={covers?.get(article.slug)} />

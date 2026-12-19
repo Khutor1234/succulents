@@ -7,6 +7,7 @@ import { formatPrice } from '../../lib/format'
 import { orderBonus, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
 import type { Product } from '../../lib/types'
 import { cartPhoto } from '../../shared/kinds'
+import { useMyLevel } from '../account/level'
 import { useCart, type CartItem } from './cartStore'
 
 // settings/shop: знижки й поріг безкоштовної доставки. Читають усі, змінює продавець (Rules: settings)
@@ -53,7 +54,7 @@ export function useShopTexts() {
   const promo = usePromo()
   const { minOrder, bonusPercent, welcomeBonus } = promo
   // Зі знижками бонусів може бути менше (спільна межа) — тоді чесно «до 10%»
-  const limited = promo.maxBenefit > 0 && bonusPercent + Math.max(promo.upsellPercent, promo.bundlePercent) > promo.maxBenefit
+  const limited = promo.maxBenefit > 0 && bonusPercent + Math.max(promo.bundlePercent, ...promo.levels.map((l) => l.percent)) > promo.maxBenefit
   const percent = `${limited ? 'до ' : ''}${bonusPercent}%`
   const Percent = `${limited ? 'До ' : ''}${bonusPercent}%`
   const welcome = formatPrice(welcomeBonus, 'uk')
@@ -88,19 +89,21 @@ export function useSavePromo() {
 export function useCartPricing() {
   const items = useCart((s) => s.items)
   const promo = usePromo()
+  const { level } = useMyLevel()
+  const levelPercent = level?.percent ?? 0
   return useMemo(() => {
-    const prices = promoPrices(items, promo)
+    const prices = promoPrices(items, promo, levelPercent)
     const priceOf = (item: CartItem) => {
       const p = prices.get(item.productId) ?? { price: item.price }
-      return { ...p, percent: p.promo === 'bundle' ? promo.bundlePercent : promo.upsellPercent }
+      return { ...p, percent: p.promo === 'bundle' ? promo.bundlePercent : levelPercent }
     }
     const total = items.reduce((sum, i) => sum + priceOf(i).price * i.qty, 0)
-    // Скільки зекономлено всіма знижками разом (блок у кошику й набори)
+    // Скільки зекономлено всіма знижками разом (рівень і набори)
     const saved = items.reduce((sum, i) => sum + i.price * i.qty, 0) - total
     /** Бонуси за цей кошик, якщо сплатити paid (після списання бонусів сума менша) */
     const bonusOf = (paid: number) => orderBonus({ full: total + saved, goods: total, paid }, promo)
     return { total, saved, bonusOf, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
-  }, [items, promo])
+  }, [items, promo, levelPercent])
 }
 
 /** Товар → позиція кошика */

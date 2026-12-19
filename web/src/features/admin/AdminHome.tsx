@@ -1,6 +1,7 @@
 import { BarChart3, ChevronRight, ClipboardList, LayoutGrid, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { LogoutButton } from '../../app/LogoutButton'
 import { useRemembered } from '../../app/remember'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
@@ -45,8 +46,7 @@ export function AdminHome() {
         <SucculentIcon className="pointer-events-none absolute -right-6 -bottom-10 h-44 w-44 text-sand-50/15" />
         <span className="relative font-display text-6xl leading-none font-extrabold tabular-nums sm:text-7xl">{orders ? fresh : '·'}</span>
         {/* Без relative: посилання «Замовлення» розтягнуте на всю картку, а кнопки вкладок лежать поверх */}
-        <div className="min-w-0 flex-1 items-center gap-x-8 sm:flex">
-          <div>
+        <div className="min-w-0 flex-1">
           <span className="flex items-center gap-2 font-display text-2xl font-extrabold sm:text-3xl">
             <ClipboardList size={26} strokeWidth={2.2} className="hidden shrink-0 sm:block" aria-hidden />
             <Link to="/admin/orders" className="after:absolute after:inset-0 after:rounded-[2rem]">
@@ -57,10 +57,10 @@ export function AdminHome() {
             {!orders ? '\u00a0' : fresh > 0 ? t('admin.home.ordersNew', { count: fresh }) : t('admin.home.ordersNone')}
             {inWork > 0 && `, ${t('admin.home.ordersInWork', { count: inWork })}`}
           </span>
-          </div>
-          <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-2 sm:mt-0">
+          {/* Кнопки — під рядком про замовлення (прохання власниці 20.12.2026) */}
+          <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-1.5 sm:gap-2">
             {tabLinks('/admin/orders', ORDER_TABS, (id) => t(id === 'chats' ? 'admin.chats.title' : 'admin.orders')).map((tab) => (
-              <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center rounded-full bg-sand-50/20 px-3.5 text-sm font-bold transition-colors hover:bg-sand-50/35">
+              <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center rounded-full bg-sand-50/20 px-3 text-[13px] sm:px-3.5 sm:text-sm font-bold transition-colors hover:bg-sand-50/35">
                 {tab.label}
                 {tab.to.endsWith('=chats') && unread > 0 && ` (${unread})`}
               </Link>
@@ -76,7 +76,7 @@ export function AdminHome() {
           tone="brand"
           icon={LayoutGrid}
           title={t('admin.list.title')}
-          figure={products && t('admin.list.count', { count: products.count })}
+          figure={products ? t('admin.list.count', { count: products.count }) : '\u00a0'}
           note={hidden > 0 ? t('admin.home.hidden', { count: hidden }) : undefined}
           text={t('admin.home.catalogText')}
           tabs={[
@@ -89,7 +89,7 @@ export function AdminHome() {
           tone="sand"
           icon={BarChart3}
           title={t('analytics.title')}
-          figure={revenue !== undefined ? formatPrice(revenue, lang) : undefined}
+          figure={revenue !== undefined ? formatPrice(revenue, lang) : '\u00a0'}
           note={revenue !== undefined ? t('admin.home.revenueMonth') : undefined}
           text={t('admin.home.analyticsText')}
           tabs={tabLinks('/admin/analytics', ANALYTICS_TABS, (id) => t(`analytics.tabs.${id}`))}
@@ -111,6 +111,7 @@ export function AdminHome() {
           tabs={tabLinks('/admin/tools', TOOL_TABS, (id) => t(`admin.fixes.tabsShort.${id}`))}
         />
       </div>
+      <LogoutButton />
     </div>
   )
 }
@@ -146,19 +147,18 @@ function Section({
           <Icon size={24} strokeWidth={2.2} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5">
           <h2 className="font-display text-2xl leading-tight font-extrabold text-ink">
             <Link to={to} className="after:absolute after:inset-0 after:rounded-[2rem]">
               {title}
             </Link>
           </h2>
+          {/* Цифра — окремим рядком під назвою (прохання власниці 20.12.2026) */}
           {figure && (
-            <p>
+            <p className="leading-snug">
               <span className={`font-display text-lg font-bold tabular-nums ${c.figure}`}>{figure}</span>
               {note && <span className="text-sm text-sand-700">, {note}</span>}
             </p>
           )}
-          </div>
           <p className="text-sm text-sand-700">{text}</p>
         </div>
         <ChevronRight size={22} strokeWidth={2.4} className="mt-2 shrink-0 text-sand-700 transition-transform group-hover:translate-x-1" aria-hidden />

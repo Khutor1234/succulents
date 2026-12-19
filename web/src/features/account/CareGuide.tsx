@@ -1,6 +1,7 @@
-import { ArrowRight, Droplets, PackageOpen, Shovel, Sprout, Sun } from 'lucide-react'
+import { ArrowRight, Droplets, Leaf, PackageOpen, Shovel, Sprout, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
+import { Fold } from './Fold'
 
 const STEPS: { icon: ReactNode; title: string; text: string; link?: { to: string; label: string } }[] = [
   {
@@ -37,14 +38,10 @@ const STEPS: { icon: ReactNode; title: string; text: string; link?: { to: string
 /** Коротка пам’ятка в кабінеті: що робити з новою рослиною. */
 export function CareGuide() {
   return (
-    <section className="rounded-[32px] bg-brand-600 p-5 text-sand-50 sm:p-7" aria-labelledby="care-title">
-      <h2 id="care-title" className="font-display text-2xl font-extrabold sm:text-3xl">
-        Пам’ятка: нова рослина вдома
-      </h2>
-      <p className="mt-1 text-sm text-sand-100">П’ять простих кроків, щоб рослина швидко прижилась.</p>
-      <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <Fold icon={<Leaf size={22} strokeWidth={2.25} aria-hidden />} title="Нова рослина вдома" hint="П’ять простих кроків, щоб вона швидко прижилась">
+      <ol className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="flex flex-col rounded-2xl bg-sand-50 p-4 text-ink">
+          <li key={s.title} className="flex flex-col rounded-2xl bg-sand-100 p-4 text-ink">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-600">{s.icon}</span>
               <span className="font-display text-lg font-extrabold">
@@ -62,15 +59,15 @@ export function CareGuide() {
           </li>
         ))}
         {/* Остання плитка — до всіх статей */}
-        <li className="flex flex-col justify-center rounded-2xl border-2 border-dashed border-sand-100/50 p-4">
+        <li className="flex flex-col justify-center rounded-2xl border-2 border-dashed border-sand-300 p-4">
           <p className="font-bold">Є питання?</p>
-          <p className="mt-1 text-sm text-sand-100">Про шкідників, зимівлю, добрива й інше — у блозі.</p>
-          <Link to="/blog" className="mt-3 inline-flex min-h-10 items-center gap-2 self-start rounded-xl bg-sand-50 px-4 text-sm font-bold text-brand-700 hover:bg-sand-100">
+          <p className="mt-1 text-sm text-sand-700">Про шкідників, зимівлю, добрива й інше — у блозі.</p>
+          <Link to="/blog" className="mt-3 inline-flex min-h-10 items-center gap-2 self-start rounded-xl bg-brand-600 px-4 text-sm font-bold text-sand-50 hover:bg-brand-700">
             Усі статті
             <ArrowRight size={14} strokeWidth={2.4} aria-hidden />
           </Link>
         </li>
       </ol>
-    </section>
+    </Fold>
   )
 }

@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from 'react'
+import { useRemembered } from '../../app/remember'
 import { Send, Truck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { OrdersSkeleton } from '../../shared/Skeleton'
@@ -25,20 +27,29 @@ export function OrdersPage() {
   const { t } = useTranslation()
   const lang = useLang()
   const orders = useMyOrders()
+  const known = useRemembered('myOrders', orders.data?.length)
+  // Висоти перших замовлень з минулого разу — щоб обриси були точно такі самі
+  const [measured, setMeasured] = useState<number[]>()
+  const heights = useRemembered('myOrderHeights', measured)
+  const list = useRef<HTMLUListElement>(null)
+  useLayoutEffect(() => {
+    if (orders.data?.length && list.current) setMeasured([...list.current.children].slice(0, 5).map((x) => (x as HTMLElement).offsetHeight))
+  }, [orders.data])
 
   return (
     <div>
       <BackToAccount />
       <PageTitle>{t('account.orders')}</PageTitle>
-      {orders.isPending && <OrdersSkeleton />}
       {orders.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {orders.data?.length === 0 && <p className="text-sand-700">{t('account.noOrders')}</p>}
-      {!!orders.data?.length && (
+      {/* Є що показати (чи було минулого разу) — блок бота одразу, щоб замовлення під ним не зсувались */}
+      {!!known && (
         <div className="mb-4">
           <TelegramCard orders={orders.data} />
         </div>
       )}
-      <ul className="space-y-3">
+      {orders.isPending && <OrdersSkeleton count={Math.min(known ?? 3, 5)} heights={heights} />}
+      <ul ref={list} className="space-y-3 empty:hidden">
         {orders.data?.map((o) => (
           <li key={o.id} className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-5">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">

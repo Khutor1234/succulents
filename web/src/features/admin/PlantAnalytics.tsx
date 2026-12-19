@@ -21,7 +21,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { AnalyticsSkeleton } from '../../shared/Skeleton'
+import { PlantStatsSkeleton } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { baseKey, nameKey, parseForms } from '../../lib/plantName'
@@ -266,7 +266,6 @@ export function PlantAnalytics() {
     }
   }, [products, scope])
 
-  if (isLoading) return <AnalyticsSkeleton />
   if (isError) return <p className="text-red-700">{t('errors.loading')}</p>
 
   const pct = (n: number) => (stats ? Math.round((n / stats.total) * 100) : 0)
@@ -308,7 +307,7 @@ export function PlantAnalytics() {
               role="radio"
               aria-checked={scope === s}
               onClick={() => setScope(s)}
-              className={`min-h-10 rounded-xl px-3 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 ${
+              className={`min-h-10 rounded-xl px-1 text-[13px] font-bold whitespace-nowrap transition-colors min-[360px]:px-3 min-[360px]:text-sm sm:px-4 ${
                 scope === s ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
               }`}
             >
@@ -318,7 +317,9 @@ export function PlantAnalytics() {
         </div>
       </div>
 
-      {!stats ? (
+      {isLoading ? (
+        <PlantStatsSkeleton />
+      ) : !stats ? (
         <p className="rounded-3xl border-2 border-dashed border-sand-300 py-12 text-center text-sand-700">{t('plantStats.empty')}</p>
       ) : (
         <>

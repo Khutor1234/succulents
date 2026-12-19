@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
 import { DesertScene } from '../../shared/desert'
-import { CardsSkeleton } from '../../shared/Skeleton'
+import { CardsSkeleton, Line } from '../../shared/Skeleton'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { db } from '../../firebase/config'
@@ -58,7 +58,12 @@ export function FavoritesPage() {
         </div>
       ) : (
         <>
-          {isLoading && <CardsSkeleton count={Math.min(ids.length, 9)} />}
+          {isLoading && (
+            <>
+              <Line className="w-48" text="-mt-2 mb-4" />
+              <CardsSkeleton count={Math.min(ids.length, 9)} />
+            </>
+          )}
           {isError && <p className="text-red-700">{t('errors.loading')}</p>}
           {data && (
             <p className="-mt-2 mb-4 text-sand-700">

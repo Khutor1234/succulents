@@ -24,8 +24,6 @@ export const createOrderSchema = z.object({
       z.object({
         productId: z.string().min(1).max(128),
         qty: z.int().min(1).max(99),
-        /** Додано з блоку «Додайте до замовлення» в кошику; знижку рахує сервер (promo.ts) */
-        upsell: z.boolean().optional(),
         /** Ключ набору «Разом дешевше» — однаковий у трьох рослин */
         bundle: z.string().min(1).max(400).optional(),
       }),
@@ -64,9 +62,9 @@ export interface OrderItem {
   kinds?: ('cutting' | 'baby')[]
   /** Ціна на момент замовлення — є, якщо продавець потім змінив ціну позиції. */
   originalPrice?: number
-  /** Звичайна ціна, якщо позиція зі знижкою: 'upsell' — з блоку в кошику, 'bundle' — набір (promo.ts) */
+  /** Звичайна ціна, якщо позиція зі знижкою: 'level' — рівень покупця, 'bundle' — набір (promo.ts); 'upsell' — лише старі замовлення */
   basePrice?: number
-  promo?: 'upsell' | 'bundle'
+  promo?: 'upsell' | 'bundle' | 'level'
   /** Позицію додав продавець після оформлення (покупець її не замовляв). */
   added?: boolean
 }
@@ -112,6 +110,8 @@ export interface Order {
   bonusPercent?: number
   /** Спільна межа знижок і бонусів, % на момент замовлення (немає — межі не було) */
   maxBenefit?: number
+  /** Рівень покупця на момент замовлення (promo.ts) */
+  level?: { name: string; percent: number }
   // Службові позначки тригера onOrderStatusChanged — щоб кожна дія виконалась рівно один раз.
   bonusCredited?: boolean
   bonusRefunded?: boolean

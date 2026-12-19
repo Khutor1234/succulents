@@ -1,3 +1,4 @@
+import { useRemembered } from '../../app/remember'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { Check, Copy, MessageCircle, Send } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -6,6 +7,7 @@ import { Link } from 'react-router'
 import { db } from '../../firebase/config'
 import type { Order, OrderStatus } from '../../lib/types'
 import { ICON } from '../../shared/icon'
+import { SETTINGS_BOX, SETTINGS_CARD } from './SettingsField'
 import { useUpdateOrder } from './api'
 import { chatHref, useChat } from './chats'
 
@@ -139,29 +141,39 @@ export function RequisitesEditor() {
       .catch(() => setValue(''))
   }, [])
 
-  if (value === null) return null
-  const empty = !saved.trim()
+  // Поки вантажиться — порожнє поле тієї ж висоти, що минулого разу (пам'ятаємо лише кількість рядків)
+  const rows = useRemembered('requisiteRows', value?.split('\n').length) ?? 1
+  const empty = value !== null && !saved.trim()
 
   return (
-    <section className={`mb-5 rounded-2xl border-2 p-4 text-sm ${empty ? 'border-sunset-500 bg-sunset-100' : 'border-sand-200'}`}>
-      <h2 className="font-bold">
-        💳 {t('admin.tg.requisites')}
-        {empty && <span className="ml-2 font-normal text-sunset-700">— {t('admin.tg.requisitesEmpty')}</span>}
+    <section className="mb-6">
+      <h2 className="font-display text-xl font-extrabold text-brand-600">
+        {t('admin.tg.requisites')}
+        {empty && <span className="ml-2 font-sans text-sm font-bold text-sunset-700">{t('admin.tg.requisitesEmpty')}</span>}
       </h2>
-      <p className="mt-2 text-sand-700">{t('admin.tg.requisitesHint')}</p>
+      <p className="mt-0.5 text-sm text-sand-700">{t('admin.tg.requisitesHint')}</p>
+      {/* Одне поле, як решта; кілька рядків (картка, IBAN, отримувач) — саме стає вищим */}
+      <div className={`mt-3 flex flex-wrap items-end gap-3 ${SETTINGS_CARD.replace('space-y-3 ', '')}`}>
+      <label className="block min-w-60 flex-1">
+        <span className="block text-sm font-bold">{t('admin.tg.requisitesPlaceholder')}</span>
+        <span className={`mt-1 ${SETTINGS_BOX}`}>
       <textarea
-        value={value}
+        value={value ?? ''}
+        disabled={value === null}
         onChange={(e) => {
           setValue(e.target.value)
           setState('idle')
         }}
-        rows={4}
-        placeholder={t('admin.tg.requisitesPlaceholder')}
-        className="mt-2 w-full rounded-xl border-2 border-sand-200 bg-sand-50 px-3 py-2 focus:border-brand-500 focus:outline-none"
+        rows={rows}
+        style={value === null ? { minHeight: `${rows * 1.5 + 1}rem` } : undefined}
+        className="field-sizing-content block w-full resize-none bg-transparent px-3 py-2 text-base focus:outline-none"
       />
-      <div className="mt-2 flex items-center gap-3">
+        </span>
+      </label>
+      <div className="flex items-center gap-3">
         <button
           onClick={async () => {
+            if (value === null) return
             setState('saving')
             try {
               await setDoc(ref, { requisites: value.trim(), updatedAt: serverTimestamp() }, { merge: true })
@@ -171,14 +183,15 @@ export function RequisitesEditor() {
               setState('error')
             }
           }}
-          disabled={state === 'saving' || value.trim() === saved}
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-brand-600 px-5 font-bold text-sand-50 hover:bg-brand-700 disabled:opacity-50"
+          disabled={value === null || state === 'saving' || value.trim() === saved}
+          className="inline-flex min-h-12 items-center gap-2 rounded-xl bg-brand-600 px-6 font-bold text-sand-50 hover:bg-brand-700 disabled:opacity-50"
         >
           <Check {...ICON} />
           {t('admin.tg.requisitesSave')}
         </button>
         {state === 'saved' && <span className="font-bold text-brand-600">{t('admin.tg.requisitesSaved')}</span>}
         {state === 'error' && <span className="font-bold text-red-700">{t('admin.saveError')}</span>}
+      </div>
       </div>
     </section>
   )

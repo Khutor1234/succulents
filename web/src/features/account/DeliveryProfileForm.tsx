@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { ICON } from '../../shared/icon'
 import { useTranslation } from 'react-i18next'
 import { Button, Input } from '../../shared/ui'
+import { Fold } from './Fold'
 import {
   deliveryProfileSchema,
   EMPTY,
@@ -18,17 +19,12 @@ export function DeliveryProfileSection() {
   const { data } = useDeliveryProfile()
 
   return (
-    <section className="rounded-[32px] border-2 border-sand-200 bg-sand-50 p-6">
-      <h2 className="flex items-center gap-2 font-display text-2xl font-extrabold text-brand-600">
-        <MapPin {...ICON} />
-        {t('profile.title')}
-      </h2>
-      <p className="mt-1 mb-5 text-sand-700">{t('profile.hint')}</p>
+    <Fold icon={<MapPin {...ICON} />} title={t('profile.title')} hint={[data?.city, data?.warehouse].filter(Boolean).join(', ') || t('profile.hint')}>
       {/* Поля — одразу (поки дані вантажаться — порожні й неактивні); key: форма створюється заново вже з даними */}
       <fieldset disabled={!data}>
         <ProfileForm key={JSON.stringify(data)} initial={data ?? EMPTY} />
       </fieldset>
-    </section>
+    </Fold>
   )
 }
 

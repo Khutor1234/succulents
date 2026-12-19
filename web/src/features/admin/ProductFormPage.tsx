@@ -766,7 +766,7 @@ function ProductForm({ product, source }: { product: Product | null; source?: Pr
         <p className="flex min-w-0 items-center gap-1 text-xs text-sand-600">
           <Link2 size={12} strokeWidth={2.25} className="shrink-0" aria-hidden />
           <span className="truncate">/product/{slugValue || '…'}</span>
-          <button type="button" onClick={() => setSlugEditing(true)} className="shrink-0 underline decoration-dotted underline-offset-2 hover:text-brand-600">
+          <button type="button" onClick={() => setSlugEditing(true)} className="-my-2 shrink-0 px-2 py-3 underline decoration-dotted underline-offset-2 hover:text-brand-600">
             {t('admin.fields.slugChange')}
           </button>
         </p>

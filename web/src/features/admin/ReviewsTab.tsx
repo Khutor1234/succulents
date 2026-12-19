@@ -1,3 +1,4 @@
+import { useRemembered } from '../../app/remember'
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, type Timestamp } from 'firebase/firestore'
 import { MessageCircle, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -40,6 +41,7 @@ function useReviews() {
 export function ReviewsTab() {
   const { t } = useTranslation()
   const reviews = useReviews()
+  const count = useRemembered('reviews', reviews?.length)
   const [failed, setFailed] = useState(false)
   // Список оновиться сам (onSnapshot). Сам текст покупця лишається в листуванні («Чати»)
   const remove = (r: Review) => {
@@ -47,7 +49,7 @@ export function ReviewsTab() {
     setFailed(false)
     deleteDoc(doc(db, 'reviews', r.id)).catch(() => setFailed(true))
   }
-  if (!reviews) return <RowsSkeleton boxed avatar={false} />
+  if (!reviews) return count === 0 ? null : <RowsSkeleton boxed avatar={false} count={Math.min(count ?? 3, 5)} />
   if (!reviews.length) return <p className="rounded-2xl bg-sand-100 p-4 text-sand-700">{t('admin.reviews.empty')}</p>
   const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
   return (

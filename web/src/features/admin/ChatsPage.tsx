@@ -2,7 +2,7 @@ import { Bot, ChevronLeft, CreditCard, ImagePlus, Loader2, MessageCircle, Phone,
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { MessagesSkeleton, RowsSkeleton } from '../../shared/Skeleton'
+import { MessagesSkeleton, ChatsSkeleton } from '../../shared/Skeleton'
 import type { Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { markChatRead, orderChat, useChatMessages, useChatOrders, useChats, type ChatMessage, type ChatSummary } from './chats'
@@ -46,7 +46,7 @@ export function ChatsPage() {
       { replace: !!openId },
     )
 
-  if (chats === null) return <RowsSkeleton boxed count={6} className="md:max-w-80" />
+  if (chats === null) return <ChatsSkeleton />
 
   return (
     <div className="md:grid md:h-[calc(100dvh-19rem)] md:min-h-[28rem] md:grid-cols-[20rem_minmax(0,1fr)] md:gap-4">

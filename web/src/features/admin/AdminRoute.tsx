@@ -4,11 +4,16 @@ import { PageSkeleton } from '../../shared/PageSkeleton'
 import { RequireRole } from '../auth/RequireRole'
 import { AdminHome } from './AdminHome'
 import { AdminLayout } from './AdminLayout'
-import { loadAdmin } from './preload'
+import { admin, loadAdmin } from './preload'
 
 // Код розділів адмінки — окремий файл, який вантажиться тільки продавцю. Меню й огляд — маленькі, тож разом із сайтом:
 // вони з'являються одразу, без лоадера (прохання власниці 19.12.2026).
-const AdminApp = lazy(loadAdmin)
+const LazyAdmin = lazy(loadAdmin)
+function AdminPages() {
+  // Уже завантажений код — без Suspense: він і тоді на мить показав би обриси
+  const App = admin.App ?? LazyAdmin
+  return <App />
+}
 
 export function AdminRoute() {
   return (
@@ -20,7 +25,7 @@ export function AdminRoute() {
             path="*"
             element={
               <Suspense fallback={<PageSkeleton />}>
-                <AdminApp />
+                <AdminPages />
               </Suspense>
             }
           />

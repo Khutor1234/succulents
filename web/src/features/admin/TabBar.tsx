@@ -56,7 +56,7 @@ export function TabBar<T extends string>({
           role="tab"
           aria-selected={active === id}
           onClick={() => onChange(id)}
-          className={`inline-flex min-h-10 flex-auto items-center justify-center gap-1 rounded-xl px-3 sm:flex-none text-sm font-bold whitespace-nowrap transition-colors sm:gap-1.5 sm:px-4 ${
+          className={`inline-flex min-h-10 flex-auto items-center justify-center gap-1 rounded-xl px-2.5 min-[360px]:px-3 sm:flex-none text-sm font-bold whitespace-nowrap transition-colors sm:gap-1.5 sm:px-4 ${
             active === id ? 'bg-brand-600 text-sand-50 shadow-sm' : 'text-sand-700 hover:text-ink'
           }`}
         >

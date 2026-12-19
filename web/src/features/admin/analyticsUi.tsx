@@ -18,7 +18,7 @@ export function Card({ title, icon: Icon, children }: { title: string; icon: Luc
 
 export function Tile({ icon: Icon, label, value, hint, accent, className = '' }: { icon: LucideIcon; label: string; value: string; hint?: string; accent?: boolean; className?: string }) {
   return (
-    <div className={`animate-rise rounded-3xl p-4 ${className} ${accent ? 'bg-brand-600 text-sand-50' : 'border-2 border-sand-200 bg-sand-50'}`}>
+    <div className={`rounded-3xl p-4 ${className} ${accent ? 'bg-brand-600 text-sand-50' : 'border-2 border-sand-200 bg-sand-50'}`}>
       <p className={`flex items-center gap-1.5 text-sm font-bold ${accent ? 'text-sand-200' : 'text-sand-700'}`}>
         <Icon size={16} strokeWidth={2.25} aria-hidden />
         {label}

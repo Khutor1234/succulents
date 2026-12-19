@@ -45,13 +45,15 @@
   --color-dune-ink: #2b2118;
   --color-dune-cactus: #2e5b45;
 
+  /* Рівні покупців: яскраві, свій колір для кожного, однакові у світлій і темній темі (під світлим текстом контраст 4.5:1) */
+
   /* Анімації кошика */
   --animate-pop: pop 350ms cubic-bezier(0.3, 1.6, 0.5, 1);
   --animate-toast-in: toast-in 300ms cubic-bezier(0.2, 1.2, 0.4, 1);
   --animate-toast-bar: toast-bar 3000ms linear forwards;
-  /* Плавна поява сторінки при переході й карток у сітці (з невеликою затримкою одна за одною) */
-  --animate-page-in: page-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-rise: rise 480ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* Поява сторінки при переході — лише коротке проявлення, без руху: разом зі скелетонами картки ніби стрибали
+     (прохання власниці 20.12.2026). Не додавати сюди зсувів чи масштабу */
+  --animate-page-in: page-in 160ms ease-out;
   /* Легке погойдування іконки (кошик при наведенні) */
   --animate-wiggle: wiggle 500ms ease-in-out;
   /* Пташки на головній ілюстрації — повільно ширяють туди й назад */
@@ -81,12 +83,8 @@
   }
 
   @keyframes page-in {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: none; }
-  }
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(18px) scale(0.98); }
-    to { opacity: 1; transform: none; }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   @keyframes wiggle {
     0%, 100% { transform: rotate(0); }
@@ -110,6 +108,24 @@
 
   /* Пустеля (shared/desert.tsx, підвал, кнопка «У кошик»): рослини гойдаються від вітру, виростають із піску, сходить сонце */
   --animate-sway: sway 4.5s ease-in-out infinite alternate;
+  /* Вітер у дюнах унизу сайту: спокійне хитання, інколи порив сильніший (прохання власниці 20.12.2026) */
+  --animate-wind: wind 9s ease-in-out infinite;
+  @keyframes wind {
+    0%, 100% { rotate: -2deg; }
+    18% { rotate: 4deg; }
+    34% { rotate: -1deg; }
+    52% { rotate: 7deg; }
+    62% { rotate: 3deg; }
+    72% { rotate: 6deg; }
+    88% { rotate: -3deg; }
+  }
+  /* Квітка на кактусі в дюнах: більшість часу — бутончик, раз на цикл розкривається й знову ховається */
+  --animate-bloom: bloom 16s ease-in-out infinite;
+  @keyframes bloom {
+    0%, 30%, 100% { scale: 0; }
+    40%, 80% { scale: 1; }
+    90% { scale: 0; }
+  }
   --animate-grow: grow 700ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
   --animate-grow-loop: grow-loop 1.8s ease-in-out infinite;
   /* Квітка на кактусі кнопки «У кошик» розкривається, коли додали ще одну штуку */
@@ -261,6 +277,47 @@ body {
   [role='button']:not([aria-disabled='true']),
   label:has(input[type='checkbox'], input[type='radio']) {
     cursor: pointer;
+  }
+}
+
+/* Рівні покупців — як метали (прохання власниці 20.12.2026): бронза, срібло, золото, діамант. Полиск — переходом кольору,
+   --metal-ink — малюнок і текст на металі, --metal-line — лінія шкали. Однакові у світлій і темній темі */
+.metal {
+  color: var(--metal-ink);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.55),
+    0 1px 2px rgb(60 40 20 / 0.28);
+}
+.metal-0 {
+  --metal-ink: #45220c;
+  --metal-line: #b9784a;
+  background: linear-gradient(140deg, #f6d9bd 0%, #d59b6b 34%, #b97a4a 58%, #e6b88f 100%);
+}
+.metal-1 {
+  --metal-ink: #303945;
+  --metal-line: #9aa4b0;
+  background: linear-gradient(140deg, #ffffff 0%, #cfd5dc 34%, #a9b2bd 58%, #eef1f4 100%);
+}
+.metal-2 {
+  --metal-ink: #4a3203;
+  --metal-line: #cf9f2e;
+  background: linear-gradient(140deg, #fff4c9 0%, #ebc55a 34%, #cf9f2e 58%, #f9e196 100%);
+}
+.metal-3 {
+  --metal-ink: #17465f;
+  --metal-line: #7dbdd8;
+  background: linear-gradient(140deg, #ffffff 0%, #bfe9f7 28%, #8fcbe4 52%, #dcd6fb 76%, #f2fdff 100%);
+}
+
+/* Дрібні кнопки в ряд (іконки продавця): на дотиковому екрані натискаються й трохи поза краєм, вигляд не міняється */
+@media (pointer: coarse) {
+  .touch-row :is(a, button) {
+    position: relative;
+  }
+  .touch-row :is(a, button)::after {
+    content: '';
+    position: absolute;
+    inset: -7px -2px;
   }
 }
 

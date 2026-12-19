@@ -1,3 +1,4 @@
+import { useRemembered } from '../../app/remember'
 import { Check, ChevronDown, EyeOff, List, ListChecks, Pencil, Plus, PowerOff, Tags } from 'lucide-react'
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -130,6 +131,9 @@ export function ProductListPage() {
   }, [data, category, origin, show, query, sort, nameOf, t])
   const { visible, sentinel } = useProgressive(shown, 60, `${tab}|${show}|${origin}|${category}|${query}|${sort}`)
 
+  // Скільки рядків було минулого разу — стільки ж обрисів, поки вантажиться
+  const rows = useRemembered(`rows.${tab}`, data && shown.length)
+
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{t('admin.list.title')}</h1>
@@ -195,9 +199,9 @@ export function ProductListPage() {
         />
       </div>
 
-      {isLoading && <ProductRowsSkeleton />}
-      {isError && <p className="text-red-700">{t('errors.loading')}</p>}
+            {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {tab === 'disabled' && <p className="text-sm text-sand-700">{t('admin.list.disabledHint')}</p>}
+      {isLoading && <ProductRowsSkeleton count={Math.min(12, rows ?? 12)} />}
       {data && <p className="text-sm font-bold text-sand-700">{t('admin.list.count', { count: shown.length })}</p>}
 
       {/* Без overflow-hidden: збільшене фото при наведенні має виходити за межі списку */}
@@ -268,7 +272,7 @@ export function Row({ product, lead, trail, done = false }: { product: Product; 
       <div
         // Телефон: сітка з однаковими колонками — кожна кнопка рівно однієї ширини
         style={{ gridTemplateColumns: `repeat(${(product.category === PLANT_CATEGORY ? 10 : 8) + (trail ? 1 : 0)}, minmax(0, 1fr))` }}
-        className="grid w-full items-center gap-1 max-sm:[&>*]:w-full max-sm:[&>*]:aspect-square max-sm:[&>*]:!h-auto max-sm:[&>*]:max-w-11 max-sm:[&>*]:justify-self-center max-sm:[&>span>button]:!h-full max-sm:[&>span>button]:!w-full max-sm:[&>*]:!rounded-[30%] max-sm:[&>span>button]:!rounded-[30%] max-sm:[&_svg]:!size-[45%] sm:flex sm:w-auto sm:gap-1">
+        className="touch-row grid w-full items-center gap-1 max-sm:[&>*]:w-full max-sm:[&>*]:aspect-square max-sm:[&>*]:!h-auto max-sm:[&>*]:max-w-11 max-sm:[&>*]:justify-self-center max-sm:[&>span>button]:!h-full max-sm:[&>span>button]:!w-full max-sm:[&>*]:!rounded-[30%] max-sm:[&>span>button]:!rounded-[30%] max-sm:[&_svg]:!size-[45%] sm:flex sm:w-auto sm:gap-1">
         {/* Порядок кнопок — однаковий скрізь (картка, сторінка товару, форма): копіювати … вимкнути, редагувати, видалити */}
         <CopyName name={name} boxed />
         <VisibilityButton product={product} name={name} compact />

@@ -28,11 +28,50 @@ export const Aloe = draw(
   </>,
 )
 
+/** Малятко-літопс: два пухкі листочки */
+export const Baby = draw(
+  '0 0 60 44',
+  <path d="M30 42C14 45 4 36 5 23 6 9 20 4 30 14ZM30 42c16 3 26-6 25-19C54 9 40 4 30 14Z" />,
+)
+
+/** Паросток із двома листочками */
+export const Sprout = draw(
+  '0 0 60 44',
+  <>
+    <path d="M30 44V22" fill="none" />
+    <path d="M30 24C14 26 5 18 4 5c15-1 25 6 26 19ZM30 24c0-13 10-20 26-19-1 13-10 21-26 19Z" />
+  </>,
+)
+
 /** Круглий кактус із квіткою */
 export const BarrelCactus = draw(
   '0 0 60 56',
   <>
     <path d={BLOSSOM} className={WARM} />
+    <ellipse cx="30" cy="35" rx="26" ry="20" />
+    <path d="M30 15v40M19 18c-6 11-6 24 0 34M41 18c6 11 6 24 0 34" fill="none" />
+  </>,
+)
+
+/** Квітка, що час від часу розцвітає (низ сайту); delay — щоб на різних кактусах не разом */
+const bloom = (delay: string) => (
+  <path d={BLOSSOM} className={`origin-bottom animate-bloom [transform-box:fill-box] ${WARM}`} style={{ animationDelay: delay }} />
+)
+
+/** Ті самі кактуси для дюн унизу сайту — з квітками, що інколи розцвітають */
+export const BloomingCactus = draw(
+  '0 0 70 100',
+  <>
+    <g transform="translate(5 -6)">{bloom('-3s')}</g>
+    <path d="M27 100V14a8 8 0 0 1 16 0v42h5a5 5 0 0 0 5-5V36a6 6 0 0 1 12 0v17a15 15 0 0 1-15 15h-7v32Z" />
+    <path d="M27 76h-7A15 15 0 0 1 5 61V48a6 6 0 0 1 12 0v11a5 5 0 0 0 5 5h5" />
+    <path d="M35 20v10M35 42v10M35 66v10" fill="none" />
+  </>,
+)
+export const BloomingBarrel = draw(
+  '0 0 60 56',
+  <>
+    {bloom('-10s')}
     <ellipse cx="30" cy="35" rx="26" ry="20" />
     <path d="M30 15v40M19 18c-6 11-6 24 0 34M41 18c6 11 6 24 0 34" fill="none" />
   </>,
@@ -146,20 +185,20 @@ export function GrowingOasis({ percent }: { percent: number }) {
 const MAIN = { cactus: Cactus, palm: Palm, barrel: BarrelCactus }
 
 /**
- * Маленька сценка для порожніх сторінок (кошик, улюблене, пошук, 404, «Дякуємо»): рослини виростають із дюни, сходить сонце.
+ * Маленька сценка для порожніх сторінок (кошик, улюблене, пошук, 404, «Дякуємо»): рослини на дюні й сонце — нерухомі, щоб сторінка не «стрибала» при завантаженні.
  * `main` — головна рослина посередині.
  */
 export function DesertScene({ main = 'cactus', className = '' }: { main?: keyof typeof MAIN; className?: string }) {
   const Main = MAIN[main]
   return (
     <div className={`relative mx-auto h-40 w-64 overflow-hidden ${className}`} aria-hidden>
-      <SunMoon className="absolute bottom-7 left-[70%] h-16 animate-sunrise dark:bottom-24 dark:h-10" />
-      <Aloe className="absolute bottom-8 left-[67%] h-9 animate-grow" delay="250ms" />
+      <SunMoon className="absolute bottom-7 left-[70%] h-16 dark:bottom-24 dark:h-10" />
+      <Aloe className="absolute bottom-8 left-[67%] h-9" />
       <svg viewBox="0 0 256 60" className="absolute inset-x-0 bottom-0 h-15 w-full fill-sand-300">
         <path d="M60 60C110 40 150 18 190 22s50 20 62 38Z" />
       </svg>
-      <Main className={`absolute bottom-6 left-1/2 -translate-x-1/2 animate-grow ${main === 'barrel' ? 'h-20' : 'h-28'}`} />
-      {main !== 'barrel' && <BarrelCactus className="absolute bottom-4 left-[17%] h-11 animate-grow" delay="400ms" />}
+      <Main className={`absolute bottom-6 left-1/2 -translate-x-1/2 ${main === 'barrel' ? 'h-20' : 'h-28'}`} />
+      {main !== 'barrel' && <BarrelCactus className="absolute bottom-4 left-[17%] h-11" />}
       <svg viewBox="0 0 256 60" className="absolute inset-x-0 bottom-0 h-15 w-full fill-brand-600">
         <path d="M4 60C50 22 110 24 150 36s70 12 102 24Z" />
       </svg>

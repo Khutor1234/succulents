@@ -70,7 +70,7 @@ export function ProductCard({
     <article
       // Продавцю картка одразу каже про стан (фото лишається яскравим):
       // прихований — лавандовий фон і пунктирна рамка; показаний, але закінчився — ніжний персиковий фон
-      className={`@container flex flex-col rounded-3xl border-2 p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.25)] ${
+      className={`@container flex flex-col rounded-3xl border-2 p-3 transition-[box-shadow,border-color] duration-200 hover:shadow-[0_12px_30px_-12px_rgba(43,33,24,0.25)] ${
         !product.isActive
           ? 'border-dashed border-lavender-400 bg-lavender-50 hover:border-lavender-700'
           : isSeller && product.stock === 0
@@ -182,7 +182,8 @@ export function ProductCard({
           Вид окремо не пишемо — він і так перше слово назви («Echeveria Lola») */}
       <div className="group mx-1.5 mt-2.5 flex flex-1 justify-between gap-3">
         <div className="flex min-w-0 items-start gap-1">
-          <h3 className="leading-snug font-bold">
+          {/* Завжди місце на два рядки — картки однакової висоти, і обриси під час завантаження теж */}
+          <h3 className="min-h-[2lh] leading-snug font-bold">
             <Link to={`/product/${product.slug}`} className="hover:text-brand-600">
               {plain ? name : markName(name, product.tags)}
             </Link>
@@ -262,7 +263,7 @@ export function ProductGrid({
  * Той самий ряд — на картці й на сторінці товару.
  */
 export const SELLER_ROW =
-  'grid auto-cols-fr grid-flow-col gap-1 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full [&>*]:!rounded-[30%] [&>span>button]:!rounded-[30%] [&_svg]:!size-[45%]'
+  'touch-row grid auto-cols-fr grid-flow-col gap-1 [&>*]:mx-auto [&>*]:aspect-square [&>*]:!h-auto [&>*]:!w-full [&>*]:max-w-11 [&>span>button]:!h-full [&>span>button]:!w-full [&>*]:!rounded-[30%] [&>span>button]:!rounded-[30%] [&_svg]:!size-[45%]'
 
 const rank = (p: Product) => (!p.isActive ? 2 : p.stock === 0 ? 1 : 0)
 

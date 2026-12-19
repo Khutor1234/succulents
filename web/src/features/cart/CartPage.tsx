@@ -7,6 +7,8 @@ import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { PageTitle, ProductImage } from '../../shared/ui'
+import { useMyLevel } from '../account/level'
+import { LevelBadge } from '../account/LevelBadge'
 import { CartChanges } from './CartChanges'
 import { itemKinds, useCart } from './cartStore'
 import { CartOffers, FreeShipping } from './Offers'
@@ -128,6 +130,7 @@ export function CartPage() {
               {t('cart.total')} <strong className="font-display text-3xl font-extrabold">{formatPrice(total, lang)}</strong>
             </p>
             <Benefits earned={bonusOf(total)} saved={saved} />
+            <LevelLine />
             {belowMin ? (
               // Нижче мінімуму оформити не можна — кнопка неактивна, пояснення над нею
               <span aria-disabled="true" className="mt-4 flex min-h-14 cursor-not-allowed items-center justify-center rounded-xl bg-brand-700 px-6 font-bold text-sand-300">
@@ -182,6 +185,30 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
         )}
       </p>
     </div>
+  )
+}
+
+/** Рядок про рівень покупця: який є, скільки до наступного (докладно — у кабінеті); гостю — що рівні існують */
+function LevelLine() {
+  const { t } = useTranslation()
+  const lang = useLang()
+  const guest = useWho() === 'guest'
+  const { spent, levels, level, at, name, next } = useMyLevel()
+  if (!levels.length) return null
+  return (
+    <Link to={guest ? '/login?mode=signup' : '/account'} className="mt-3 flex items-center gap-3 text-sm text-sand-100 underline-offset-2 hover:underline">
+      {!guest && <LevelBadge i={at} className="h-10 w-10" />}
+      <span>
+      {guest ? (
+        t('level.guest', { percent: Math.max(...levels.map((l) => l.percent)) })
+      ) : (
+        <>
+          <strong className="block text-sand-50">{level ? t('level.mine', { name, percent: level.percent }) : t('level.mineStart', { name })}</strong>
+          {next && t('level.left', { amount: formatPrice(next.from - spent, lang), name: next.name, percent: next.percent })}
+        </>
+      )}
+      </span>
+    </Link>
   )
 }
 

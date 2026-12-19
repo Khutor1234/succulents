@@ -116,9 +116,9 @@ export interface OrderItem {
   kinds?: ('cutting' | 'baby')[]
   /** Ціна на момент замовлення — є, якщо продавець потім змінив ціну. */
   originalPrice?: number
-  /** Звичайна ціна, якщо куплено зі знижкою: 'upsell' — з блоку в кошику, 'bundle' — набір (lib/promo.ts) */
+  /** Звичайна ціна, якщо куплено зі знижкою: 'level' — рівень покупця, 'bundle' — набір (lib/promo.ts); 'upsell' — лише старі замовлення */
   basePrice?: number
-  promo?: 'upsell' | 'bundle'
+  promo?: 'upsell' | 'bundle' | 'level'
   /** Товар додав продавець після оформлення. */
   added?: boolean
 }
@@ -141,6 +141,8 @@ export interface Order {
   total: number
   /** Бонуси від сплаченого — нараховуються, коли замовлення «Виконане». */
   bonusEarned?: number
+  /** Рівень покупця на момент замовлення */
+  level?: { name: string; percent: number }
   bonusCredited?: boolean
   adjustedAt?: Timestamp
   status: OrderStatus

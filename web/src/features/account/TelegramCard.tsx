@@ -18,7 +18,7 @@ export function TelegramCard({ orders }: { orders: Order[] | undefined }) {
   const active = orders?.find((o) => o.telegram?.key && o.status !== 'done' && o.status !== 'cancelled') ?? orders?.find((o) => o.telegram?.key)
   const link = `https://t.me/${BOT}${active?.telegram?.key ? `?start=${active.telegram.key}` : ''}`
   return (
-    <section className="flex items-center gap-5 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-5">
+    <section className="flex items-center gap-5 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 sm:px-5">
       <div className="min-w-0 flex-1">
         <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-brand-600">
           <Send {...ICON} />
@@ -36,7 +36,7 @@ export function TelegramCard({ orders }: { orders: Order[] | undefined }) {
         </a>
       </div>
       <div className="hidden shrink-0 flex-col items-center gap-1 sm:flex">
-        <QRCodeSVG value={link} size={112} marginSize={2} bgColor="#ffffff" fgColor="#1f2a1f" className="rounded-xl" role="img" aria-label={t('account.telegram.qr')} />
+        <QRCodeSVG value={link} size={96} marginSize={2} bgColor="#ffffff" fgColor="#1f2a1f" className="rounded-xl" role="img" aria-label={t('account.telegram.qr')} />
         <p className="max-w-28 text-center text-[11px] text-sand-700">{t('account.telegram.qr')}</p>
       </div>
     </section>

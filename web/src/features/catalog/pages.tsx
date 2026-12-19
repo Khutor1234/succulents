@@ -32,6 +32,7 @@ import { useLang } from "../../i18n";
 import { formatPrice, pick } from "../../lib/format";
 import { PageTitle, Select } from "../../shared/ui";
 import { useBonusBalance } from "../account/api";
+import { activeLevels } from "../../lib/promo";
 import { usePromo, useShopTexts } from "../cart/promo";
 import { SellerOrdersPanel } from "../admin/SellerOrdersPanel";
 import { useIsSeller, useWho } from "../auth/authStore";
@@ -182,6 +183,7 @@ function BonusPromo() {
   const { balance } = useBonusBalance();
   const { bonusPercent, welcomeBonus } = usePromo();
   const texts = useShopTexts();
+  const levels = activeLevels(usePromo());
 
   // Продавець не купує — бонусна програма йому ні до чого
   if (who === "seller") return null;
@@ -228,7 +230,10 @@ function BonusPromo() {
       </div>
       <div className="relative min-w-60 flex-1">
         <p className="font-display text-2xl font-extrabold text-brand-700">{promo.title}</p>
-        <p className="mt-1 text-sand-700">{promo.text}</p>
+        <p className="mt-1 text-sand-700">
+          {promo.text}
+          {levels.length > 0 && ` ${t("level.promo", { percent: Math.max(...levels.map((l) => l.percent)) })}`}
+        </p>
       </div>
       <Link
         to={promo.to}
@@ -282,9 +287,9 @@ export function HomePage() {
     <div className="space-y-12">
       <SellerOrdersPanel />
       <section className="grid gap-5 md:grid-cols-2">
-        <div className="flex min-h-[420px] flex-col justify-between gap-8 rounded-[32px] bg-sunset-600 p-8 text-sand-50 sm:p-10">
+        <div className="flex min-h-[420px] flex-col justify-between gap-8 rounded-[32px] bg-sunset-600 p-7 min-[360px]:p-8 text-sand-50 sm:p-10">
           <p className="text-[15px] font-bold">{t("home.eyebrow")}</p>
-          <h1 className="font-display text-5xl leading-[0.98] font-extrabold sm:text-6xl">
+          <h1 className="font-display text-[clamp(2.4rem,12.3vw,3rem)] leading-[0.98] font-extrabold sm:text-6xl">
             {t("home.title")}
           </h1>
           <div className="flex flex-wrap gap-3">
@@ -530,11 +535,12 @@ export function CategoryPage() {
                 />
                 {t("catalog.inStockOnly")}
               </label>
-              <label className="flex items-center gap-2 text-sm font-bold text-sand-700">
+              <label className="flex min-w-0 items-center gap-2 text-sm font-bold text-sand-700">
                 {/* На телефоні й планшеті без підпису — щоб усе вмістилося в один рядок */}
                 <span className="sr-only lg:not-sr-only">{t("catalog.sort")}</span>
                 <Select
                   compact
+                  className="max-w-full min-w-0"
                   value={filters.sort}
                   onChange={(e) => filters.setSort(e.target.value as SortOrder)}
                 >

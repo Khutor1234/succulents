@@ -1,7 +1,7 @@
 import { ArrowUpRight, ShoppingBag, Truck, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { Aloe, BarrelCactus, Cactus, Palm, SunMoon } from '../shared/desert'
+import { Aloe, BloomingBarrel, BloomingCactus, Palm, SunMoon } from '../shared/desert'
 import { useShopTexts } from '../features/cart/promo'
 import { ICON } from '../shared/icon'
 import { Logo } from './Logo'
@@ -11,7 +11,7 @@ const INSTAGRAM = 'succulent__vibes'
 
 /**
  * Пустеля над підвалом: сонце сідає за дальню дюну (у темній темі — місяць і кілька зірок) з пальмами, на ближній ростуть кактуси й алое.
- * Дюни розтягуються на всю ширину, а рослини — ні: стоять у відсотках від ширини й трохи «закопані» за дюну.
+ * Дюни розтягуються на всю ширину, а рослини — ні: хитаються на вітрі, на кактусах інколи розцвітають квітки; стоять у відсотках від ширини й трохи «закопані» за дюну.
  */
 function Dunes() {
   const plant = 'absolute -translate-x-1/2'
@@ -21,14 +21,14 @@ function Dunes() {
       {['top-8 left-[12%]', 'top-3 left-[40%]', 'top-14 left-[52%]', 'top-5 left-[66%]'].map((at, i) => (
         <span key={at} className={`absolute hidden h-1 w-1 animate-twinkle rounded-full bg-ink dark:block ${at}`} style={{ animationDelay: `${i * -0.8}s` }} />
       ))}
-      <Palm className={`${plant} bottom-17 left-[72%] h-24 animate-sway`} />
-      <Palm className={`${plant} bottom-15 left-[calc(72%-46px)] h-16 animate-sway`} delay="-2s" />
+      <Palm className={`${plant} bottom-17 left-[72%] h-24 animate-wind`} />
+      <Palm className={`${plant} bottom-15 left-[calc(72%-46px)] h-16 animate-wind`} delay="-0.4s" />
       <svg viewBox="0 0 1440 100" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-25 w-full fill-sand-300">
         <path d="M0 62C260 92 520 78 800 44S1260 2 1440 34V100H0Z" />
       </svg>
-      <Cactus className={`${plant} bottom-14 left-[25%] h-21 animate-sway`} />
-      <Aloe className={`${plant} bottom-11 left-[calc(25%+68px)] h-10 animate-sway sm:bottom-14`} delay="-1.5s" />
-      <BarrelCactus className={`${plant} bottom-10 left-[calc(25%-62px)] h-11 sm:bottom-13`} />
+      <BloomingCactus className={`overflow-visible ${plant} bottom-14 left-[25%] h-21 animate-wind`} delay="-0.6s" />
+      <Aloe className={`${plant} bottom-11 left-[calc(25%+68px)] h-10 animate-wind sm:bottom-14`} delay="-1s" />
+      <BloomingBarrel className={`overflow-visible ${plant} bottom-10 left-[calc(25%-62px)] h-11 sm:bottom-13`} />
       <svg viewBox="0 0 1440 100" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-25 w-full fill-brand-700 dark:fill-sand-50">
         <path d="M0 70C240 20 480 20 720 60S1200 110 1440 50V100H0Z" />
       </svg>
@@ -40,7 +40,7 @@ function Dunes() {
 export function Footer() {
   const { t } = useTranslation()
   const { footerMin } = useShopTexts()
-  const link = 'inline-flex min-h-11 items-center font-bold text-sand-50 underline-offset-4 hover:underline dark:text-ink'
+  const link = 'inline-flex min-h-11 min-w-11 items-center font-bold text-sand-50 underline-offset-4 hover:underline dark:text-ink'
   return (
     <footer>
       <Dunes />

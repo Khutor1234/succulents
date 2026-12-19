@@ -158,7 +158,7 @@ function Slider({ label, value, min, max, step = 1, onChange, display }: { label
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-1 w-full accent-brand-600"
+        className="h-10 w-full cursor-pointer accent-brand-600"
       />
     </label>
   )

@@ -1,3 +1,4 @@
+import { useRemembered } from '../../app/remember'
 import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ListChecks, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -17,7 +18,10 @@ const PICKED_KEY = 'succulents.pickedList'
 
 export function ListsPage() {
   const { t } = useTranslation()
-  const { data: lists = [], isLoading } = useSellerLists()
+  const { data, isLoading } = useSellerLists()
+  const lists = data ?? []
+  // Назви списків з минулого разу — поки вантажаться, плашки вже на своїх місцях
+  const names = useRemembered('listNames', data?.map((l) => l.name)) ?? []
   const create = useCreateList()
   // Вибраний список — в адресі (?list=…) і в пам'яті браузера: «Назад» чи перезавантаження лишають той самий список
   const [params, setParams] = useSearchParams()
@@ -54,6 +58,12 @@ export function ListsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
+        {isLoading &&
+          names.map((n) => (
+            <span key={n} className="inline-flex min-h-10 items-center rounded-full border-2 border-sand-200 bg-sand-50 py-1.5 pr-11 pl-4 text-sm font-bold text-sand-700">
+              {n}
+            </span>
+          ))}
         {lists.map((l) => {
           const on = l.id === current?.id
           const left = l.items.filter((x) => !l.done.includes(x)).length
@@ -89,7 +99,7 @@ export function ListsPage() {
             onChange={(e) => setNewName(e.target.value)}
             placeholder={t('admin.lists.newPlaceholder')}
             aria-label={t('admin.lists.new')}
-            className="w-52 min-w-0 rounded-full border-2 border-sand-200 bg-sand-50 px-4 py-1.5 text-sm focus:border-brand-500 focus:outline-none"
+            className="w-52 min-w-0 rounded-full border-2 border-sand-200 bg-sand-50 min-h-10 px-4 py-1.5 text-base sm:text-sm focus:border-brand-500 focus:outline-none"
           />
           <button
             type="submit"
@@ -103,7 +113,7 @@ export function ListsPage() {
         </form>
       </div>
 
-      {isLoading && <ProductRowsSkeleton count={6} />}
+      {isLoading && names.length > 0 && <ProductRowsSkeleton count={4} />}
       {!isLoading && lists.length === 0 && (
         <p className="flex items-start gap-2 rounded-2xl border-2 border-dashed border-sand-300 p-4 text-sm text-sand-700">
           <ListChecks size={18} className="mt-0.5 shrink-0" aria-hidden />

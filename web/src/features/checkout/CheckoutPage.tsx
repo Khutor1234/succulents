@@ -24,7 +24,7 @@ import { useCartChanges, useCartSync } from '../cart/useCartSync'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
 
 interface CreateOrderRequest {
-  items: { productId: string; qty: number; upsell?: boolean; bundle?: string }[]
+  items: { productId: string; qty: number; bundle?: string }[]
   customer: CheckoutData
   lang: string
   useBonuses: boolean
@@ -147,7 +147,7 @@ export function CheckoutPage() {
     try {
       const { data } = await createOrder({
         // Знижки сервер рахує сам — передаємо лише, звідки рослина в кошику
-        items: items.map((i) => ({ productId: i.productId, qty: i.qty, ...(i.upsell ? { upsell: true } : {}), ...(i.bundle ? { bundle: i.bundle } : {}) })),
+        items: items.map((i) => ({ productId: i.productId, qty: i.qty, ...(i.bundle ? { bundle: i.bundle } : {}) })),
         customer,
         lang,
         useBonuses: bonusUsed > 0,

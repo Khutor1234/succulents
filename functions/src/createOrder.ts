@@ -4,7 +4,8 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { orderBonus, parsePromo, promoPrices } from './promo.js'
+import { levelOf, orderBonus, parsePromo, promoPrices } from './promo.js'
+import { spentByUser } from './levels.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 
@@ -51,11 +52,11 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
 
   // Якщо той самий товар прийшов кількома рядками — об'єднуємо.
   const qtyById = new Map<string, number>()
-  // Звідки позиція: блок «Додайте до замовлення» чи набір «Разом дешевше». Чи діє знижка — вирішуємо нижче, за даними з бази
-  const promoById = new Map<string, { upsell?: boolean; bundle?: string }>()
-  for (const { productId, qty, upsell, bundle } of parsed.data.items) {
+  // Набір «Разом дешевше». Чи діє знижка — вирішуємо нижче, за даними з бази
+  const bundleById = new Map<string, string | undefined>()
+  for (const { productId, qty, bundle } of parsed.data.items) {
     qtyById.set(productId, (qtyById.get(productId) ?? 0) + qty)
-    promoById.set(productId, { upsell, bundle })
+    bundleById.set(productId, bundle)
   }
 
   const db = getFirestore()
@@ -83,6 +84,8 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     const bonusSnap = useBonuses && uid ? await tx.get(bonusAccountRef(db, uid)) : null
     // Акаунт уже підписаний на Telegram-бота — нове замовлення прив'язується саме
     const linkSnap = uid ? await tx.get(db.collection('telegramLinks').doc(uid)) : null
+    // Рівень — за виконаними замовленнями; гість рівня не має
+    const level = uid ? levelOf(await spentByUser(tx, db, uid), promo) : undefined
     const linkedChat = linkSnap?.data()?.chatId as number | undefined
 
     // Товари зі схованих в адмінці категорій замовити не можна.
@@ -116,7 +119,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     // Знижки: набір — лише 3 рослини справді одного роду
     const genusByBundle = new Map<string, Set<string>>()
     for (const snap of productSnaps) {
-      const key = promoById.get(snap.id)?.bundle
+      const key = bundleById.get(snap.id)
       if (!key) continue
       const p = snap.data() as ProductDoc
       const genus = p.category === 'plants' ? p.genus || p.name.uk.split(/\s+/)[0] : `${snap.id}:not-a-plant`
@@ -124,10 +127,11 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     }
     const prices = promoPrices(
       items.map((i) => {
-        const { upsell, bundle } = promoById.get(i.productId) ?? {}
-        return { productId: i.productId, price: i.price, upsell, bundle: bundle && genusByBundle.get(bundle)?.size === 1 ? bundle : undefined }
+        const bundle = bundleById.get(i.productId)
+        return { productId: i.productId, price: i.price, bundle: bundle && genusByBundle.get(bundle)?.size === 1 ? bundle : undefined }
       }),
       promo,
+      level?.percent,
     )
     for (const item of items) {
       const p = prices.get(item.productId)
@@ -172,6 +176,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       // Відсоток на момент замовлення — якщо його змінять пізніше, виправлення замовлення рахує за обіцяним покупцю
       bonusPercent: promo.bonusPercent,
       maxBenefit: promo.maxBenefit,
+      ...(level ? { level: { name: level.name, percent: level.percent } } : {}),
       status: 'new',
       delivery: {
         fullName: customer.fullName,

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useLang } from '../../i18n'
 import { pick } from '../../lib/format'
 import type { Product } from '../../lib/types'
+import { usePop } from '../../shared/usePop'
 import { useAuth } from '../auth/authStore'
 import { useFavorites } from './favoritesStore'
 
@@ -25,6 +26,7 @@ export function FavoriteButton({ product, variant = 'overlay', className = '' }:
   // інакше після оновлення сторінки число «зменшилось» би
   const signedIn = useAuth((s) => !!s.user)
   const likes = Math.max(0, (product.likes ?? 0) + (signedIn ? Number(on) - Number(onAtLoad) : 0))
+  const pop = usePop(on, true)
 
   const icon = (
     <Heart
@@ -34,7 +36,7 @@ export function FavoriteButton({ product, variant = 'overlay', className = '' }:
       aria-hidden
       // key: при додаванні сердечко «підстрибує»
       key={String(on)}
-      className={on ? 'animate-pop' : ''}
+      className={on ? pop : ''}
     />
   )
 
