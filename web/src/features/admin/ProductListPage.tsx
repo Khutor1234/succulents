@@ -1,7 +1,7 @@
 import { Check, ChevronDown, EyeOff, List, ListChecks, Pencil, Plus, PowerOff, Tags } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useLang } from '../../i18n'
 import { pick } from '../../lib/format'
 import { useMarkName } from '../../shared/kinds'
@@ -57,6 +57,57 @@ const COMPARE: Record<Sort, (a: Product, b: Product) => number> = {
 }
 
 /**
+ * Пошук, фільтри й сортування списку — в адресі (?q=…&show=hidden&origin=hybrid&cat=plants&sort=stock): після
+ * перезавантаження, «Назад» чи за збереженим посиланням усе лишається вибраним (прохання власниці 19.12.2026).
+ * Значення за замовчуванням в адресу не пишемо; незнайомі — ігноруємо.
+ */
+function useListParams() {
+  const [params, setParams] = useSearchParams()
+  const set = (key: string, value: string) => {
+    // Від справжньої адреси, а не від збереженої в рендері: пошук пишеться із затримкою й не має стерти щойно вибраний фільтр
+    const next = new URLSearchParams(window.location.search)
+    if (value) next.set(key, value)
+    else next.delete(key)
+    setParams(next, { replace: true, preventScrollReset: true })
+  }
+  const urlQuery = params.get('q') ?? ''
+  // Поле пошуку — окремо, щоб друкувалося без затримок; в адресу йде, коли перестали друкувати
+  const [query, setQuery] = useState(urlQuery)
+  const [written, setWritten] = useState(urlQuery)
+  const [seen, setSeen] = useState(urlQuery)
+  if (urlQuery !== seen) {
+    setSeen(urlQuery)
+    // Адресу змінили не ми (меню «Товари», «Назад») — показуємо пошук з неї
+    if (urlQuery !== written) {
+      setWritten(urlQuery)
+      setQuery(urlQuery)
+    }
+  }
+  const save = useEffectEvent(() => {
+    setWritten(query)
+    set('q', query)
+  })
+  useEffect(() => {
+    if (query === written) return
+    const timer = setTimeout(save, 300)
+    return () => clearTimeout(timer)
+  }, [query, written])
+
+  return {
+    query,
+    setQuery,
+    show: SHOWS.find((x) => x === params.get('show')) ?? 'all',
+    setShow: (v: string) => set('show', v === 'all' ? '' : v),
+    origin: ORIGINS.find((x) => x === params.get('origin')) ?? '',
+    setOrigin: (v: string) => set('origin', v),
+    category: params.get('cat') ?? '',
+    setCategory: (v: string) => set('cat', v),
+    sort: SORTS.find((x) => x === params.get('sort')) ?? 'name',
+    setSort: (v: string) => set('sort', v === 'name' ? '' : v),
+  }
+}
+
+/**
  * Товари списком (лише продавець, плитка «Каталог» в адмінці): вузькі рядки — мала фотка, назва, ціна, кількість «− N +»
  * і ті самі швидкі кнопки, що й на картках у магазині. Щоб на екран влазило багато товарів одразу.
  * Друга вкладка — «Категорії» (?tab=categories, CategoriesPage.tsx): які категорії видно в меню магазину.
@@ -68,12 +119,8 @@ export function ProductListPage() {
   // «Список» — без вимкнених; «Вимкнені» (?tab=disabled) — лише вони
   const data = useMemo(() => all?.filter((p) => !!p.disabled === (tab === 'disabled')), [all, tab])
   const { all: categories, nameOf } = useCategories()
-  const [query, setQuery] = useState('')
   // Три окремі фільтри (можна поєднувати): «Показати», «Походження» і в самому кінці «Категорія»
-  const [show, setShow] = useState<Show>('all')
-  const [origin, setOrigin] = useState('')
-  const [category, setCategory] = useState('')
-  const [sort, setSort] = useState<Sort>('name')
+  const { query, setQuery, show, setShow, origin, setOrigin, category, setCategory, sort, setSort } = useListParams()
 
   const shown = useMemo(() => {
     const list = (data ?? []).filter((p) => (!category || p.category === category) && (!origin || originOf(p) === origin) && SHOW_TEST[show](p))
@@ -119,7 +166,7 @@ export function ProductListPage() {
           className="min-w-0 flex-1 basis-56 rounded-xl border-2 border-sand-200 bg-sand-50 px-3.5 py-2 focus:border-brand-500 focus:outline-none"
         />
         {/* Під час пошуку порядок — за тим, наскільки збігається запит */}
-        <Select compact value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t('catalog.sort')} disabled={!!query.trim()}>
+        <Select compact value={sort} onChange={(e) => setSort(e.target.value)} aria-label={t('catalog.sort')} disabled={!!query.trim()}>
           {SORTS.map((s) => (
             <option key={s} value={s}>
               {t(`admin.list.sorts.${s}`)}
@@ -130,7 +177,7 @@ export function ProductListPage() {
         <FilterMenu
           label={t('admin.list.show')}
           groups={[
-            { value: show, onChange: (v) => setShow(v as Show), options: SHOWS.map((x) => ({ value: x, label: t(`admin.list.shows.${x}`) })) },
+            { value: show, onChange: setShow, options: SHOWS.map((x) => ({ value: x, label: t(`admin.list.shows.${x}`) })) },
             {
               title: t('catalog.origin'),
               value: origin,
