@@ -64,7 +64,6 @@ export function useShopTexts() {
     login: both ? t('auth.bonusHint', { welcome, percent }) : bonusPercent > 0 ? t('auth.bonusHintPercent', { percent }) : welcomeBonus > 0 ? t('auth.bonusHintWelcome', { welcome }) : null,
     balance: bonusPercent > 0 ? t('account.balanceHint', { percent }) : t('account.balanceHintNoPercent'),
     verify: (email: string | null) => (welcomeBonus > 0 ? t('welcome.verify', { email, welcome }) : t('welcome.verifyNoBonus', { email })),
-    willEarnHint: t('cart.willEarnHint', { percent }),
   }
 }
 
@@ -87,7 +86,9 @@ export function useCartPricing() {
       return { ...p, percent: p.promo === 'bundle' ? promo.bundlePercent : promo.upsellPercent }
     }
     const total = items.reduce((sum, i) => sum + priceOf(i).price * i.qty, 0)
-    return { total, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
+    // Скільки зекономлено всіма знижками разом (блок у кошику й набори)
+    const saved = items.reduce((sum, i) => sum + i.price * i.qty, 0) - total
+    return { total, saved, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
   }, [items, promo])
 }
 

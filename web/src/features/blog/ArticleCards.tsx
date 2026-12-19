@@ -48,7 +48,8 @@ const COVERS: Record<ArticleIcon, { icon: LucideIcon; tint: string }> = {
 
 /**
  * Обкладинка статті. Є фото-заставка (`cover`) — показуємо її, а при наведенні мишкою вона плавно зникає
- * і видно значок теми, як раніше. Немає фото — одразу значок.
+ * і видно значок теми — лише на картках (список, головна); на сторінці самої статті (`big`) фото не міняється.
+ * Немає фото — одразу значок.
  */
 export function Cover({ icon, big, cover }: { icon: ArticleIcon; big?: boolean; cover?: string }) {
   const { icon: Icon, tint } = COVERS[icon]
@@ -62,7 +63,7 @@ export function Cover({ icon, big, cover }: { icon: ArticleIcon; big?: boolean; 
           src={imageUrl(cover)}
           alt=""
           loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover transition-opacity duration-500 group-hover/cover:opacity-0"
+          className={`absolute inset-0 h-full w-full object-cover ${big ? '' : 'transition-opacity duration-500 group-hover/cover:opacity-0'}`}
         />
       )}
     </div>

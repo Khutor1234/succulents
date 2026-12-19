@@ -1,8 +1,7 @@
-import { ArrowRight, Gift, Info, Trash } from 'lucide-react'
+import { Info, Trash } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
 import { ButtonDesert, DesertScene, GrowingOasis } from '../../shared/desert'
-import { ICON } from '../../shared/icon'
 import { useWho } from '../auth/authStore'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
@@ -12,7 +11,7 @@ import { PageTitle, ProductImage } from '../../shared/ui'
 import { CartChanges } from './CartChanges'
 import { itemKinds, useCart } from './cartStore'
 import { CartOffers, FreeShipping } from './Offers'
-import { useCartPricing, usePromo, useShopTexts } from './promo'
+import { useCartPricing, usePromo } from './promo'
 import { useCartSync } from './useCartSync'
 
 export function CartPage() {
@@ -20,7 +19,7 @@ export function CartPage() {
   const markName = useMarkName()
   const lang = useLang()
   const { items, setQty, remove } = useCart()
-  const { total, priceOf } = useCartPricing()
+  const { total, saved, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
   const belowMin = total < usePromo().minOrder
@@ -129,6 +128,7 @@ export function CartPage() {
             <p className="mt-5 flex items-baseline justify-between gap-4 text-lg">
               {t('cart.total')} <strong className="font-display text-3xl font-extrabold">{formatPrice(total, lang)}</strong>
             </p>
+            <Benefits total={total} saved={saved} />
             {belowMin ? (
               // Нижче мінімуму оформити не можна — кнопка неактивна, пояснення над нею
               <span aria-disabled="true" className="mt-4 flex min-h-14 cursor-not-allowed items-center justify-center rounded-xl bg-brand-700 px-6 font-bold text-sand-300">
@@ -145,7 +145,6 @@ export function CartPage() {
             )}
           </div>
           <FreeShipping subtotal={total} />
-          <BonusHint subtotal={total} />
         </div>
       </div>
     </div>
@@ -188,38 +187,31 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
 }
 
 /**
- * Скільки бонусів покупець отримає з цього кошика.
- * Точна сума — після оформлення: якщо списати бонуси, відсоток рахується від суми, що лишилась до сплати.
+ * Поруч, під «Разом»: скільки заощаджено знижками і скільки повернеться бонусами (гостю — разом із бонусами за реєстрацію).
+ * «До» — бо якщо списати бонуси, відсоток рахується від суми, що лишилась до сплати. Нічого з цього немає — блоку немає.
  */
-function BonusHint({ subtotal }: { subtotal: number }) {
+function Benefits({ total, saved }: { total: number; saved: number }) {
   const { t } = useTranslation()
   const lang = useLang()
-  const user = useWho() !== 'guest'
-  const { bonusPercent } = usePromo()
-  const texts = useShopTexts()
-  const earned = bonusFor(subtotal, bonusPercent)
-  const guestHint = texts.guestHint(earned)
-  if (user ? !earned : !guestHint) return null
-
+  const guest = useWho() === 'guest'
+  const { bonusPercent, welcomeBonus } = usePromo()
+  const bonuses = bonusFor(total, bonusPercent) + (guest ? welcomeBonus : 0)
+  if (saved <= 0 && bonuses <= 0) return null
+  const tile = 'flex flex-1 flex-col rounded-2xl bg-brand-700 px-3 py-2.5 text-sm text-sand-100'
+  const value = 'font-display text-lg leading-snug font-extrabold text-sand-50'
   return (
-    <Link
-      to={user ? '/account' : '/login?mode=signup'}
-      className="group mt-3 flex items-center gap-3 rounded-2xl border-2 border-dashed border-sunset-500 bg-sand-50 px-4 py-3 transition-colors hover:bg-sand-200"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sunset-600 text-sand-50">
-        <Gift {...ICON} />
-      </span>
-      <span className="flex-1 text-sm">
-        {user ? (
-          <>
-            <strong>{t('cart.willEarn', { amount: formatPrice(earned, lang) })}</strong>
-            <span className="block text-sand-700">{texts.willEarnHint}</span>
-          </>
-        ) : (
-          <strong>{guestHint}</strong>
-        )}
-      </span>
-      <ArrowRight {...ICON} className="shrink-0 text-sunset-600 transition-transform group-hover:translate-x-1" />
-    </Link>
+    <div className="mt-3 flex gap-2">
+      {saved > 0 && (
+        <p className={tile}>
+          {t('cart.saved')} <strong className={value}>{formatPrice(saved, lang)}</strong>
+        </p>
+      )}
+      {bonuses > 0 && (
+        <Link to={guest ? '/login?mode=signup' : '/account'} className={`${tile} transition-opacity hover:opacity-85`}>
+          {t('cart.bonusBack')} <strong className={value}>{t('cart.upTo', { amount: formatPrice(bonuses, lang) })}</strong>
+          {guest && <span className="underline underline-offset-2">{t('welcome.promoCta')}</span>}
+        </Link>
+      )}
+    </div>
   )
 }
