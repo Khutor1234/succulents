@@ -115,9 +115,9 @@ export function PlantFilters({ products, filters, category, end }: { products: P
 
   return (
     <div>
-      {/* Телефон: один ряд, що гортається пальцем убік; ширше — переноситься */}
+      {/* Телефон і планшет: один ряд, що гортається пальцем убік; ширше — переноситься */}
       <div className="flex items-start gap-2">
-      <div className={`-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 pl-4 [scrollbar-width:none] sm:ml-0 sm:flex-wrap sm:pl-0 [&::-webkit-scrollbar]:hidden ${end ? '' : '-mr-4 pr-4 sm:mr-0 sm:pr-0'}`}>
+      <div className={`-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 pl-4 [scrollbar-width:none] lg:ml-0 lg:flex-wrap lg:pl-0 [&::-webkit-scrollbar]:hidden ${end ? '' : '-mr-4 pr-4 lg:mr-0 lg:pr-0'}`}>
         <SlidersHorizontal {...ICON} className="my-auto shrink-0 text-brand-600" aria-label={t('catalog.filters')} />
         {groups.map((g) => {
           const isOpen = open === g.key
@@ -143,7 +143,8 @@ export function PlantFilters({ products, filters, category, end }: { products: P
       </div>
 
       {current && (
-        <div className="mt-3 flex animate-page-in flex-wrap gap-2 rounded-3xl border-2 border-sand-200 bg-sand-50/60 p-3">
+        // Блок закріплений при прокручуванні — довгий список варіантів гортається всередині, а не виходить за екран
+        <div className="mt-3 flex max-h-[45svh] animate-page-in flex-wrap gap-2 overflow-y-auto overscroll-contain rounded-3xl border-2 border-sand-200 bg-sand-50/60 p-3">
           <button onClick={() => { current.pick(''); setOpen('') }} className={`${chip(!current.selected)} pr-4`} aria-pressed={!current.selected}>
             {t('catalog.allGenera')}
           </button>

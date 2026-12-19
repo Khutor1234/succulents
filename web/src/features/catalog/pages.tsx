@@ -10,7 +10,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import { withSourceBreeders } from "../../lib/search";
 import { useTranslation } from "react-i18next";
 import {
@@ -387,6 +387,19 @@ export function CategoryPage() {
   const products = useProducts(category ?? "", realSeller);
   const filters = usePlantFilters();
 
+  // Фільтри закріплені під шапкою: змінили їх посеред списку — повертаємось на початок нового списку
+  const listTop = useRef<HTMLDivElement>(null);
+  const { genus, tag, origin, breeder, habitat, sort, inStock } = filters;
+  const filterKey = [genus, tag, origin, breeder, habitat, sort, inStock].join("|");
+  const lastKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastKey.current === filterKey) return;
+    lastKey.current = filterKey;
+    const header = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--header-h")) || 0;
+    const top = listTop.current?.getBoundingClientRect().top;
+    if (top !== undefined && top < header) window.scrollTo({ top: window.scrollY + top - header });
+  }, [filterKey]);
+
   if (!category || (!settingsLoading && !isVisible(category)))
     return <Navigate to="/" replace />;
 
@@ -397,6 +410,26 @@ export function CategoryPage() {
     : products.data;
   const list = raw ? withSourceBreeders(raw) : raw;
   const shown = list ? filters.apply(list) : undefined;
+  const summary = shown && (
+    <>
+      <p className="font-bold">
+        {t(
+          category === PLANT_CATEGORY
+            ? "catalog.found"
+            : "catalog.foundProducts",
+          { count: shown.length },
+        )}
+      </p>
+      {filters.active && (
+        <button
+          onClick={filters.reset}
+          className="min-h-10 rounded-xl px-3 font-bold text-brand-600 underline hover:bg-sand-200"
+        >
+          {t("catalog.resetFilters")}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <div className="space-y-6">
@@ -428,73 +461,67 @@ export function CategoryPage() {
       {products.data?.length === 0 && (
         <p className="text-sand-700">{t("catalog.empty")}</p>
       )}
-      {list && list.length > 0 && (
-        <PlantFilters
-          products={list}
-          filters={filters}
-          category={category}
-          end={
-            // Продавцю — в одному ряду з фільтрами (прохання власниці 19.12.2026); на вузькому екрані — лише око
-            realSeller && !buyerView ? (
-              <button
-                type="button"
-                onClick={() => setBuyerView(true)}
-                aria-label={t("catalog.buyerView")}
-                title={t("catalog.buyerView")}
-                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-sand-300 bg-sand-50 text-sm font-bold whitespace-nowrap text-ink transition-colors hover:border-brand-600 lg:px-3.5"
-              >
-                <Eye size={16} strokeWidth={2.25} aria-hidden />
-                <span className="hidden lg:inline">{t("catalog.buyerView")}</span>
-              </button>
-            ) : undefined
-          }
-        />
-      )}
-      {shown && list!.length > 0 && (
-        <div className="flex flex-wrap items-center gap-3">
-          <p className="font-bold">
-            {t(
-              category === PLANT_CATEGORY
-                ? "catalog.found"
-                : "catalog.foundProducts",
-              { count: shown.length },
-            )}
-          </p>
-          {filters.active && (
-            <button
-              onClick={filters.reset}
-              className="min-h-10 rounded-xl px-3 font-bold text-brand-600 underline hover:bg-sand-200"
-            >
-              {t("catalog.resetFilters")}
-            </button>
-          )}
-          {/* «Лише в наявності» — сховати рослини, яких зараз немає (за замовчуванням вони просто йдуть у кінці) */}
-          <label className="ml-auto inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm font-bold text-sand-700 hover:bg-sand-200">
-            <input
-              type="checkbox"
-              checked={filters.inStock}
-              onChange={(e) => filters.setInStock(e.target.checked)}
-              className="h-5 w-5 accent-brand-600"
+      {list && shown && list.length > 0 && (
+        <>
+          <div ref={listTop} className="mb-0" aria-hidden />
+          {/* Телефон: кількість — над закріпленим блоком, щоб він займав менше екрана */}
+          <div className="mb-1 flex min-h-10 flex-wrap items-center gap-3 sm:hidden">
+            {summary}
+          </div>
+          {/* Фільтри й сортування закріплені під шапкою при прокручуванні (прохання власниці 19.12.2026) */}
+          <div className="sticky top-[var(--header-h,0px)] z-[25] -mx-4 space-y-2 bg-sand-100 px-4 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-sand-100 after:to-transparent sm:space-y-3 sm:py-3">
+            <PlantFilters
+              products={list}
+              filters={filters}
+              category={category}
+              end={
+                // Продавцю — в одному ряду з фільтрами (прохання власниці 19.12.2026); на вузькому екрані — лише око
+                realSeller && !buyerView ? (
+                  <button
+                    type="button"
+                    onClick={() => setBuyerView(true)}
+                    aria-label={t("catalog.buyerView")}
+                    title={t("catalog.buyerView")}
+                    className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-sand-300 bg-sand-50 text-sm font-bold whitespace-nowrap text-ink transition-colors hover:border-brand-600 lg:px-3.5"
+                  >
+                    <Eye size={16} strokeWidth={2.25} aria-hidden />
+                    <span className="hidden lg:inline">{t("catalog.buyerView")}</span>
+                  </button>
+                ) : undefined
+              }
             />
-            {t("catalog.inStockOnly")}
-          </label>
-          <label className="flex items-center gap-2 text-sm font-bold text-sand-700">
-            {t("catalog.sort")}
-            <Select
-              compact
-              value={filters.sort}
-              onChange={(e) => filters.setSort(e.target.value as SortOrder)}
-            >
-              {SORTS.map(
-                (s) => (
-                  <option key={s} value={s}>
-                    {t(`catalog.sorts.${s}`)}
-                  </option>
-                ),
-              )}
-            </Select>
-          </label>
-        </div>
+            <div className="flex items-center gap-3">
+              <div className="hidden items-center gap-1 whitespace-nowrap sm:flex">{summary}</div>
+              {/* «Лише в наявності» — сховати рослини, яких зараз немає (за замовчуванням вони просто йдуть у кінці) */}
+              <label className="mr-auto -ml-2 inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl px-2 text-sm font-bold whitespace-nowrap text-sand-700 hover:bg-sand-200 sm:mr-0 sm:ml-auto">
+                <input
+                  type="checkbox"
+                  checked={filters.inStock}
+                  onChange={(e) => filters.setInStock(e.target.checked)}
+                  className="h-5 w-5 accent-brand-600"
+                />
+                {t("catalog.inStockOnly")}
+              </label>
+              <label className="flex items-center gap-2 text-sm font-bold text-sand-700">
+                {/* На телефоні й планшеті без підпису — щоб усе вмістилося в один рядок */}
+                <span className="sr-only lg:not-sr-only">{t("catalog.sort")}</span>
+                <Select
+                  compact
+                  value={filters.sort}
+                  onChange={(e) => filters.setSort(e.target.value as SortOrder)}
+                >
+                  {SORTS.map(
+                    (s) => (
+                      <option key={s} value={s}>
+                        {t(`catalog.sorts.${s}`)}
+                      </option>
+                    ),
+                  )}
+                </Select>
+              </label>
+            </div>
+          </div>
+        </>
       )}
       {shown && shown.length === 0 && products.data!.length > 0 && (
         <p className="text-sand-700">{t("catalog.noMatches")}</p>
