@@ -29,7 +29,7 @@ export function AdminLayout() {
 
   return (
     <div>
-      <nav className="mb-6 hidden items-center gap-3 md:flex">
+      <nav className="mb-6 hidden flex-wrap items-center gap-3 md:flex">
         <div className="flex gap-2">
           {TABS.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} end={to === '/admin'} className={tab}>

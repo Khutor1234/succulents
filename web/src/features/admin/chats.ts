@@ -36,13 +36,16 @@ export interface ChatMessage {
 }
 
 /** Список чатів — новіші вгорі, живий */
+// Останній відомий список — щоб, повернувшись на огляд чи в «Чати», не чекати знову
+let lastChats: ChatSummary[] | null = null
+
 export function useChats() {
-  const [chats, setChats] = useState<ChatSummary[] | null>(null)
+  const [chats, setChats] = useState(lastChats)
   useEffect(
     () =>
       onSnapshot(
         query(collection(db, 'chats'), orderBy('lastAt', 'desc')),
-        (snap) => setChats(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChatSummary)),
+        (snap) => setChats((lastChats = snap.docs.map((d) => ({ id: d.id, ...d.data() }) as ChatSummary))),
         () => setChats([]),
       ),
     [],

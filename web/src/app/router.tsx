@@ -4,10 +4,12 @@ import { AdminRoute } from '../features/admin/AdminRoute'
 import { RequireSignIn } from '../features/auth/RequireRole'
 import { CartPage } from '../features/cart/CartPage'
 import { CategoryPage, HomePage, ProductPage } from '../features/catalog/pages'
+import { PageLoader } from '../shared/desert'
 import { ErrorPage } from './ErrorPage'
 import { Layout } from './Layout'
 
 // Рідкісні сторінки вантажимо окремо, лише коли їх відкривають — так головна й каталог відкриваються швидше.
+// HydrateFallback — кактуси замість порожнього місця, коли таку сторінку відкрили одразу або перезавантажили.
 const lazyPage = (load: () => Promise<{ default: React.ComponentType }>) => () => load().then((m) => ({ Component: m.default }))
 
 export const router = createBrowserRouter([
@@ -19,18 +21,18 @@ export const router = createBrowserRouter([
       { index: true, element: <HomePage /> },
       { path: 'c/:category', element: <CategoryPage /> },
       { path: 'product/:slug', element: <ProductPage /> },
-      { path: 'blog', lazy: lazyPage(() => import('../features/blog/BlogPages').then((m) => ({ default: m.BlogPage }))) },
-      { path: 'blog/:slug', lazy: lazyPage(() => import('../features/blog/BlogPages').then((m) => ({ default: m.ArticlePage }))) },
-      { path: 'search', lazy: lazyPage(() => import('../features/catalog/SearchPage').then((m) => ({ default: m.SearchPage }))) },
+      { path: 'blog', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/blog/BlogPages').then((m) => ({ default: m.BlogPage }))) },
+      { path: 'blog/:slug', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/blog/BlogPages').then((m) => ({ default: m.ArticlePage }))) },
+      { path: 'search', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/catalog/SearchPage').then((m) => ({ default: m.SearchPage }))) },
       { path: 'cart', element: <CartPage /> },
       // Улюблене живе в кабінеті; стара адреса веде туди
       { path: 'favorites', element: <Navigate to="/account/favorites" replace /> },
-      { path: 'checkout', lazy: lazyPage(() => import('../features/checkout/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))) },
-      { path: 'order/success/:number', lazy: lazyPage(() => import('../features/checkout/OrderSuccessPage').then((m) => ({ default: m.OrderSuccessPage }))) },
-      { path: 'login', lazy: lazyPage(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))) },
+      { path: 'checkout', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/checkout/CheckoutPage').then((m) => ({ default: m.CheckoutPage }))) },
+      { path: 'order/success/:number', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/checkout/OrderSuccessPage').then((m) => ({ default: m.OrderSuccessPage }))) },
+      { path: 'login', HydrateFallback: PageLoader, lazy: lazyPage(() => import('../features/auth/LoginPage').then((m) => ({ default: m.LoginPage }))) },
       {
         path: 'account',
-        lazy: lazyPage(() =>
+        HydrateFallback: PageLoader, lazy: lazyPage(() =>
           import('../features/account/AccountPage').then(({ AccountPage }) => ({
             default: () => (
               <RequireSignIn>
@@ -42,7 +44,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'account/favorites',
-        lazy: lazyPage(() =>
+        HydrateFallback: PageLoader, lazy: lazyPage(() =>
           import('../features/favorites/FavoritesPage').then(({ FavoritesPage }) => ({
             default: () => (
               <RequireSignIn>
@@ -54,7 +56,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'account/orders',
-        lazy: lazyPage(() =>
+        HydrateFallback: PageLoader, lazy: lazyPage(() =>
           import('../features/account/OrdersPage').then(({ OrdersPage }) => ({
             default: () => (
               <RequireSignIn>
@@ -66,7 +68,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'account/bonuses',
-        lazy: lazyPage(() =>
+        HydrateFallback: PageLoader, lazy: lazyPage(() =>
           import('../features/account/BonusesPage').then(({ BonusesPage }) => ({
             default: () => (
               <RequireSignIn>

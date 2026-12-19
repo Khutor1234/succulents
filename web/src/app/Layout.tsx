@@ -260,7 +260,8 @@ export function Layout() {
       <div aria-hidden="true" style={{ height: headerHeight }} />
       <AccountBanner />
       {/* key — щоб анімація появи спрацьовувала на кожному переході між сторінками */}
-      <main className="mx-auto min-h-svh w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
+      {/* Огляд адмінки — без порожнього місця внизу: низ сайту видно одразу (прохання власниці 19.12.2026) */}
+      <main className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${pathname === '/admin' ? 'pb-4' : 'min-h-svh pb-16'}`}>
         <OrderSteps pathname={pathname} />
         <div key={pathname} className="animate-page-in">
           <Outlet />

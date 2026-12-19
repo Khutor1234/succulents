@@ -229,8 +229,9 @@ export function useDeleteProduct() {
   })
 }
 
-export function useOrders() {
+export function useOrders(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: ['admin', 'orders'],
     queryFn: async () => {
       const snap = await getDocs(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(200)))

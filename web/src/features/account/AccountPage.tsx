@@ -2,6 +2,7 @@ import { ArrowLeft, ChevronRight, Clock, Heart, Package, Wallet } from 'lucide-r
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { GrowingLoader } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
@@ -92,7 +93,7 @@ export function AccountPage() {
             <Clock {...ICON} />
             {t('account.history')}
           </h2>
-          {history.isLoading && <p className="text-sand-700">{t('loading')}</p>}
+          {history.isLoading && <GrowingLoader small />}
           {history.data?.length === 0 && <p className="text-sand-700">{t('account.noHistory')}</p>}
           {/* Лише останні записи — щоб блок (і оранжева плашка поруч) не розтягувався; уся історія — окремою сторінкою */}
           <ul className="divide-y-2 divide-sand-200">

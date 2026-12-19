@@ -11,6 +11,7 @@ import { httpsCallable } from "firebase/functions";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
+import { GrowingLoader } from "../../shared/desert";
 import { db, functions } from "../../firebase/config";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
@@ -184,7 +185,7 @@ export function CustomersPage() {
 
       {tab === "reviews" && <ReviewsTab />}
       {tab === "visits" && visitors.isLoading && (
-        <p className="text-sand-700">{t("loading")}</p>
+        <GrowingLoader />
       )}
       {tab === "visits" && visitors.isError && (
         <p className="text-red-700">{t("errors.loading")}</p>
@@ -263,7 +264,7 @@ export function CustomersPage() {
             </Select>
           </div>
 
-          {isLoading && <p className="text-sand-700">{t("loading")}</p>}
+          {isLoading && <GrowingLoader />}
           {isError && <p className="text-red-700">{t("errors.loading")}</p>}
           {data && rows.length === 0 && (
             <p className="text-sand-700">{t("admin.customers.empty")}</p>

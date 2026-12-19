@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { Ban, Check, CornerDownRight, Copy, CopyPlus, Eye, EyeOff, Link2, Tag, X, Trash2 } from 'lucide-react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
+import { GrowingLoader } from '../../shared/desert'
 import { detectGenus, nameKey, parseForms, withForms, withoutStates } from '../../lib/plantName'
 import { ICON } from '../../shared/icon'
 import { HABITATS, ORIGINS } from '../../lib/types'
@@ -50,7 +51,7 @@ export function ProductFormPage() {
 
   // Чекаємо свіжих даних із бази, а не показуємо збережену раніше копію: форма заповнюється один раз,
   // і зі старої копії «Зберегти» повернуло б старі фото чи залишок (напр., після «±» на картці).
-  if (((!isNew || copyId) && !isFetchedAfterMount) || categoriesLoading) return <p className="text-sand-700">{t('loading')}</p>
+  if (((!isNew || copyId) && !isFetchedAfterMount) || categoriesLoading) return <GrowingLoader />
   if (!isNew && !product) return <p>{t('product.notFound')}</p>
 
   // key: при переході між товарами форма створюється заново з новими значеннями.

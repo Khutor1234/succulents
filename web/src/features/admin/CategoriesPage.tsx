@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { slugify } from '../../lib/slug'
 import { Button } from '../../shared/ui'
 import { useCategories, useSaveCategories, type CategorySetting } from '../catalog/categories'
@@ -76,7 +77,7 @@ export function CategoriesPage() {
     setDraft(null)
   }
 
-  if (isLoading) return <p className="text-sand-700">{t('loading')}</p>
+  if (isLoading) return <GrowingLoader />
 
   return (
     <div className="max-w-2xl">

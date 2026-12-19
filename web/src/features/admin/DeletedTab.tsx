@@ -2,6 +2,7 @@ import { ArchiveRestore, Sprout, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { GrowingLoader } from '../../shared/desert'
 import { Button, SmallImage } from '../../shared/ui'
 import { useAllProducts } from './api'
 import { Hint } from './FormFixesPage'
@@ -21,7 +22,7 @@ export function DeletedTab() {
   return (
     <div>
       <Hint>{t('admin.trash.hint')}</Hint>
-      {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {isLoading && <GrowingLoader />}
       {!isLoading && all.length === 0 && <p className="text-sand-700">{t('admin.trash.empty')}</p>}
       <ul className="divide-y-2 divide-sand-200 rounded-3xl border-2 border-sand-200 bg-sand-50">
         {all.map((d) => (

@@ -1,5 +1,6 @@
 import { Send, Truck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import type { Order } from '../../lib/types'
@@ -29,7 +30,7 @@ export function OrdersPage() {
     <div>
       <BackToAccount />
       <PageTitle>{t('account.orders')}</PageTitle>
-      {orders.isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {orders.isLoading && <GrowingLoader />}
       {orders.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {orders.data?.length === 0 && <p className="text-sand-700">{t('account.noOrders')}</p>}
       {!!orders.data?.length && (

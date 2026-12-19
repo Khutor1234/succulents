@@ -20,6 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { PLANT_CATEGORY } from '../../lib/plants'
@@ -167,7 +168,7 @@ function SalesAnalytics() {
     }
   }, [orders, products, period, now])
 
-  if (isLoading) return <p className="text-sand-700">{t('loading')}</p>
+  if (isLoading) return <GrowingLoader />
   if (isError || !stats) return <p className="text-red-700">{t('errors.loading')}</p>
 
   const { facts } = stats

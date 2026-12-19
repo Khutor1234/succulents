@@ -2,6 +2,7 @@ import { Check, ChevronDown, EyeOff, List, ListChecks, Pencil, Plus, PowerOff, T
 import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
+import { GrowingLoader } from '../../shared/desert'
 import { useLang } from '../../i18n'
 import { pick } from '../../lib/format'
 import { useMarkName } from '../../shared/kinds'
@@ -194,13 +195,13 @@ export function ProductListPage() {
         />
       </div>
 
-      {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {isLoading && <GrowingLoader />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {tab === 'disabled' && <p className="text-sm text-sand-700">{t('admin.list.disabledHint')}</p>}
       {data && <p className="text-sm font-bold text-sand-700">{t('admin.list.count', { count: shown.length })}</p>}
 
       {/* Без overflow-hidden: збільшене фото при наведенні має виходити за межі списку */}
-      <ul className="divide-y-2 divide-sand-200 rounded-2xl border-2 border-sand-200 bg-sand-50">
+      <ul className="empty:hidden divide-y-2 divide-sand-200 rounded-2xl border-2 border-sand-200 bg-sand-50">
         {visible.map((p) => (
           <Row key={p.id} product={p} />
         ))}

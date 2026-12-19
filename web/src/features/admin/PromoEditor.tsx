@@ -1,13 +1,15 @@
 import { Check } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { parsePromo, type PromoSettings } from '../../lib/promo'
 import { ICON } from '../../shared/icon'
 import { usePromoQuery, useSavePromo } from '../cart/promo'
 
 /** Знижки в кошику й на набір, поріг безкоштовної доставки (settings/shop) — «Інструменти → Налаштування», поруч із реквізитами */
 export function PromoEditor() {
-  const { data, isPlaceholderData } = usePromoQuery()
+  const { data, isPlaceholderData, isError } = usePromoQuery()
+  if (isPlaceholderData && !isError) return <GrowingLoader small />
   if (!data || isPlaceholderData) return null
   return <Form saved={data} />
 }

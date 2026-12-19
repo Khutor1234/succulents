@@ -21,6 +21,7 @@ import {
   User,
   type LucideIcon,
 } from 'lucide-react'
+import { GrowingLoader } from '../../shared/desert'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../../lib/types'
@@ -126,7 +127,7 @@ function OrdersList() {
         })}
       </div>
 
-      {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {isLoading && <GrowingLoader />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {orders && visible.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-sand-300 py-12 text-sand-700">

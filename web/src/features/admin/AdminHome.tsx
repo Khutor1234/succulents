@@ -1,9 +1,10 @@
 import { BarChart3, ChevronRight, ClipboardList, LayoutGrid, Users, Wrench, type LucideIcon } from 'lucide-react'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
+import { GrowingLoader } from '../../shared/desert'
 import { SucculentIcon } from '../../shared/ui'
 import { ANALYTICS_TABS, CUSTOMER_TABS, ORDER_TABS, PRODUCT_TABS, tabLinks, TOOL_TABS } from './adminTabs'
 import { useAllProducts, useOrders } from './api'
@@ -26,9 +27,10 @@ const TONES = {
 export function AdminHome() {
   const { t } = useTranslation()
   const lang = useLang()
-  const { data: orders } = useOrders()
-  const { data: products } = useAllProducts()
-  const unread = useChats()?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
+  const { data: orders, isLoading: ordersLoading } = useOrders()
+  const { data: products, isLoading: productsLoading } = useAllProducts()
+  const chats = useChats()
+  const unread = chats?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
   const fresh = orders?.filter((o) => o.status === 'new').length ?? 0
   const inWork = orders?.filter((o) => o.status === 'confirmed' || o.status === 'shipped').length ?? 0
   // Виручка з початку місяця — без скасованих замовлень
@@ -40,17 +42,32 @@ export function AdminHome() {
   }, [orders])
   const hidden = products?.filter((p) => !p.isActive).length ?? 0
 
+  // Усе разом, коли довантажилось: інакше цифри з'являються по черзі й картки стрибають (прохання власниці 19.12.2026)
+  // Чатів чекаємо недовго — від них тут лише число непрочитаних
+  const [chatsLate, setChatsLate] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setChatsLate(true), 1500)
+    return () => clearTimeout(timer)
+  }, [])
+  if (ordersLoading || productsLoading || (!chats && !chatsLate))
+    return (
+      <div className="min-h-svh">
+        <GrowingLoader />
+      </div>
+    )
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* «Адмінка» вже видно в меню — заголовок лише для читалок екрана */}
       <h1 className="sr-only">{t('admin.home.title')}</h1>
 
       {/* Замовлення — найбільша картка: велике число нових видно здалеку */}
-      <section className="group relative flex items-center gap-5 overflow-hidden rounded-[2rem] bg-sunset-600 p-6 text-sand-50 shadow-sm transition-colors hover:bg-sunset-700 sm:p-8">
-        <SucculentIcon className="pointer-events-none absolute -right-6 -bottom-10 h-48 w-48 text-sand-50/15 sm:h-60 sm:w-60" />
-        <span className="relative font-display text-7xl leading-none font-extrabold tabular-nums sm:text-8xl">{orders ? fresh : '·'}</span>
+      <section className="group relative flex items-center gap-5 overflow-hidden rounded-[2rem] bg-sunset-600 p-5 text-sand-50 shadow-sm transition-colors hover:bg-sunset-700 sm:px-8">
+        <SucculentIcon className="pointer-events-none absolute -right-6 -bottom-10 h-44 w-44 text-sand-50/15" />
+        <span className="relative font-display text-6xl leading-none font-extrabold tabular-nums sm:text-7xl">{orders ? fresh : '·'}</span>
         {/* Без relative: посилання «Замовлення» розтягнуте на всю картку, а кнопки вкладок лежать поверх */}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 items-center gap-x-8 sm:flex">
+          <div>
           <span className="flex items-center gap-2 font-display text-2xl font-extrabold sm:text-3xl">
             <ClipboardList size={26} strokeWidth={2.2} className="hidden shrink-0 sm:block" aria-hidden />
             <Link to="/admin/orders" className="after:absolute after:inset-0 after:rounded-[2rem]">
@@ -61,7 +78,8 @@ export function AdminHome() {
             {fresh > 0 ? t('admin.home.ordersNew', { count: fresh }) : t('admin.home.ordersNone')}
             {inWork > 0 && `, ${t('admin.home.ordersInWork', { count: inWork })}`}
           </span>
-          <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-2">
+          </div>
+          <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-2 sm:mt-0">
             {tabLinks('/admin/orders', ORDER_TABS, (id) => t(id === 'chats' ? 'admin.chats.title' : 'admin.orders')).map((tab) => (
               <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center rounded-full bg-sand-50/20 px-3.5 text-sm font-bold transition-colors hover:bg-sand-50/35">
                 {tab.label}
@@ -143,30 +161,33 @@ function Section({
 }) {
   const c = TONES[tone]
   return (
-    <section className={`group relative flex flex-col gap-4 rounded-[2rem] p-5 transition-shadow hover:shadow-md sm:p-6 ${c.card}`}>
+    <section className={`group relative flex flex-col gap-3 rounded-[1.75rem] p-4 transition-shadow hover:shadow-md sm:px-5 ${c.card}`}>
       <div className="flex items-start gap-3">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${c.icon}`}>
           <Icon size={24} strokeWidth={2.2} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5">
           <h2 className="font-display text-2xl leading-tight font-extrabold text-ink">
             <Link to={to} className="after:absolute after:inset-0 after:rounded-[2rem]">
               {title}
             </Link>
           </h2>
           {figure && (
-            <p className="mt-0.5">
+            <p>
               <span className={`font-display text-lg font-bold tabular-nums ${c.figure}`}>{figure}</span>
               {note && <span className="text-sm text-sand-700">, {note}</span>}
             </p>
           )}
+          </div>
+          <p className="text-sm text-sand-700">{text}</p>
         </div>
         <ChevronRight size={22} strokeWidth={2.4} className="mt-2 shrink-0 text-sand-700 transition-transform group-hover:translate-x-1" aria-hidden />
       </div>
-      <p className="text-sm leading-relaxed text-sand-700">{text}</p>
-      <div className="relative mt-auto flex flex-wrap gap-2">
+      {/* Дрібніше — щоб п'ять кнопок «Інструментів» ставали в один рядок */}
+      <div className="relative mt-auto flex flex-wrap gap-1.5">
         {tabs.map((tab) => (
-          <Link key={tab.to} to={tab.to} className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-bold transition-colors ${c.chip}`}>
+          <Link key={tab.to} to={tab.to} className={`inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-bold transition-colors ${c.chip}`}>
             {tab.label}
           </Link>
         ))}

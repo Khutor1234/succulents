@@ -1,5 +1,6 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { doc, getDoc, runTransaction, serverTimestamp } from 'firebase/firestore'
+import { queryClient } from '../../app/queryClient'
 import { db } from '../../firebase/config'
 import { ARTICLES, findArticle } from './articles'
 
@@ -13,9 +14,18 @@ const KEY = ['settings', 'homeArticles']
 /** Лише статті, які ще є в блозі: видалена з коду стаття не займає місця. */
 const known = (slugs: unknown): string[] => (Array.isArray(slugs) ? slugs.filter((s) => typeof s === 'string' && !!findArticle(s)) : [])
 
+const pinned = queryOptions({ queryKey: KEY, queryFn: async () => known((await getDoc(pinsRef())).data()?.slugs), staleTime: 10 * 60 * 1000 })
+
 export function usePinnedArticles() {
-  return useQuery({ queryKey: KEY, queryFn: async () => known((await getDoc(pinsRef())).data()?.slugs), staleTime: 10 * 60 * 1000 })
+  return useQuery(pinned)
 }
+
+/**
+ * Завантажити закріплені наперед (головна чекає на них під лоадером). Не вдалося — одразу найсвіжіші статті, а не заголовок
+ * без карток; updatedAt: 0 — щоб закріплені перечитались, щойно вийде.
+ */
+export const preloadPinned = () =>
+  queryClient.fetchQuery(pinned).catch(() => void queryClient.setQueryData<string[]>(KEY, (old) => old ?? [], { updatedAt: 0 }))
 
 /** Статті для головної: спершу закріплені, вільні місця — найсвіжіші. */
 export function homeArticles(pinned: string[]) {

@@ -11,7 +11,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { withSourceBreeders } from "../../lib/search";
 import { useTranslation } from "react-i18next";
 import {
@@ -38,6 +38,7 @@ import { PLANT_CATEGORY } from "../../lib/plants";
 import type { Product } from "../../lib/types";
 import { KIND_NOTE, kindsOf, useMarkName } from "../../shared/kinds";
 import { useCategories } from "./categories";
+import { useHomeReady } from "./useHomeReady";
 import { CategoryIcon } from "./CategoryIcon";
 import { ParentsLinks } from "./ParentsLinks";
 import { PlantFilters, TagBadges } from "./PlantFilters";
@@ -62,8 +63,6 @@ import { ProductCarousel } from "./ProductCarousel";
 import { ProductGallery } from "./ProductGallery";
 import { RelatedPlants } from "./RelatedPlants";
 
-// Статті на головній довантажуються окремо — щоб тексти блогу не гальмували перше відкриття сайту
-const HomeArticles = lazy(() => import("../blog/HomeArticles"));
 // Скільки новинок показати на головній і зі скількох найновіших вибирати (покупцю частину відсіюємо: немає в наявності)
 
 function Status({
@@ -255,8 +254,19 @@ export function HomePage() {
     .sort((a, b) => millis(a.onHomeAt) - millis(b.onHomeAt));
   // Нічого не позначено (чи все позначене закінчилось) — покупцю блок не показуємо, продавцю — підказку
 
+  // Один лоадер, поки не завантажилось усе; лоадер — посеред екрана, навіть коли сторінку перезавантажили прогорнутою
+  const { ready, height, page, Articles } = useHomeReady();
+  if (!ready)
+    return (
+      <div style={{ minHeight: height || undefined }}>
+        <div className="sticky top-20 grid min-h-[70svh] place-items-center">
+          <GrowingLoader />
+        </div>
+      </div>
+    );
+
   return (
-    <div className="space-y-12">
+    <div ref={page} className="space-y-12">
       <SellerOrdersPanel />
       <section className="grid gap-5 md:grid-cols-2">
         <div className="flex min-h-[420px] flex-col justify-between gap-8 rounded-[32px] bg-sunset-600 p-8 text-sand-50 sm:p-10">
@@ -346,7 +356,7 @@ export function HomePage() {
       )}
 
       {/* Блог: три свіжі статті про догляд */}
-      <section>
+      {Articles && <section>
         <div className="mb-5 flex flex-wrap items-baseline gap-4">
           <h2 className="font-display text-4xl font-extrabold text-brand-600">
             {t("blog.homeTitle")}
@@ -362,10 +372,8 @@ export function HomePage() {
             />
           </Link>
         </div>
-        <Suspense fallback={null}>
-          <HomeArticles />
-        </Suspense>
-      </section>
+        <Articles />
+      </section>}
     </div>
   );
 }

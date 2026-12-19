@@ -1,5 +1,6 @@
 import { Gift, Minus, Plus, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { ICON } from '../../shared/icon'
@@ -83,7 +84,7 @@ export function BonusesPage() {
         </div>
       </div>
 
-      {history.isLoading && <p className="text-sand-700">{t('loading')}</p>}
+      {history.isLoading && <GrowingLoader />}
       {history.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {history.data?.length === 0 && <p className="text-sand-700">{t('account.noHistory')}</p>}
 

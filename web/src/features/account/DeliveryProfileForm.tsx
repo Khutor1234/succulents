@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MapPin } from 'lucide-react'
 import { useForm } from 'react-hook-form'
+import { GrowingLoader } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { useTranslation } from 'react-i18next'
 import { Button, Input } from '../../shared/ui'
@@ -24,7 +25,7 @@ export function DeliveryProfileSection() {
       </h2>
       <p className="mt-1 mb-5 text-sand-700">{t('profile.hint')}</p>
       {isLoading || !data ? (
-        <p className="text-sand-700">{t('loading')}</p>
+        <GrowingLoader small />
       ) : (
         // key: форма створюється з уже завантаженими даними як значеннями за замовчуванням
         <ProfileForm key={JSON.stringify(data)} initial={data} />

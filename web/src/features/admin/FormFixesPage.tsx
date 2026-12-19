@@ -2,6 +2,7 @@ import { ArchiveRestore, FileSpreadsheet, MessagesSquare, Settings, Sparkles, Wa
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router'
+import { GrowingLoader } from '../../shared/desert'
 import { TOOL_TABS as TABS } from './adminTabs'
 import { useAllProducts } from './api'
 import { DeletedTab } from './DeletedTab'
@@ -74,7 +75,7 @@ export function FormFixesPage() {
         <ClaudePage key="claude" />
       ) : (
         <>
-          {isLoading && <p className="text-sand-700">{t('loading')}</p>}
+          {isLoading && <GrowingLoader />}
           {products && <FixesTab key="fixes" products={products} />}
         </>
       )}

@@ -188,11 +188,14 @@ export function DesertScene({ main = 'cactus', className = '' }: { main?: keyof 
   )
 }
 
-/** Замість напису «Завантаження…»: кактус, що росте знову й знову. Напис лишається під ним. */
-export function GrowingLoader() {
+/**
+ * Фірмове завантаження — скрізь на сайті й в адмінці, де щось вантажиться, замість напису «Завантаження…» (прохання
+ * власниці 19.12.2026): кактуси на піску. Посередині вільного місця; `small` — низеньке, для блоків усередині сторінки.
+ */
+export function GrowingLoader({ small = false }: { small?: boolean }) {
   const { t } = useTranslation()
   return (
-    <div role="status" className="flex flex-col items-center gap-2 py-8 text-sm font-bold text-sand-700">
+    <div role="status" className={`flex flex-col items-center justify-center gap-2 text-sm font-bold text-sand-700 ${small ? 'py-4' : 'min-h-[45svh] py-8'}`}>
       {/* Рослинки стоять на піску й гойдаються кожна у свій час, наче від вітру в пустелі */}
       <div className="flex h-16 items-end gap-1.5 border-b-3 border-sand-300 px-3">
         <BloomingBarrel className="h-7 animate-breeze" delay="-0.5s" />
@@ -200,6 +203,18 @@ export function GrowingLoader() {
         <Aloe className="h-6 animate-breeze" delay="-1s" />
       </div>
       {t('loading')}
+    </div>
+  )
+}
+
+/** Те саме на всю сторінку — поки вантажиться сама сторінка чи перевіряється вхід */
+export function PageLoader() {
+  return (
+    // На висоту екрана — щоб низ сайту не вискакував, поки вантажиться
+    <div className="min-h-svh">
+      <div className="grid min-h-[70svh] place-items-center">
+        <GrowingLoader />
+      </div>
     </div>
   )
 }

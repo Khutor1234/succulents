@@ -3,6 +3,7 @@ import { httpsCallable } from 'firebase/functions'
 import { Minus, Plus, Search, Trash2, Undo2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GrowingLoader } from '../../shared/desert'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
@@ -331,7 +332,7 @@ function ProductPicker({
         </button>
       </div>
       <ul className="mt-2 max-h-72 overflow-y-auto">
-        {isLoading && <li className="p-3 text-sand-700">{t('loading')}</li>}
+        {isLoading && <li><GrowingLoader small /></li>}
         {!isLoading && found.length === 0 && <li className="p-3 text-sand-700">{t('orders.noProductsFound')}</li>}
         {found.map((p) => {
           const out = p.stock <= 0
