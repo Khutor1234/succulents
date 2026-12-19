@@ -1,6 +1,4 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router'
-import { AdminHome } from './AdminHome'
-import { AdminLayout } from './AdminLayout'
 import { AnalyticsPage } from './AnalyticsPage'
 import { CustomersPage } from './CustomersPage'
 import { FormFixesPage } from './FormFixesPage'
@@ -20,14 +18,12 @@ function Moved({ to, keep, fallback }: { to: string; keep?: string; fallback?: s
   return <Navigate to={url.pathname + url.search} replace />
 }
 
-// Цей модуль вантажиться ліниво (див. app/router.tsx) — покупці не завантажують код адмінки.
+// Цей модуль вантажиться ліниво (AdminRoute.tsx) — покупці не завантажують код адмінки. Меню й огляд адмінки — там само, одразу.
 // Розділи: Замовлення, Товари (з вкладкою «Категорії»), Покупці, Аналітика (з «Родоводами»), Інструменти (імпорт і виправлення).
 // Товари керуються і прямо в магазині (кнопки продавця на картках, «Вибрати» для масових дій, «Додати» в каталозі).
 export default function AdminApp() {
   return (
     <Routes>
-      <Route element={<AdminLayout />}>
-        <Route index element={<AdminHome />} />
         <Route path="products" element={<ProductListPage />} />
         <Route path="products/:id" element={<ProductFormPage />} />
         <Route path="tools" element={<FormFixesPage />} />
@@ -40,7 +36,6 @@ export default function AdminApp() {
         <Route path="import" element={<Moved to="/admin/tools?tab=import" />} />
         <Route path="forms" element={<Moved to="/admin/tools?tab=fixes" />} />
         <Route path="origins" element={<Moved to="/admin/tools?view=answer" />} />
-      </Route>
     </Routes>
   )
 }

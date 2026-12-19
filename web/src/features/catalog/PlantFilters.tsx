@@ -3,7 +3,7 @@ import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ICON } from '../../shared/icon'
 import { isKind } from '../../shared/kinds'
-import { ALL_TAGS, tagsFor, TAG_DOTS, TAG_STYLES, type PlantTag } from '../../lib/plants'
+import { ALL_TAGS, PLANT_CATEGORY, tagsFor, TAG_DOTS, TAG_STYLES, type PlantTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { habitatsOf, ORIGINS, originOf, type PlantFiltersState as Filters } from './usePlantFilters'
 
@@ -48,7 +48,7 @@ interface Group {
  * «Ареал», «Селекціонер»); значення групи видно, лише коли її відкрити (відкрита одна група за раз). На кнопці
  * групи з вибором — саме значення («Echeveria»). Показує лише ті варіанти, які реально є серед товарів категорії, з кількістю.
  */
-export function PlantFilters({ products, filters, category, end }: { products: Product[]; filters: Filters; category: string; /** Кнопка праворуч у тому ж ряду («Як бачить покупець») */ end?: ReactNode }) {
+export function PlantFilters({ products, filters, category, end, loading = false }: { products: Product[]; /** Рослини ще вантажаться: кнопки вже на місці, але без варіантів */ loading?: boolean; filters: Filters; category: string; /** Кнопка праворуч у тому ж ряду («Як бачить покупець») */ end?: ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState('')
 
@@ -77,7 +77,8 @@ export function PlantFilters({ products, filters, category, end }: { products: P
   const tags = tagsFor(category)
 
   const groups: Group[] = []
-  if (genera.length > 0)
+  const plants = loading && category === PLANT_CATEGORY
+  if (plants || genera.length > 0)
     groups.push({
       key: 'genus', icon: Sprout, label: t('catalog.genus'), value: filters.genus, italic: true,
       options: genera.map((g) => ({ id: g, label: g, count: genusCounts.get(g) })),
@@ -91,19 +92,19 @@ export function PlantFilters({ products, filters, category, end }: { products: P
       // Особливість — перемикач: setTag того самого тегу знімає його
       pick: (id) => (id ? id !== filters.tag && filters.setTag(id as PlantTag) : filters.tag && filters.setTag(filters.tag)),
     })
-  if (hasOrigins)
+  if (plants || hasOrigins)
     groups.push({
       key: 'origin', icon: Leaf, label: t('catalog.origin'), value: filters.origin ? t(`admin.fields.origins.${filters.origin}`) : '',
       options: ORIGINS.map((o) => ({ id: o, label: t(`admin.fields.origins.${o}`), count: originCounts.get(o) })),
       selected: filters.origin, pick: (id) => filters.setOrigin(id as typeof filters.origin),
     })
-  if (habitats.length > 0)
+  if (plants || habitats.length > 0)
     groups.push({
       key: 'habitat', icon: Globe2, label: t('catalog.habitat'), value: filters.habitat,
       options: habitats.map((h) => ({ id: h, label: h, count: habitatCounts.get(h) })),
       selected: filters.habitat, pick: filters.setHabitat,
     })
-  if (breeders.length > 0)
+  if (plants || breeders.length > 0)
     groups.push({
       key: 'breeder', icon: Award, label: t('search.breeder'), value: filters.breeder,
       options: breeders.map((b) => ({ id: b, label: b, count: breederCounts.get(b) })),
@@ -126,6 +127,7 @@ export function PlantFilters({ products, filters, category, end }: { products: P
             <button
               key={g.key}
               type="button"
+              disabled={loading}
               onClick={() => setOpen(isOpen ? '' : g.key)}
               aria-expanded={isOpen}
               className={`inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full border-2 px-3.5 text-sm font-bold whitespace-nowrap transition-colors ${

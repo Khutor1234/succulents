@@ -2,13 +2,11 @@ import { randomBytes } from 'node:crypto'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
-import { applyBonus, bonusAccountRef, bonusFor } from './bonuses.js'
+import { applyBonus, bonusAccountRef } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { parsePromo, promoPrices } from './promo.js'
+import { bonusFor, parsePromo, promoPrices } from './promo.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
-/** Мінімальна сума замовлення за товари, копійки. Має збігатися з MIN_ORDER у web/src/lib/shop.ts. */
-export const MIN_ORDER = 500_00
 
 
 interface OrderResult {
@@ -146,8 +144,8 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
 
     const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0)
     // Мінімальне замовлення — за товари, до знижки бонусами (сайт теж не пускає далі кошика).
-    if (subtotal < MIN_ORDER) {
-      throw new HttpsError('failed-precondition', 'Order is below the minimum amount', { reason: 'min-order', minOrder: MIN_ORDER, subtotal })
+    if (subtotal < promo.minOrder) {
+      throw new HttpsError('failed-precondition', 'Order is below the minimum amount', { reason: 'min-order', minOrder: promo.minOrder, subtotal })
     }
     const freeShipping = promo.freeShipFrom > 0 && subtotal >= promo.freeShipFrom
     const balance = Math.max(0, (bonusSnap?.data()?.balance as number | undefined) ?? 0)
@@ -170,7 +168,9 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       ...(freeShipping ? { freeShipping } : {}),
       total,
       // Нараховуємо з фактично сплаченої суми; самі бонуси зарахуються, коли замовлення стане «Виконане».
-      bonusEarned: uid ? bonusFor(total) : 0,
+      bonusEarned: uid ? bonusFor(total, promo.bonusPercent) : 0,
+      // Відсоток на момент замовлення — якщо його змінять пізніше, виправлення замовлення рахує за обіцяним покупцю
+      bonusPercent: promo.bonusPercent,
       status: 'new',
       delivery: {
         fullName: customer.fullName,

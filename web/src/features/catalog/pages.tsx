@@ -1,3 +1,5 @@
+import { useQuery } from "@tanstack/react-query";
+import { KeepHeight } from "../../shared/KeepHeight";
 import { BundleOffer } from "../cart/BundleOffer";
 import { ListButton } from "./ListButton";
 import {
@@ -11,7 +13,7 @@ import {
   Truck,
   X,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { createElement, useEffect, useRef } from "react";
 import { withSourceBreeders } from "../../lib/search";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,14 +25,16 @@ import {
   useSearchParams,
 } from "react-router";
 import { canGoBack, useHere } from "../../shared/navigation";
-import { Aloe, GrowingLoader } from "../../shared/desert";
+import { Aloe } from "../../shared/desert";
+import { ArticlesSkeleton, CardsSkeleton, CarouselSkeleton, ProductSkeleton } from "../../shared/Skeleton";
 import { ICON } from "../../shared/icon";
 import { useLang } from "../../i18n";
 import { formatPrice, pick } from "../../lib/format";
 import { PageTitle, Select } from "../../shared/ui";
 import { useBonusBalance } from "../account/api";
+import { usePromo, useShopTexts } from "../cart/promo";
 import { SellerOrdersPanel } from "../admin/SellerOrdersPanel";
-import { useAuth } from "../auth/authStore";
+import { useIsSeller, useWho } from "../auth/authStore";
 import { AddToCart } from "../cart/AddToCart";
 import { FavoriteButton } from "../favorites/FavoriteButton";
 import { forBuyer, useHomePicks, useProduct, useProducts } from "./api";
@@ -38,7 +42,6 @@ import { PLANT_CATEGORY } from "../../lib/plants";
 import type { Product } from "../../lib/types";
 import { KIND_NOTE, kindsOf, useMarkName } from "../../shared/kinds";
 import { useCategories } from "./categories";
-import { useHomeReady } from "./useHomeReady";
 import { CategoryIcon } from "./CategoryIcon";
 import { ParentsLinks } from "./ParentsLinks";
 import { PlantFilters, TagBadges } from "./PlantFilters";
@@ -65,17 +68,9 @@ import { RelatedPlants } from "./RelatedPlants";
 
 // Скільки новинок показати на головній і зі скількох найновіших вибирати (покупцю частину відсіюємо: немає в наявності)
 
-function Status({
-  isLoading,
-  isError,
-}: {
-  isLoading: boolean;
-  isError: boolean;
-}) {
+function LoadError() {
   const { t } = useTranslation();
-  if (isLoading) return <GrowingLoader />;
-  if (isError) return <p className="text-red-700">{t("errors.loading")}</p>;
-  return null;
+  return <p className="text-red-700">{t("errors.loading")}</p>;
 }
 
 /**
@@ -182,21 +177,24 @@ export function CategoryPills() {
 function BonusPromo() {
   const { t } = useTranslation();
   const lang = useLang();
-  const user = useAuth((s) => s.user);
-  const isSeller = useAuth((s) => s.role === "seller");
-  const authLoading = useAuth((s) => s.loading);
+  // Поки вхід перевіряється — як минулого разу, щоб плашка не блимала й не стрибала
+  const who = useWho();
   const { balance } = useBonusBalance();
+  const { bonusPercent, welcomeBonus } = usePromo();
 
-  // Продавець не купує — бонусна програма йому ні до чого. Поки не відомо, хто зайшов, — нічого не показуємо,
-  // інакше на мить блимає гостьове «100 грн бонусів за реєстрацію» (прохання власниці 16.12.2026)
-  if (isSeller || authLoading) return null;
+  // Продавець не купує — бонусна програма йому ні до чого
+  if (who === "seller") return null;
+  // Бонуси вимкнено в налаштуваннях (0) — і розповідати нічого; вимкнено щось одне — пишемо лише про друге
+  const percent = `${bonusPercent}%`;
+  const welcome = formatPrice(welcomeBonus, lang);
+  if (!bonusPercent && (who === "customer" || !welcomeBonus)) return null;
 
   // У стилі вітальної плашки (пісок, дюна, помаранчева кнопка), але картка, а замість кактуса — алое
   // (прохання власниці 16.12.2026). Гостю — «100 ₴ +10%» і «Зареєструватися», покупцю — «10%» і «Мої бонуси».
-  const promo = user
+  const promo = who === "customer"
     ? {
-        big: <span className="font-display text-5xl font-extrabold text-sunset-600">10%</span>,
-        title: t("welcome.cashbackTitle"),
+        big: <span className="font-display text-5xl font-extrabold text-sunset-600">{percent}</span>,
+        title: t("welcome.cashbackTitle", { percent }),
         text: balance > 0 ? t("welcome.cashbackBalance", { amount: formatPrice(balance, lang) }) : t("welcome.cashbackText"),
         to: "/account",
         cta: t("welcome.toAccount"),
@@ -204,12 +202,17 @@ function BonusPromo() {
     : {
         big: (
           <span className="flex items-baseline gap-2 font-display font-extrabold">
-            <span className="text-5xl text-sunset-600">100 ₴</span>
-            <span className="text-3xl text-brand-600">+10%</span>
+            {welcomeBonus > 0 && <span className="text-5xl text-sunset-600">{welcomeBonus / 100} ₴</span>}
+            {bonusPercent > 0 && (
+              <span className={welcomeBonus > 0 ? "text-3xl text-brand-600" : "text-5xl text-sunset-600"}>
+                {welcomeBonus > 0 && "+"}
+                {percent}
+              </span>
+            )}
           </span>
         ),
-        title: t("welcome.promoTitle"),
-        text: t("welcome.promoText"),
+        title: welcomeBonus > 0 ? t("welcome.promoTitle", { welcome }) : t("welcome.cashbackTitle", { percent }),
+        text: !welcomeBonus ? t("welcome.cashbackText") : bonusPercent > 0 ? t("welcome.promoText", { percent }) : t("welcome.promoTextWelcome"),
         to: "/login?mode=signup",
         cta: t("welcome.promoCta"),
       };
@@ -236,6 +239,23 @@ function BonusPromo() {
   );
 }
 
+/**
+ * Статті для головної разом із закріпленими. Вантажаться окремо — щоб тексти блогу не потрапляли в перший файл сайту;
+ * сюди приходять уже готовими, тож блок з'являється одразу з картками.
+ */
+function useHomeArticles() {
+  return useQuery({
+    queryKey: ["home", "articles"],
+    queryFn: async () => {
+      const [block] = await Promise.all([
+        import("../blog/HomeArticles"),
+        import("../blog/pins").then((m) => m.preloadPinned()),
+      ]);
+      return { Articles: block.default };
+    },
+  }).data?.Articles;
+}
+
 const millis = (t?: { toMillis(): number }) =>
   t?.toMillis() ?? Number.MAX_SAFE_INTEGER;
 
@@ -243,8 +263,10 @@ export function HomePage() {
   const { t } = useTranslation();
   // «Нові надходження» на головній — лише рослини, позначені продавцем шпилькою «на головну», скільки б їх не було,
   // у тому порядку, як їх позначали. Вітрина: і продавець бачить її як покупець (asBuyer) — лише те, що можна купити.
-  const isSeller = useAuth((s) => s.role === "seller");
+  const isSeller = useIsSeller();
   const picks = useHomePicks();
+  const shopTexts = useShopTexts();
+  const articles = useHomeArticles();
   const { visible, isVisible } = useCategories();
   const firstCategory = visible[0] ?? "plants";
   const available = (p: Product) => isVisible(p.category) && p.stock > 0;
@@ -254,19 +276,9 @@ export function HomePage() {
     .sort((a, b) => millis(a.onHomeAt) - millis(b.onHomeAt));
   // Нічого не позначено (чи все позначене закінчилось) — покупцю блок не показуємо, продавцю — підказку
 
-  // Один лоадер, поки не завантажилось усе; лоадер — посеред екрана, навіть коли сторінку перезавантажили прогорнутою
-  const { ready, height, page, Articles } = useHomeReady();
-  if (!ready)
-    return (
-      <div style={{ minHeight: height || undefined }}>
-        <div className="sticky top-20 grid min-h-[70svh] place-items-center">
-          <GrowingLoader />
-        </div>
-      </div>
-    );
-
+  // Сторінка малюється одразу; кактуси — лише на місці рослин, поки вони вантажаться (прохання власниці 19.12.2026)
   return (
-    <div ref={page} className="space-y-12">
+    <div className="space-y-12">
       <SellerOrdersPanel />
       <section className="grid gap-5 md:grid-cols-2">
         <div className="flex min-h-[420px] flex-col justify-between gap-8 rounded-[32px] bg-sunset-600 p-8 text-sand-50 sm:p-10">
@@ -310,7 +322,7 @@ export function HomePage() {
                 />
                 {t("home.deliveryTitle")}
             </p>
-            <p className="mt-3 dark:text-sand-700">{t("home.deliveryText")}</p>
+            <p className="mt-3 dark:text-sand-700">{shopTexts.delivery}</p>
           </div>
         </div>
       </section>
@@ -343,10 +355,13 @@ export function HomePage() {
             return shown?.length ? (
               <ProductCarousel products={shown} asBuyer title={title} />
             ) : (
-              <div className="mb-5 flex flex-wrap items-center gap-4">{title}</div>
+              <>
+                <div className="mb-5 flex min-h-11 flex-wrap items-center gap-4">{title}</div>
+                {picks.isLoading && <CarouselSkeleton />}
+              </>
             );
           })()}
-          <Status isLoading={picks.isLoading} isError={picks.isError} />
+          {picks.isError && <LoadError />}
           {isSeller && shown?.length === 0 && (
             <p className="rounded-2xl border-2 border-dashed border-sand-300 px-4 py-3 text-sand-700">
               {t("home.noPicks")}
@@ -356,7 +371,7 @@ export function HomePage() {
       )}
 
       {/* Блог: три свіжі статті про догляд */}
-      {Articles && <section>
+      <section>
         <div className="mb-5 flex flex-wrap items-baseline gap-4">
           <h2 className="font-display text-4xl font-extrabold text-brand-600">
             {t("blog.homeTitle")}
@@ -372,8 +387,10 @@ export function HomePage() {
             />
           </Link>
         </div>
-        <Articles />
-      </section>}
+        <KeepHeight name="articles" ready={!!articles} first={0}>
+          {articles ? createElement(articles) : <ArticlesSkeleton />}
+        </KeepHeight>
+      </section>
     </div>
   );
 }
@@ -382,7 +399,7 @@ export function CategoryPage() {
   const { t } = useTranslation();
   const { category } = useParams();
   const { isVisible, nameOf, isLoading: settingsLoading } = useCategories();
-  const realSeller = useAuth((s) => s.role === "seller");
+  const realSeller = useIsSeller();
   // Продавцю — перемикач «Як бачить покупець» (?view=buyer): сторінка точно така, як у покупця — лише показані рослини,
   // наявність без тих, що не продаються, звичайні картки (лише зі шпилькою «на головну»)
   const [params, setParams] = useSearchParams();
@@ -466,11 +483,11 @@ export function CategoryPage() {
         </div>
       )}
       <CategoryPills />
-      <Status isLoading={products.isLoading} isError={products.isError} />
       {products.data?.length === 0 && (
         <p className="text-sand-700">{t("catalog.empty")}</p>
       )}
-      {list && shown && list.length > 0 && (
+      {/* Фільтри й сортування — одразу, ще поки рослини вантажаться */}
+      {(products.isLoading || !!list?.length) && (
         <>
           <div ref={listTop} className="mb-0" aria-hidden />
           {/* Телефон: кількість — над закріпленим блоком, щоб він займав менше екрана */}
@@ -480,7 +497,8 @@ export function CategoryPage() {
           {/* Фільтри й сортування закріплені під шапкою при прокручуванні (прохання власниці 19.12.2026) */}
           <div className="sticky top-[var(--header-h,0px)] z-[25] -mx-4 space-y-2 bg-sand-100 px-4 py-2 sm:space-y-3 sm:py-3">
             <PlantFilters
-              products={list}
+              products={list ?? []}
+              loading={!list}
               filters={filters}
               category={category}
               end={
@@ -532,6 +550,8 @@ export function CategoryPage() {
           </div>
         </>
       )}
+      {products.isLoading && <CardsSkeleton seller={realSeller && !buyerView} />}
+      {products.isError && <LoadError />}
       {shown && shown.length === 0 && products.data!.length > 0 && (
         <p className="text-sand-700">{t("catalog.noMatches")}</p>
       )}
@@ -553,7 +573,7 @@ export function ProductPage() {
   const markName = useMarkName();
   const lang = useLang();
   const { slug = "" } = useParams();
-  const isSeller = useAuth((s) => s.role === "seller");
+  const isSeller = useIsSeller();
   // Продавець відкриває й приховані товари (напр. з пошуку) — покупцям вони «не знайдено».
   const { data: product, isLoading, isError } = useProduct(slug, isSeller);
   const { isVisible, nameOf, single } = useCategories();
@@ -561,7 +581,15 @@ export function ProductPage() {
   const here = useHere();
 
   if (isLoading || isError)
-    return <Status isLoading={isLoading} isError={isError} />;
+    return (
+      <div>
+        <Link to="/c/plants" className={BACK}>
+          <ArrowLeft {...ICON} />
+          {t("product.backShort")}
+        </Link>
+        {isError ? <LoadError /> : <ProductSkeleton seller={isSeller} />}
+      </div>
+    );
   // Відкрили за старою адресою (її змінили) — переходимо на нову
   if (product && product.slug !== slug)
     return <Navigate to={`/product/${product.slug}`} replace />;

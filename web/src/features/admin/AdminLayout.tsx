@@ -1,8 +1,9 @@
 import { BarChart3, ClipboardList, LayoutDashboard, LayoutGrid, Users, Wrench } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useLocation } from 'react-router'
 import { ICON } from '../../shared/icon'
-import { useOrders } from './api'
+import { useOrderFigures } from './api'
 
 const TABS = [
   { to: '/admin', label: 'admin.home.tab', Icon: LayoutDashboard },
@@ -24,8 +25,10 @@ const tab = ({ isActive }: { isActive: boolean }) =>
  */
 export function AdminLayout() {
   const { t } = useTranslation()
-  const { data: orders } = useOrders()
-  const newCount = orders?.filter((o) => o.status === 'new').length ?? 0
+  const { pathname } = useLocation()
+  const newCount = useOrderFigures()?.fresh ?? 0
+  // Меню адмінки стоїть на місці — плавно з'являється лише сама сторінка, і лише при переході, не при перезавантаженні
+  const [first] = useState(pathname)
 
   return (
     <div>
@@ -59,7 +62,9 @@ export function AdminLayout() {
           )}
         </NavLink>
       </nav>
-      <Outlet />
+      <div key={pathname} className={pathname === first ? undefined : 'animate-page-in'}>
+        <Outlet />
+      </div>
     </div>
   )
 }

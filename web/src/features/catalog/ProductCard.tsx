@@ -11,7 +11,7 @@ import { ProductImage, SmallImage } from '../../shared/ui'
 import { KIND_BG, KIND_HOVER, KIND_ICONS, KIND_ON, PHOTO_FIELD, kindsOf, useMarkName } from '../../shared/kinds'
 import { useHere } from '../../shared/navigation'
 import { useProgressive } from '../../shared/useProgressive'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useDeleteProduct, useSetStock, useToggleKind, useToggleForSale, useToggleOnHome, useToggleProductActive, useToggleDisabled } from '../admin/api'
 import { AddToCart } from '../cart/AddToCart'
 import { FavoriteButton } from '../favorites/FavoriteButton'
@@ -46,7 +46,7 @@ export function ProductCard({
   const { t } = useTranslation()
   const lang = useLang()
   const name = pick(product.name, lang)
-  const realSeller = useAuth((s) => s.role === 'seller')
+  const realSeller = useIsSeller()
   const isSeller = realSeller && !asBuyer
   const markName = useMarkName()
   // Кілька фото — гортаються пальцем (або стрілками на комп’ютері); крапки під фото показують, котре зараз

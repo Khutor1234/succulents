@@ -9,7 +9,7 @@ import { ARTICLES, BLOG_CATEGORIES, categoryLabel, findArticle, SOIL_RECIPES, ty
 import { ArticleGrid, ArticlePin, Cover } from './ArticleCards'
 import { ArticleExamples } from './ArticleExamples'
 import { ArticlePhotos } from './ArticlePhotos'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { Comments } from './Comments'
 import { useArticleCovers, useSetArticleCover } from './covers'
 import { FIGURES } from './Illustrations'
@@ -194,7 +194,7 @@ export function ArticlePage() {
   const { t } = useTranslation()
   const { slug = '' } = useParams()
   const article = findArticle(slug)
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: covers } = useArticleCovers()
 
   if (!article) {

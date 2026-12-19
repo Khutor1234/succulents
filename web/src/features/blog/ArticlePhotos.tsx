@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { imageUrl } from '../../firebase/config'
 import { ImageCropper } from '../../shared/ImageCropper'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useArticlePhotos, useEditArticlePhotos } from './covers'
 
 /**
@@ -13,7 +13,7 @@ import { useArticlePhotos, useEditArticlePhotos } from './covers'
  */
 export function ArticlePhotos({ slug }: { slug: string }) {
   const { t } = useTranslation()
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: photos = [] } = useArticlePhotos(slug)
   const edit = useEditArticlePhotos(slug)
   const input = useRef<HTMLInputElement>(null)

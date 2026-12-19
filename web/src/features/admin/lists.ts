@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { addDoc, arrayRemove, arrayUnion, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '../../firebase/config'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 
 /**
  * Робочі списки продавця («Перевірити кількість», «Пересадити»…): у список додають рослини кнопкою на картці,
@@ -21,7 +21,7 @@ export interface SellerList {
 const KEY = ['admin', 'sellerLists']
 
 export function useSellerLists() {
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   return useQuery({
     queryKey: KEY,
     enabled: isSeller,

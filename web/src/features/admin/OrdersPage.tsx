@@ -21,7 +21,7 @@ import {
   User,
   type LucideIcon,
 } from 'lucide-react'
-import { GrowingLoader } from '../../shared/desert'
+import { OrdersSkeleton } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { ORDER_STATUSES, type Order, type OrderStatus } from '../../lib/types'
@@ -118,16 +118,16 @@ function OrdersList() {
               <span
                 className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] tabular-nums ${
                   on ? 'bg-brand-700 text-sand-100' : 'bg-sand-200 text-sand-700'
-                } ${n === 0 ? 'opacity-50' : ''}`}
+                } ${!orders || n === 0 ? 'opacity-50' : ''}`}
               >
-                {n}
+                {orders ? n : '…'}
               </span>
             </button>
           )
         })}
       </div>
 
-      {isLoading && <GrowingLoader />}
+      {isLoading && <OrdersSkeleton admin count={6} />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {orders && visible.length === 0 && (
         <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-sand-300 py-12 text-sand-700">

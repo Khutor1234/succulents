@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { doc, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GrowingLoader } from '../../shared/desert'
+import { TextSkeleton } from '../../shared/Skeleton'
 import { db } from '../../firebase/config'
 import { Button, SmallImage } from '../../shared/ui'
 import { useAllProducts } from './api'
@@ -100,7 +100,7 @@ export function ImportPage() {
         className="w-full rounded-xl border-2 border-sand-200 bg-sand-50 px-3.5 py-2.5 font-mono text-base focus:border-brand-500 md:text-sm focus:outline-none"
       />
 
-      {isLoading && <GrowingLoader />}
+      {isLoading && <TextSkeleton lines={4} />}
 
       {plan && (
         <div className="mt-4 space-y-3">

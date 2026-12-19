@@ -9,7 +9,7 @@ import { Link, Navigate } from 'react-router'
 import { CreditCard, Truck, User } from 'lucide-react'
 import { reportError, track } from '../../lib/monitoring'
 import { ICON } from '../../shared/icon'
-import { BONUS_RATE, useBonusBalance } from '../account/api'
+import { useBonusBalance } from '../account/api'
 import { useDeliveryProfile, useSaveDeliveryProfile } from '../account/profile'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
@@ -19,9 +19,9 @@ import { Button, Input, ProductImage, Section } from '../../shared/ui'
 import { useAuth, useWho } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
 import { itemKinds, useCart } from '../cart/cartStore'
-import { useCartPricing } from '../cart/promo'
+import { useCartPricing, usePromo, usePromoQuery, useShopTexts } from '../cart/promo'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
-import { MIN_ORDER } from '../../lib/shop'
+import { bonusFor } from '../../lib/promo'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
 
 interface CreateOrderRequest {
@@ -96,7 +96,11 @@ export function CheckoutPage() {
   // Лише попередній розрахунок для показу — точну суму рахує сервер.
   const bonusUsed = user && applyBonuses ? Math.min(balance, subtotal) : 0
   const toPay = subtotal - bonusUsed
-  const willEarn = Math.floor(toPay * BONUS_RATE)
+  const promo = usePromo()
+  const { isSuccess: promoKnown, isPlaceholderData: promoOld } = usePromoQuery()
+  const texts = useShopTexts()
+  const willEarn = bonusFor(toPay, promo.bonusPercent)
+  const bonusNote = user ? (willEarn > 0 ? t('bonus.willEarn', { amount: formatPrice(willEarn, lang) }) : null) : texts.guestHint(willEarn)
 
   const {
     register,
@@ -133,7 +137,8 @@ export function CheckoutPage() {
   }
   if (items.length === 0) return <Navigate to="/cart" replace />
   // Сума менша за мінімальну — назад у кошик, там видно, скільки ще додати.
-  if (subtotal < MIN_ORDER) return <Navigate to="/cart" replace />
+  // Мінімум міг змінитись — чекаємо свіжого числа, а не судимо за збереженим
+  if (promoKnown && !promoOld && subtotal < promo.minOrder) return <Navigate to="/cart" replace />
 
   const err = (key?: string) => (key ? t(key) : undefined)
 
@@ -166,6 +171,8 @@ export function CheckoutPage() {
       const details = (e as { details?: { reason?: string; productId?: string } }).details
       if (details?.reason === 'min-order') {
         setSubmitError('min')
+        // Мінімум щойно змінили в налаштуваннях — перечитуємо
+        void queryClient.invalidateQueries({ queryKey: ['settings', 'shop'] })
         return
       }
       // Товар розкупили, приховали чи змінили — це не збій: звіряємо кошик, пояснюємо, що змінилось.
@@ -232,7 +239,7 @@ export function CheckoutPage() {
           {submitError && (
             <p className="text-red-700">
               {submitError === 'min'
-                ? t('checkout.errorMinOrder', { amount: formatPrice(MIN_ORDER, lang) })
+                ? t('checkout.errorMinOrder', { amount: formatPrice(promo.minOrder, lang) })
                 : submitError === 'changed'
                   ? t('checkout.errorCartChanged')
                   : t('checkout.error')}
@@ -296,18 +303,16 @@ export function CheckoutPage() {
                 </span>
               </label>
             )}
-            <p className="mt-4 rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-ink">
-              {user ? (
-                t('bonus.willEarn', { amount: formatPrice(willEarn, lang) })
-              ) : (
-                <>
-                  {t('bonus.guestHint', { amount: formatPrice(willEarn, lang) })}{' '}
+            {bonusNote && (
+              <p className="mt-4 rounded-xl bg-sand-50 px-3 py-2.5 text-sm text-ink">
+                {bonusNote}{' '}
+                {!user && (
                   <Link to="/login" className="font-bold text-brand-600 underline">
                     {t('bonus.signIn')}
                   </Link>
-                </>
-              )}
-            </p>
+                )}
+              </p>
+            )}
           </div>
         </aside>
       </div>

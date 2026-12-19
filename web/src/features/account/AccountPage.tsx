@@ -2,8 +2,10 @@ import { ArrowLeft, ChevronRight, Clock, Heart, Package, Wallet } from 'lucide-r
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { useShopTexts } from '../cart/promo'
+import { RowsSkeleton } from '../../shared/Skeleton'
 import { ICON } from '../../shared/icon'
+import { useRemembered } from '../../app/remember'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { PageTitle } from '../../shared/ui'
@@ -55,6 +57,7 @@ export function AccountPage() {
   const { balance } = useBonusBalance()
   const history = useBonusHistory()
   const orders = useMyOrders()
+  const orderCount = useRemembered('myOrders', orders.data?.length)
   const favorites = useFavorites((s) => s.ids.length)
 
   return (
@@ -72,7 +75,7 @@ export function AccountPage() {
           to="/account/orders"
           icon={<Package {...ICON} />}
           title={t('account.orders')}
-          hint={orders.data?.length ? t('account.ordersCount', { count: orders.data.length }) : t('account.noOrdersShort')}
+          hint={orderCount === undefined ? '\u00a0' : orderCount ? t('account.ordersCount', { count: orderCount }) : t('account.noOrdersShort')}
         />
       </nav>
 
@@ -85,7 +88,7 @@ export function AccountPage() {
             {t('account.balance')}
           </p>
           <p className="font-display text-6xl font-extrabold">{formatPrice(balance, lang)}</p>
-          <p className="text-sm leading-relaxed">{t('account.balanceHint')}</p>
+          <p className="text-sm leading-relaxed">{useShopTexts().balance}</p>
         </div>
 
         <div className="rounded-[32px] border-2 border-sand-200 bg-sand-50 p-6">
@@ -93,7 +96,7 @@ export function AccountPage() {
             <Clock {...ICON} />
             {t('account.history')}
           </h2>
-          {history.isLoading && <GrowingLoader small />}
+          {history.isPending && <RowsSkeleton count={HISTORY_PREVIEW} />}
           {history.data?.length === 0 && <p className="text-sand-700">{t('account.noHistory')}</p>}
           {/* Лише останні записи — щоб блок (і оранжева плашка поруч) не розтягувався; уся історія — окремою сторінкою */}
           <ul className="divide-y-2 divide-sand-200">

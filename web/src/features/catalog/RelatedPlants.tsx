@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { familyKey, makeNameResolver, nameKey } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import type { Product } from '../../lib/types'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useAllProducts } from './api'
 import { useCategories } from './categories'
 import { ProductCard } from './ProductCard'
@@ -54,7 +54,7 @@ const rank = (p: Product) => (p.disabled ? 3 : !p.isActive ? 2 : p.stock === 0 ?
  */
 export function RelatedPlants({ product }: { product: Product }) {
   const { t } = useTranslation()
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   // Продавцю — і вимкнені (рослини тимчасово немає), з позначкою «Вимкнено»
   const { data } = useAllProducts(isSeller, isSeller)
   const { isVisible } = useCategories()

@@ -4,7 +4,7 @@ import { ArrowRight, Check, ClipboardCopy, ClipboardPaste, EyeOff, ExternalLink,
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { FormSkeleton } from '../../shared/Skeleton'
 import { db } from '../../firebase/config'
 import { nameKey } from '../../lib/plantName'
 import { PLANT_CATEGORY } from '../../lib/plants'
@@ -44,7 +44,6 @@ export function ClaudePage() {
   const { t } = useTranslation()
   const [view, setView] = useTab(VIEWS, 'view')
   const { products, answers, plan, count } = useClaudePlan()
-  if (!products || !answers || !plan) return <GrowingLoader />
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-2" role="tablist" aria-label={t('admin.fixes.tabs.claude')}>
@@ -70,7 +69,9 @@ export function ClaudePage() {
           )
         })}
       </div>
-      {view === 'copy' ? (
+      {!products || !answers || !plan ? (
+        <FormSkeleton />
+      ) : view === 'copy' ? (
         <CopyStep products={products} plan={plan} onNext={() => setView('answer')} />
       ) : (
         <AnswerStep products={products} answers={answers} plan={plan} />

@@ -3,7 +3,8 @@ import { getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { defineString } from 'firebase-functions/params'
-import { applyBonus, bonusAccountRef, WELCOME_BONUS } from './bonuses.js'
+import { applyBonus, bonusAccountRef } from './bonuses.js'
+import { parsePromo } from './promo.js'
 import { withLogging } from './observability.js'
 
 // Email-и продавців через кому. Задаються у functions/.env (SELLER_EMAILS=a@gmail.com,b@gmail.com)
@@ -13,7 +14,7 @@ const sellerEmails = defineString('SELLER_EMAILS', { default: '' })
 /**
  * Викликається сайтом після кожного входу:
  * 1. Роль продавця: видає, якщо підтверджений email є в SELLER_EMAILS, і забирає, якщо його звідти прибрали.
- * 2. Вітальний бонус: 100 грн один раз на акаунт — за реєстрацію або перший вхід.
+ * 2. Вітальний бонус (сума — у налаштуваннях магазину): один раз на акаунт — за реєстрацію або перший вхід.
  *
  * Обидві дії вимагають підтвердженого email (Google-акаунти підтверджені завжди), щоб не можна було
  * наробити акаунтів на вигадані адреси й зібрати бонуси.
@@ -47,8 +48,14 @@ export const syncAccount = onCall(withLogging('syncAccount', async (request) => 
     welcomeBonus = await db.runTransaction(async (tx) => {
       const account = await tx.get(bonusAccountRef(db, uid))
       if (account.data()?.welcomeGranted) return 0
-      applyBonus(tx, db, uid, WELCOME_BONUS, { type: 'welcome', orderId: '', orderNumber: '' }, { welcomeGranted: true })
-      return WELCOME_BONUS
+      const amount = parsePromo((await tx.get(db.collection('settings').doc('shop'))).data()).welcomeBonus
+      // Вітальні бонуси вимкнено — запам'ятовуємо, щоб увімкнені пізніше не нарахувались давнім покупцям
+      if (!amount) {
+        tx.set(bonusAccountRef(db, uid), { welcomeGranted: true }, { merge: true })
+        return 0
+      }
+      applyBonus(tx, db, uid, amount, { type: 'welcome', orderId: '', orderNumber: '' }, { welcomeGranted: true })
+      return amount
     })
     if (welcomeBonus) logger.info('Welcome bonus granted', { uid })
   }

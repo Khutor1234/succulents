@@ -1,14 +1,6 @@
 import { FieldValue, type DocumentReference, type Firestore, type Transaction } from 'firebase-admin/firestore'
 
-/** 10% від сплаченої суми повертається бонусами. */
-export const BONUS_RATE = 0.1
-
-/** Вітальний бонус за реєстрацію / перший вхід: 100 грн (у копійках). */
-export const WELCOME_BONUS = 100_00
-
-export function bonusFor(paidKopecks: number): number {
-  return Math.floor(paidKopecks * BONUS_RATE)
-}
+// Скільки нараховувати (відсоток, вітальні бонуси) — налаштування магазину, див. promo.ts
 
 export type BonusEntryType = 'spend' | 'earn' | 'refund' | 'revoke' | 'welcome'
 

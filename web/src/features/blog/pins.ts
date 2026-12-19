@@ -24,8 +24,9 @@ export function usePinnedArticles() {
  * Завантажити закріплені наперед (головна чекає на них під лоадером). Не вдалося — одразу найсвіжіші статті, а не заголовок
  * без карток; updatedAt: 0 — щоб закріплені перечитались, щойно вийде.
  */
-export const preloadPinned = () =>
-  queryClient.fetchQuery(pinned).catch(() => void queryClient.setQueryData<string[]>(KEY, (old) => old ?? [], { updatedAt: 0 }))
+export const preloadPinned = async () =>
+  // Відомі з минулого разу — не чекаємо: свіжі підтягнуться самі (usePinnedArticles)
+  queryClient.getQueryData(KEY) ? undefined : queryClient.fetchQuery(pinned).catch(() => void queryClient.setQueryData<string[]>(KEY, (old) => old ?? [], { updatedAt: 0 }))
 
 /** Статті для головної: спершу закріплені, вільні місця — найсвіжіші. */
 export function homeArticles(pinned: string[]) {

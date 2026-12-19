@@ -3,7 +3,7 @@ import { addDoc, collection, deleteDoc, doc, getDocs, limit, orderBy, query, ser
 import { LogIn, MessageCircle, Send, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { RowsSkeleton } from '../../shared/Skeleton'
 import { db } from '../../firebase/config'
 import { reportError, track } from '../../lib/monitoring'
 import { useAuth } from '../auth/authStore'
@@ -83,7 +83,7 @@ export function Comments({ slug }: { slug: string }) {
         {list.length > 0 && <span className="rounded-full bg-sand-200 px-2.5 text-base text-sand-700">{list.length}</span>}
       </h2>
 
-      {comments.isLoading && <GrowingLoader small />}
+      {comments.isLoading && <RowsSkeleton boxed count={2} className="mt-5" />}
       {comments.isError && <p className="mt-4 text-red-700">Не вдалося завантажити коментарі.</p>}
       {comments.data && list.length === 0 && <p className="mt-4 text-sand-700">Поки що немає коментарів. Поділіться своїм досвідом першими!</p>}
 

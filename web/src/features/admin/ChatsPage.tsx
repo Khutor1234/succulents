@@ -2,7 +2,7 @@ import { Bot, ChevronLeft, CreditCard, ImagePlus, Loader2, MessageCircle, Phone,
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { MessagesSkeleton, RowsSkeleton } from '../../shared/Skeleton'
 import type { Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { markChatRead, orderChat, useChatMessages, useChatOrders, useChats, type ChatMessage, type ChatSummary } from './chats'
@@ -46,7 +46,7 @@ export function ChatsPage() {
       { replace: !!openId },
     )
 
-  if (chats === null) return <GrowingLoader />
+  if (chats === null) return <RowsSkeleton boxed count={6} className="md:max-w-80" />
 
   return (
     <div className="md:grid md:h-[calc(100dvh-19rem)] md:min-h-[28rem] md:grid-cols-[20rem_minmax(0,1fr)] md:gap-4">
@@ -196,7 +196,7 @@ function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: strin
       </header>
 
       <div ref={listRef} className="relative flex-1 space-y-2 overflow-y-auto overscroll-contain bg-sand-100 px-3 py-3">
-        {messages === null && <GrowingLoader small />}
+        {messages === null && <MessagesSkeleton />}
         {messages?.length === 0 && <p className="text-center text-sand-700">{t('admin.tg.empty')}</p>}
         {messages?.map((m, i) => (
           <Fragment key={m.id}>

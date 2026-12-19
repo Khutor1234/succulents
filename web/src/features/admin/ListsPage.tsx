@@ -2,7 +2,7 @@ import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ListChecks, Pencil, Plu
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { ProductRowsSkeleton } from '../../shared/Skeleton'
 import type { Product } from '../../lib/types'
 import { useAllProducts } from './api'
 import { Row } from './ProductListPage'
@@ -103,7 +103,7 @@ export function ListsPage() {
         </form>
       </div>
 
-      {isLoading && <GrowingLoader />}
+      {isLoading && <ProductRowsSkeleton count={6} />}
       {!isLoading && lists.length === 0 && (
         <p className="flex items-start gap-2 rounded-2xl border-2 border-dashed border-sand-300 p-4 text-sm text-sand-700">
           <ListChecks size={18} className="mt-0.5 shrink-0" aria-hidden />

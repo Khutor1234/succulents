@@ -1,21 +1,18 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useAuth } from '../auth/authStore'
-import { useOrders } from './api'
+import { useIsSeller } from '../auth/authStore'
+import { useOrderFigures } from './api'
 
 /** Видно лише продавцю: на головній одразу показує, скільки нових замовлень, і веде до них. */
 export function SellerOrdersPanel() {
-  const role = useAuth((s) => s.role)
-  if (role !== 'seller') return null
+  if (!useIsSeller()) return null
   return <Panel />
 }
 
 function Panel() {
   const { t } = useTranslation()
-  const { data: orders } = useOrders()
-  const count = (status: string) => orders?.filter((o) => o.status === status).length ?? 0
-  const fresh = count('new')
-  const inWork = count('confirmed') + count('shipped')
+  const figures = useOrderFigures()
+  const { fresh, inWork } = figures ?? { fresh: 0, inWork: 0 }
 
   return (
     <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-[32px] bg-ink px-6 py-5 text-sand-100 sm:px-8">
@@ -26,7 +23,7 @@ function Panel() {
       </svg>
       <div className="min-w-48 flex-1">
         <p className="font-display text-2xl font-extrabold text-sand-50">
-          {fresh > 0 ? t('seller.newOrders', { count: fresh }) : t('seller.noNewOrders')}
+          {!figures ? t('admin.orders') : fresh > 0 ? t('seller.newOrders', { count: fresh }) : t('seller.noNewOrders')}
         </p>
         {inWork > 0 && <p className="text-sm text-sand-300">{t('seller.inWork', { count: inWork })}</p>}
       </div>

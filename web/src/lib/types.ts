@@ -139,7 +139,7 @@ export interface Order {
   freeShipping?: boolean
   /** До сплати. */
   total: number
-  /** 10% від сплаченого — нараховується, коли замовлення «Виконане». */
+  /** Бонуси від сплаченого — нараховуються, коли замовлення «Виконане». */
   bonusEarned?: number
   bonusCredited?: boolean
   adjustedAt?: Timestamp

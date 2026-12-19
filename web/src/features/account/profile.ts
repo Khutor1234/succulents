@@ -17,7 +17,7 @@ export const deliveryProfileSchema = checkoutFields.pick({
 export type DeliveryProfileInput = z.input<typeof deliveryProfileSchema>
 export type DeliveryProfile = z.output<typeof deliveryProfileSchema>
 
-const EMPTY: DeliveryProfile = { fullName: '', phone: '', city: '', warehouse: '' }
+export const EMPTY: DeliveryProfile = { fullName: '', phone: '', city: '', warehouse: '' }
 
 /** users/{uid}.delivery — читати й писати може лише сам покупець (див. firestore.rules). */
 export function useDeliveryProfile() {

@@ -6,7 +6,7 @@ import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { track } from '../../lib/monitoring'
 import { PLANT_CATEGORY } from '../../lib/plants'
-import { discounted, MAX_UPSELL } from '../../lib/promo'
+import { discounted } from '../../lib/promo'
 import type { Product } from '../../lib/types'
 import { cartPhoto, useMarkName } from '../../shared/kinds'
 import { SmallImage, SucculentIcon } from '../../shared/ui'
@@ -33,7 +33,7 @@ function useOffers() {
   const favorites = useFavorites((s) => s.ids)
   const { data } = useAllProducts()
   const { visible } = useCategories()
-  const { upsellPercent } = usePromo()
+  const { upsellPercent, upsellMax } = usePromo()
   const visibleKey = visible.join(',')
 
   return useMemo(() => {
@@ -52,8 +52,8 @@ function useOffers() {
     const similar = plants
       .filter((p) => !favorites.includes(p.id) && likeness(p) > 0)
       .sort((a, b) => likeness(b) - likeness(a) || a.price - b.price)
-    // Знижка діє щонайбільше на MAX_UPSELL рослин — вибрали стільки, більше не пропонуємо
-    const left = MAX_UPSELL - items.filter((i) => i.upsell).length
+    // Знижка діє щонайбільше на upsellMax рослин — вибрали стільки, більше не пропонуємо
+    const left = upsellMax - items.filter((i) => i.upsell).length
     const upsell =
       upsellPercent > 0 && left > 0
         ? [...liked.map((p) => ({ p, reason: 'favorite' as const })), ...similar.map((p) => ({ p, reason: 'similar' as const }))].slice(0, UPSELL_SHOWN)
@@ -73,7 +73,7 @@ function useOffers() {
       .sort((a, b) => a.price - b.price)
       .slice(0, CHEAP_SHOWN)
     return { upsell, supplies, cheap }
-  }, [data, items, favorites, visibleKey, upsellPercent])
+  }, [data, items, favorites, visibleKey, upsellPercent, upsellMax])
 }
 
 /** Вузький рядок пропозиції: фото, назва, ціна й кнопка «+» — одне натискання додає в кошик */

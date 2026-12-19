@@ -1,7 +1,8 @@
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
-import { applyBonus, bonusFor } from './bonuses.js'
+import { applyBonus } from './bonuses.js'
+import { bonusFor } from './promo.js'
 import { withLogging } from './observability.js'
 import { adjustOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -24,7 +25,7 @@ interface ProductDoc {
  *
  * Що відбувається в одній транзакції:
  * - різниця кількості повертається на склад або списується з нього (якщо товару не вистачає — помилка);
- * - перераховуються сума, «до сплати» і майбутні бонуси (10% від нової суми);
+ * - перераховуються сума, «до сплати» і майбутні бонуси (відсоток — той, що був, коли замовляли);
  * - якщо покупець списав бонусів більше, ніж тепер коштує замовлення, — надлишок повертається йому на рахунок.
  */
 export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => {
@@ -143,7 +144,7 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       adjustmentNote: adjustment && adjustmentNote ? adjustmentNote : FieldValue.delete(),
       bonusUsed,
       total,
-      bonusEarned: order.userId ? bonusFor(total) : 0,
+      bonusEarned: order.userId ? bonusFor(total, order.bonusPercent ?? 10) : 0,
       adjustedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     })

@@ -1,3 +1,5 @@
+import { useMemo } from 'react'
+import { useRemembered } from '../../app/remember'
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import {
   addDoc,
@@ -240,6 +242,23 @@ export function useOrders(enabled = true) {
     staleTime: 0,
     refetchInterval: 60_000,
   })
+}
+
+/** Цифри про замовлення для головної й меню: поки замовлення вантажаться — з минулого разу, щоб нічого не мигало */
+export function useOrderFigures() {
+  const { data: orders } = useOrders()
+  const figures = useMemo(() => {
+    if (!orders) return undefined
+    const now = new Date()
+    const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
+    return {
+      fresh: orders.filter((o) => o.status === 'new').length,
+      inWork: orders.filter((o) => o.status === 'confirmed' || o.status === 'shipped').length,
+      // Виручка з початку місяця — без скасованих замовлень
+      revenue: orders.filter((o) => o.status !== 'cancelled' && (o.createdAt?.toMillis() ?? 0) >= start).reduce((sum, o) => sum + o.total, 0),
+    }
+  }, [orders])
+  return useRemembered('orders', figures)
 }
 
 export function useUpdateOrder() {

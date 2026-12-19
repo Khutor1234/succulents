@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GrowingLoader } from '../../shared/desert'
+import { RowsSkeleton } from '../../shared/Skeleton'
 import { slugify } from '../../lib/slug'
 import { Button } from '../../shared/ui'
 import { useCategories, useSaveCategories, type CategorySetting } from '../catalog/categories'
@@ -77,7 +77,7 @@ export function CategoriesPage() {
     setDraft(null)
   }
 
-  if (isLoading) return <GrowingLoader />
+  if (isLoading) return <RowsSkeleton boxed count={6} />
 
   return (
     <div className="max-w-2xl">

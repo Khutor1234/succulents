@@ -1,7 +1,7 @@
 import { CornerDownRight, GitFork, Leaf, MapPin, Plus, Sprout, Sparkles } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useProductByName } from './api'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import type { PlantOrigin, Product } from '../../lib/types'
@@ -65,7 +65,7 @@ function Chip({
  */
 function PlantChip({ name, big, full, grow, known }: { name: string; big?: boolean; full?: boolean; grow?: boolean; known?: Product['base'] }) {
   const { t } = useTranslation()
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: plant } = useProductByName(name, isSeller)
   const title = plant ? t('search.openPlant', { name }) : t('search.notInShop', { name })
   const chip = (
@@ -125,7 +125,7 @@ function Sign({ children }: { children: string }) {
  */
 function FromRow({ lead, name, base }: { lead: string; name: string; base?: Product['base'] | null }) {
   const { t } = useTranslation()
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: source } = useProductByName(name, isSeller)
   const info = base ?? (source ? { origin: source.origin ?? 'hybrid', parents: source.parents ?? [], habitat: source.habitat } : null)
   const parents = (info?.parents ?? []).filter(Boolean)

@@ -7,6 +7,7 @@ import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { BarrelCactus } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
+import { useShopTexts } from '../cart/promo'
 import { useAuth } from './authStore'
 
 /**
@@ -18,6 +19,7 @@ export function AccountBanner() {
   const { t } = useTranslation()
   const lang = useLang()
   const { user, welcomeBonus, dismissWelcome, resync } = useAuth()
+  const texts = useShopTexts()
   const [sent, setSent] = useState(false)
   const [checking, setChecking] = useState(false)
 
@@ -54,7 +56,7 @@ export function AccountBanner() {
     return (
       <div className="bg-sand-300">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-sm">
-          <p className="flex-1">{t('welcome.verify', { email: user.email })}</p>
+          <p className="flex-1">{texts.verify(user.email)}</p>
           <button
             disabled={sent}
             onClick={() => void sendEmailVerification(user).then(() => setSent(true))}

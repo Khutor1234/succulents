@@ -108,6 +108,8 @@ export interface Order {
   total: number
   /** Скільки бонусів нарахується, коли замовлення стане «Виконане». 0 для гостей. */
   bonusEarned: number
+  /** Відсоток бонусів на момент замовлення (у старих замовленнях немає — було 10) */
+  bonusPercent?: number
   // Службові позначки тригера onOrderStatusChanged — щоб кожна дія виконалась рівно один раз.
   bonusCredited?: boolean
   bonusRefunded?: boolean

@@ -1,13 +1,12 @@
 import { BarChart3, ChevronRight, ClipboardList, LayoutGrid, Users, Wrench, type LucideIcon } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useRemembered } from '../../app/remember'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
-import { GrowingLoader } from '../../shared/desert'
 import { SucculentIcon } from '../../shared/ui'
 import { ANALYTICS_TABS, CUSTOMER_TABS, ORDER_TABS, PRODUCT_TABS, tabLinks, TOOL_TABS } from './adminTabs'
-import { useAllProducts, useOrders } from './api'
+import { useAllProducts, useOrderFigures } from './api'
 import { useChats } from './chats'
 
 /** Колір розділу — фон картки, кружечок зі значком і кнопки-вкладки. Кожен розділ свого кольору, щоб розрізняти з першого погляду. */
@@ -27,34 +26,14 @@ const TONES = {
 export function AdminHome() {
   const { t } = useTranslation()
   const lang = useLang()
-  const { data: orders, isLoading: ordersLoading } = useOrders()
-  const { data: products, isLoading: productsLoading } = useAllProducts()
-  const chats = useChats()
-  const unread = chats?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
-  const fresh = orders?.filter((o) => o.status === 'new').length ?? 0
-  const inWork = orders?.filter((o) => o.status === 'confirmed' || o.status === 'shipped').length ?? 0
-  // Виручка з початку місяця — без скасованих замовлень
-  const revenue = useMemo(() => {
-    if (!orders) return undefined
-    const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth(), 1).getTime()
-    return orders.filter((o) => o.status !== 'cancelled' && (o.createdAt?.toMillis() ?? 0) >= start).reduce((sum, o) => sum + o.total, 0)
-  }, [orders])
-  const hidden = products?.filter((p) => !p.isActive).length ?? 0
-
-  // Усе разом, коли довантажилось: інакше цифри з'являються по черзі й картки стрибають (прохання власниці 19.12.2026)
-  // Чатів чекаємо недовго — від них тут лише число непрочитаних
-  const [chatsLate, setChatsLate] = useState(false)
-  useEffect(() => {
-    const timer = setTimeout(() => setChatsLate(true), 1500)
-    return () => clearTimeout(timer)
-  }, [])
-  if (ordersLoading || productsLoading || (!chats && !chatsLate))
-    return (
-      <div className="min-h-svh">
-        <GrowingLoader />
-      </div>
-    )
+  // Усі блоки — одразу, без лоадера: цифри спершу з минулого разу, а свіжі тихо їх підмінюють (прохання власниці 19.12.2026)
+  const orders = useOrderFigures()
+  const { data } = useAllProducts()
+  const products = useRemembered('products', data && { count: data.length, hidden: data.filter((p) => !p.isActive).length })
+  const unread = useRemembered('unread', useChats()?.reduce((sum, c) => sum + (c.unread ?? 0), 0)) ?? 0
+  const { fresh, inWork } = orders ?? { fresh: 0, inWork: 0 }
+  const revenue = orders?.revenue
+  const hidden = products?.hidden ?? 0
 
   return (
     <div className="space-y-4">
@@ -75,7 +54,7 @@ export function AdminHome() {
             </Link>
           </span>
           <span className="mt-1 block text-sand-100">
-            {fresh > 0 ? t('admin.home.ordersNew', { count: fresh }) : t('admin.home.ordersNone')}
+            {!orders ? '\u00a0' : fresh > 0 ? t('admin.home.ordersNew', { count: fresh }) : t('admin.home.ordersNone')}
             {inWork > 0 && `, ${t('admin.home.ordersInWork', { count: inWork })}`}
           </span>
           </div>
@@ -97,7 +76,7 @@ export function AdminHome() {
           tone="brand"
           icon={LayoutGrid}
           title={t('admin.list.title')}
-          figure={products && t('admin.list.count', { count: products.length })}
+          figure={products && t('admin.list.count', { count: products.count })}
           note={hidden > 0 ? t('admin.home.hidden', { count: hidden }) : undefined}
           text={t('admin.home.catalogText')}
           tabs={[

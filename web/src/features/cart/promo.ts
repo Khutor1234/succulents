@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { useMemo } from 'react'
 import { db } from '../../firebase/config'
+import { useTranslation } from 'react-i18next'
+import { formatPrice } from '../../lib/format'
 import { parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
 import type { Product } from '../../lib/types'
 import { cartPhoto } from '../../shared/kinds'
@@ -41,6 +43,30 @@ export function usePromoQuery() {
 }
 
 export const usePromo = (): PromoSettings => usePromoQuery().data ?? PROMO_DEFAULTS
+
+/**
+ * Написи про бонуси й мінімальне замовлення — з числами з налаштувань. Вимкнено (0) — про це не пишемо:
+ * текст або коротший, або null (тоді блоку немає).
+ */
+export function useShopTexts() {
+  const { t } = useTranslation()
+  const { minOrder, bonusPercent, welcomeBonus } = usePromo()
+  const percent = `${bonusPercent}%`
+  const welcome = formatPrice(welcomeBonus, 'uk')
+  const both = bonusPercent > 0 && welcomeBonus > 0
+  return {
+    delivery: minOrder > 0 ? t('home.deliveryText', { min: formatPrice(minOrder, 'uk') }) : t('home.deliveryTextNoMin'),
+    /** Гостю в кошику й оформленні; earned — бонуси з цього замовлення, копійки */
+    guestHint: (earned: number) => {
+      const amount = formatPrice(earned, 'uk')
+      return both ? t('bonus.guestHint', { welcome, amount }) : bonusPercent > 0 ? t('bonus.guestHintPercent', { amount }) : welcomeBonus > 0 ? t('bonus.guestHintWelcome', { welcome }) : null
+    },
+    login: both ? t('auth.bonusHint', { welcome, percent }) : bonusPercent > 0 ? t('auth.bonusHintPercent', { percent }) : welcomeBonus > 0 ? t('auth.bonusHintWelcome', { welcome }) : null,
+    balance: bonusPercent > 0 ? t('account.balanceHint', { percent }) : t('account.balanceHintNoPercent'),
+    verify: (email: string | null) => (welcomeBonus > 0 ? t('welcome.verify', { email, welcome }) : t('welcome.verifyNoBonus', { email })),
+    willEarnHint: t('cart.willEarnHint', { percent }),
+  }
+}
 
 export function useSavePromo() {
   const queryClient = useQueryClient()

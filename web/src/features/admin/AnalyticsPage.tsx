@@ -20,7 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useTranslation } from 'react-i18next'
-import { GrowingLoader } from '../../shared/desert'
+import { AnalyticsSkeleton } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { PLANT_CATEGORY } from '../../lib/plants'
@@ -168,7 +168,34 @@ function SalesAnalytics() {
     }
   }, [orders, products, period, now])
 
-  if (isLoading) return <GrowingLoader />
+  // Перемикач періоду — одразу, лоадер лише на місці графіків
+  const periods = (
+    <div className="flex flex-wrap items-end justify-end gap-3">
+      {/* Період — один рядок перемикачів над усіма графіками */}
+      <div className="flex rounded-2xl bg-sand-200 p-1" role="radiogroup" aria-label={t('analytics.period')}>
+        {PERIODS.map((p) => (
+          <button
+            key={p}
+            role="radio"
+            aria-checked={period === p}
+            onClick={() => setPeriod(p)}
+            className={`min-h-10 rounded-xl px-2.5 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 ${
+              period === p ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
+            }`}
+          >
+            {p ? t('analytics.days', { count: p }) : t('analytics.allTime')}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+  if (isLoading)
+    return (
+      <div className="space-y-6">
+        {periods}
+        <AnalyticsSkeleton />
+      </div>
+    )
   if (isError || !stats) return <p className="text-red-700">{t('errors.loading')}</p>
 
   const { facts } = stats
@@ -176,24 +203,7 @@ function SalesAnalytics() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-end gap-3">
-        {/* Період — один рядок перемикачів над усіма графіками */}
-        <div className="flex rounded-2xl bg-sand-200 p-1" role="radiogroup" aria-label={t('analytics.period')}>
-          {PERIODS.map((p) => (
-            <button
-              key={p}
-              role="radio"
-              aria-checked={period === p}
-              onClick={() => setPeriod(p)}
-              className={`min-h-10 rounded-xl px-2.5 text-sm font-bold whitespace-nowrap transition-colors sm:px-4 ${
-                period === p ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
-              }`}
-            >
-              {p ? t('analytics.days', { count: p }) : t('analytics.allTime')}
-            </button>
-          ))}
-        </div>
-      </div>
+      {periods}
 
       {stats.inPeriod.length === 0 ? (
         <p className="rounded-3xl border-2 border-dashed border-sand-300 py-12 text-center text-sand-700">{t('analytics.empty')}</p>

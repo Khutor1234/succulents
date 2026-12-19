@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { imageUrl } from '../../firebase/config'
 import { PinButton } from '../../shared/PinButton'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { categoryLabel, findArticle, type Article, type ArticleIcon } from './articles'
 import { useArticleCovers } from './covers'
 import { HOME_ARTICLES, usePinnedArticles, useTogglePinnedArticle } from './pins'
@@ -73,7 +73,7 @@ export function Cover({ icon, big, cover }: { icon: ArticleIcon; big?: boolean; 
 /** Продавцю на заставці статті — шпилька «закріпити на головній», як у рослин. Закріпити можна щонайбільше HOME_ARTICLES. */
 export function ArticlePin({ article }: { article: Article }) {
   const { t } = useTranslation()
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: pinned } = usePinnedArticles()
   const toggle = useTogglePinnedArticle()
   if (!isSeller || !pinned) return null

@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowRight, Network, Plus, TreeDeciduous, UsersRound, X, Equal, type LucideIcon } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { GrowingLoader } from '../../shared/desert'
+import { BoxesSkeleton } from '../../shared/Skeleton'
 import { SmallImage } from '../../shared/ui'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
@@ -93,7 +93,7 @@ export function PedigreesPage() {
         {tab === 'trios' && <span className="mt-1 block">{t('admin.pedigrees.sameFormHint')}</span>}
       </p>
 
-      {isLoading && <GrowingLoader />}
+      {isLoading && <BoxesSkeleton />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {data && counts[tab] === 0 && (
         <p className="rounded-3xl border-2 border-dashed border-sand-300 p-6 text-center text-sand-700">

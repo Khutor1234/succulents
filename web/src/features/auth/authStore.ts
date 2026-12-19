@@ -2,6 +2,7 @@ import { onIdTokenChanged, type User } from 'firebase/auth'
 import { httpsCallable } from 'firebase/functions'
 import { create } from 'zustand'
 import { queryClient } from '../../app/queryClient'
+import { claimMine, mineUid } from '../../app/remember'
 import { auth, functions } from '../../firebase/config'
 import { reportError, setMonitoringUser, track } from '../../lib/monitoring'
 
@@ -75,7 +76,8 @@ export const useAuth = create<AuthState>((set) => ({
   user: null,
   role: 'customer',
   loading: true,
-  welcomeBonus: 0,
+  // Плашка — одразу, а не коли Firebase перевірить вхід (інакше зсуває сторінку вниз)
+  welcomeBonus: readWelcome()[mineUid() ?? ''] ?? 0,
   dismissWelcome: () => {
     const uid = auth.currentUser?.uid
     if (uid) saveWelcome(uid, 0)
@@ -131,6 +133,7 @@ export function useWho(): Who {
 
 // Роль береться з custom claims токена — клієнт не може її підробити.
 onIdTokenChanged(auth, async (user) => {
+  claimMine(user?.uid ?? null)
   if (!user) {
     rememberWho('guest')
     useAuth.setState({ user: null, role: 'customer', loading: false, welcomeBonus: 0 })
@@ -148,3 +151,6 @@ onIdTokenChanged(auth, async (user) => {
     await sync(user)
   }
 })
+
+/** Чи показувати сторінку як продавцю. Одразу після перезавантаження — як минулого разу, щоб кнопки й списки не мигали. */
+export const useIsSeller = () => useWho() === 'seller'

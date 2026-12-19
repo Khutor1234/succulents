@@ -1,3 +1,4 @@
+import { useShopTexts } from '../cart/promo'
 import { FirebaseError } from 'firebase/app'
 import {
   createUserWithEmailAndPassword,
@@ -45,6 +46,7 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState(false)
   const user = useAuth((s) => s.user)
+  const bonusHint = useShopTexts().login
 
   // Повернулись зі сторінки Google (вхід переходом): якщо щось пішло не так — показуємо помилку,
   // а коли вхід вдався — ведемо назад (або на головну), як і після звичайного входу.
@@ -102,7 +104,7 @@ export function LoginPage() {
     void run(async () => {
       if (!isSignUp) return signInWithEmailAndPassword(auth, email, password)
       const cred = await createUserWithEmailAndPassword(auth, email, password)
-      // Вітальні 100 грн нараховуються після підтвердження пошти — надсилаємо лист одразу.
+      // Вітальні бонуси нараховуються після підтвердження пошти — надсилаємо лист одразу.
       await sendEmailVerification(cred.user)
     }, isSignUp ? 'password_signup' : 'password')
   }
@@ -110,7 +112,7 @@ export function LoginPage() {
   return (
     <div className="mx-auto max-w-md rounded-[32px] bg-sand-50 p-6 sm:p-8">
       <PageTitle>{isSignUp ? t('auth.signUp') : t('auth.title')}</PageTitle>
-      <p className="-mt-3 mb-6 text-sand-700">{t('auth.bonusHint')}</p>
+      {bonusHint && <p className="-mt-3 mb-6 text-sand-700">{bonusHint}</p>}
 
       <button
         type="button"

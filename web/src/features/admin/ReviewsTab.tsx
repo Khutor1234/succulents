@@ -3,7 +3,7 @@ import { MessageCircle, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { RowsSkeleton } from '../../shared/Skeleton'
 import { db } from '../../firebase/config'
 import { Attachment } from './ChatsPage'
 import { chatHref, type ChatMessage } from './chats'
@@ -47,7 +47,7 @@ export function ReviewsTab() {
     setFailed(false)
     deleteDoc(doc(db, 'reviews', r.id)).catch(() => setFailed(true))
   }
-  if (!reviews) return <GrowingLoader />
+  if (!reviews) return <RowsSkeleton boxed avatar={false} />
   if (!reviews.length) return <p className="rounded-2xl bg-sand-100 p-4 text-sand-700">{t('admin.reviews.empty')}</p>
   const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
   return (

@@ -11,7 +11,7 @@ import { httpsCallable } from "firebase/functions";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
-import { GrowingLoader } from "../../shared/desert";
+import { CustomersSkeleton, TilesSkeleton } from "../../shared/Skeleton";
 import { db, functions } from "../../firebase/config";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
@@ -185,7 +185,7 @@ export function CustomersPage() {
 
       {tab === "reviews" && <ReviewsTab />}
       {tab === "visits" && visitors.isLoading && (
-        <GrowingLoader />
+        <TilesSkeleton count={3} className="grid-cols-3" />
       )}
       {tab === "visits" && visitors.isError && (
         <p className="text-red-700">{t("errors.loading")}</p>
@@ -216,6 +216,7 @@ export function CustomersPage() {
 
       {tab === "customers" && (
         <>
+          {isLoading && <TilesSkeleton count={3} className="mb-4 grid-cols-3" />}
           {data && (
             <div className="mb-4 grid grid-cols-3 gap-2 sm:gap-3">
               <Stat
@@ -264,7 +265,7 @@ export function CustomersPage() {
             </Select>
           </div>
 
-          {isLoading && <GrowingLoader />}
+          {isLoading && <CustomersSkeleton />}
           {isError && <p className="text-red-700">{t("errors.loading")}</p>}
           {data && rows.length === 0 && (
             <p className="text-sand-700">{t("admin.customers.empty")}</p>

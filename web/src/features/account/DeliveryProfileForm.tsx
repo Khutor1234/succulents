@@ -1,12 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { MapPin } from 'lucide-react'
 import { useForm } from 'react-hook-form'
-import { GrowingLoader } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { useTranslation } from 'react-i18next'
 import { Button, Input } from '../../shared/ui'
 import {
   deliveryProfileSchema,
+  EMPTY,
   useDeliveryProfile,
   useSaveDeliveryProfile,
   type DeliveryProfile,
@@ -15,7 +15,7 @@ import {
 
 export function DeliveryProfileSection() {
   const { t } = useTranslation()
-  const { data, isLoading } = useDeliveryProfile()
+  const { data } = useDeliveryProfile()
 
   return (
     <section className="rounded-[32px] border-2 border-sand-200 bg-sand-50 p-6">
@@ -24,12 +24,10 @@ export function DeliveryProfileSection() {
         {t('profile.title')}
       </h2>
       <p className="mt-1 mb-5 text-sand-700">{t('profile.hint')}</p>
-      {isLoading || !data ? (
-        <GrowingLoader small />
-      ) : (
-        // key: форма створюється з уже завантаженими даними як значеннями за замовчуванням
-        <ProfileForm key={JSON.stringify(data)} initial={data} />
-      )}
+      {/* Поля — одразу (поки дані вантажаться — порожні й неактивні); key: форма створюється заново вже з даними */}
+      <fieldset disabled={!data}>
+        <ProfileForm key={JSON.stringify(data)} initial={data ?? EMPTY} />
+      </fieldset>
     </section>
   )
 }

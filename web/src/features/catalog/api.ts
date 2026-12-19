@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { collection, getDocs, limit, orderBy, query, where, type QueryConstraint } from 'firebase/firestore'
 import { db } from '../../firebase/config'
 import { knownTags } from '../../lib/plants'
@@ -59,9 +59,21 @@ export function useHomePicks() {
   })
 }
 
+/** Товар уже був у якомусь списку (каталог, головна, пошук) — сторінка відкривається з ним одразу, а свіжі дані довантажуються */
+function fromLists(client: QueryClient, slug: string, withHidden: boolean): Product | undefined {
+  for (const [key, data] of client.getQueriesData<Product[]>({ queryKey: ['products'] })) {
+    // ['products', 'home'] — версія покупця; інакше третій елемент ключа — withHidden
+    if ((key[1] === 'home' ? false : key[2]) !== withHidden || !Array.isArray(data)) continue
+    const found = data.find((p) => p.slug === slug)
+    if (found) return found
+  }
+}
+
 /** `withHidden` — для продавця: відкривається й прихований товар. */
 export function useProduct(slug: string, withHidden = false) {
+  const client = useQueryClient()
   return useQuery({
+    placeholderData: () => fromLists(client, slug, withHidden),
     queryKey: ['product', slug, withHidden],
     queryFn: async () => {
       const get = withHidden ? fetchAny : fetchProducts

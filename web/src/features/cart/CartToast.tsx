@@ -2,10 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { MIN_ORDER } from '../../lib/shop'
 import { ProductImage } from '../../shared/ui'
 import { useCart } from './cartStore'
-import { useCartPricing } from './promo'
+import { useCartPricing, usePromo } from './promo'
 import { useCartToast } from './toastStore'
 
 /** Спливне повідомлення «Додано в кошик» у правому нижньому куті (на телефоні — знизу на всю ширину). */
@@ -16,6 +15,7 @@ export function CartToast() {
   const qty = useCart((s) => s.items.find((i) => i.productId === toast?.productId)?.qty ?? 0)
   const remove = useCart((s) => s.remove)
   const cartTotal = useCartPricing().total
+  const { minOrder } = usePromo()
 
   if (!toast) return null
   const name = pick(toast.name, lang)
@@ -36,9 +36,9 @@ export function CartToast() {
           <p className="truncate font-bold text-sand-50">{name}</p>
           <p className="text-sm">{qty > 0 ? t('cart.inCart', { count: qty }) : t('cart.removed')}</p>
           {/* Скільки ще до мінімального замовлення — щоб людина одразу бачила, чи можна оформлювати */}
-          {cartTotal < MIN_ORDER && (
+          {cartTotal < minOrder && (
             <p className="mt-0.5 text-xs text-sunset-500">
-              {t('cart.minOrderLeft', { amount: formatPrice(MIN_ORDER - cartTotal, lang) })}
+              {t('cart.minOrderLeft', { amount: formatPrice(minOrder - cartTotal, lang) })}
             </p>
           )}
         </div>

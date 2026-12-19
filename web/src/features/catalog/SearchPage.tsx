@@ -1,13 +1,14 @@
 import { Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef } from 'react'
-import { DesertScene, GrowingLoader } from '../../shared/desert'
+import { DesertScene } from '../../shared/desert'
+import { CardsSkeleton } from '../../shared/Skeleton'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { GENERA } from '../../lib/plants'
 import { searchProducts } from '../../lib/search'
 import { releaseSearchKeyboard, rememberSearch } from '../../shared/navigation'
 import { PageTitle } from '../../shared/ui'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useAllProducts } from './api'
 import { useCategories } from './categories'
 import { ProductGrid } from './ProductCard'
@@ -18,7 +19,7 @@ export function SearchPage() {
   const [params, setParams] = useSearchParams()
   const query = params.get('q') ?? ''
   // Продавець шукає по всьому каталогу — разом із прихованими товарами й категоріями.
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data: products, isLoading, isError } = useAllProducts(isSeller)
   const { isVisible, nameOf } = useCategories()
 
@@ -84,7 +85,7 @@ export function SearchPage() {
         )}
       </form>
 
-      {isLoading && <GrowingLoader />}
+      {isLoading && query && <CardsSkeleton seller={isSeller} />}
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
 
       {!query && genera.length > 0 && (

@@ -7,7 +7,7 @@ import { formatPrice, pick } from '../../lib/format'
 import { PLANT_CATEGORY, type PlantTag } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { ProductImage } from '../../shared/ui'
-import { useAuth } from '../auth/authStore'
+import { useIsSeller } from '../auth/authStore'
 import { useAllProducts } from '../catalog/api'
 
 export interface ExampleFilter {
@@ -56,7 +56,7 @@ export function ArticleExamples({ filter, compact = false }: { filter: ExampleFi
   const { t } = useTranslation()
   const lang = useLang()
   // Покупцям — лише показані рослини; продавцю — усі, разом із прихованими (з позначкою «Приховано»)
-  const isSeller = useAuth((s) => s.role === 'seller')
+  const isSeller = useIsSeller()
   const { data } = useAllProducts(isSeller)
   const strip = useRef<HTMLUListElement>(null)
   if (!data) return null

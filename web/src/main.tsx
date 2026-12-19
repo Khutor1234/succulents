@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router'
 import { queryClient } from './app/queryClient'
+import { restoreData } from './app/remember'
 import { router } from './app/router'
 import './i18n'
 import './index.css'
@@ -34,6 +35,9 @@ window.addEventListener('load', () => {
 
 // Лічильник відвідувачів за день (адмінка → «Покупці»)
 trackVisit()
+
+// Показуємо одразу те, що було минулого разу, — а свіже довантажиться тихо
+restoreData()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

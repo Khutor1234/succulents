@@ -1,6 +1,7 @@
 import { Gift, Minus, Plus, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { GrowingLoader } from '../../shared/desert'
+import { useShopTexts } from '../cart/promo'
+import { RowsSkeleton } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { ICON } from '../../shared/icon'
@@ -84,7 +85,7 @@ export function BonusesPage() {
         </div>
       </div>
 
-      {history.isLoading && <GrowingLoader />}
+      {history.isPending && <RowsSkeleton count={6} className="rounded-3xl border-2 border-sand-200 bg-sand-50 px-3.5 sm:px-5" />}
       {history.isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {history.data?.length === 0 && <p className="text-sand-700">{t('account.noHistory')}</p>}
 
@@ -105,7 +106,7 @@ export function BonusesPage() {
 
       <p className="mt-8 flex gap-2 text-sm text-sand-700">
         <Gift {...ICON} className="shrink-0 text-sunset-600" />
-        {t('account.balanceHint')}
+        {useShopTexts().balance}
       </p>
     </div>
   )

@@ -3,17 +3,16 @@ import { useTranslation } from 'react-i18next'
 import { KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
 import { ButtonDesert, DesertScene, GrowingOasis } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
-import { BONUS_RATE } from '../account/api'
-import { useAuth } from '../auth/authStore'
+import { useWho } from '../auth/authStore'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { MIN_ORDER } from '../../lib/shop'
+import { bonusFor } from '../../lib/promo'
 import { PageTitle, ProductImage } from '../../shared/ui'
 import { CartChanges } from './CartChanges'
 import { itemKinds, useCart } from './cartStore'
 import { CartOffers, FreeShipping } from './Offers'
-import { useCartPricing } from './promo'
+import { useCartPricing, usePromo, useShopTexts } from './promo'
 import { useCartSync } from './useCartSync'
 
 export function CartPage() {
@@ -24,7 +23,7 @@ export function CartPage() {
   const { total, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
-  const belowMin = total < MIN_ORDER
+  const belowMin = total < usePromo().minOrder
 
   if (items.length === 0) {
     return (
@@ -153,12 +152,14 @@ export function CartPage() {
   )
 }
 
-/** Шкала до мінімального замовлення (500 грн): «Додайте ще 150 грн, щоб оформити», а над нею дедалі більша оаза. */
+/** Шкала до мінімального замовлення (число — з налаштувань): «Додайте ще 150 грн, щоб оформити», а над нею дедалі більша оаза. */
 function MinOrderProgress({ subtotal }: { subtotal: number }) {
   const { t } = useTranslation()
   const lang = useLang()
-  const percent = Math.min(100, Math.round((subtotal / MIN_ORDER) * 100))
-  const left = MIN_ORDER - subtotal
+  const { minOrder } = usePromo()
+  if (!minOrder) return null
+  const percent = Math.min(100, Math.round((subtotal / minOrder) * 100))
+  const left = minOrder - subtotal
   return (
     <div>
       <GrowingOasis percent={percent} />
@@ -176,7 +177,7 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
         {left > 0 ? (
           <>
             {t('cart.minOrderLeft', { amount: formatPrice(left, lang) })}{' '}
-            <span className="text-sand-300">{t('cart.minOrderNote', { amount: formatPrice(MIN_ORDER, lang) })}</span>
+            <span className="text-sand-300">{t('cart.minOrderNote', { amount: formatPrice(minOrder, lang) })}</span>
           </>
         ) : (
           t('cart.minOrderReached')
@@ -187,17 +188,18 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
 }
 
 /**
- * Скільки бонусів покупець отримає з цього кошика (10% від суми).
- * Точна сума — після оформлення: якщо списати бонуси, 10% рахуються від суми, що лишилась до сплати.
+ * Скільки бонусів покупець отримає з цього кошика.
+ * Точна сума — після оформлення: якщо списати бонуси, відсоток рахується від суми, що лишилась до сплати.
  */
 function BonusHint({ subtotal }: { subtotal: number }) {
   const { t } = useTranslation()
   const lang = useLang()
-  const user = useAuth((s) => s.user)
-  const authLoading = useAuth((s) => s.loading)
-  const earn = formatPrice(Math.floor(subtotal * BONUS_RATE), lang)
-  // Поки не відомо, хто зайшов, — не блимаємо гостьовим «100 грн за реєстрацію»
-  if (authLoading) return null
+  const user = useWho() !== 'guest'
+  const { bonusPercent } = usePromo()
+  const texts = useShopTexts()
+  const earned = bonusFor(subtotal, bonusPercent)
+  const guestHint = texts.guestHint(earned)
+  if (user ? !earned : !guestHint) return null
 
   return (
     <Link
@@ -210,11 +212,11 @@ function BonusHint({ subtotal }: { subtotal: number }) {
       <span className="flex-1 text-sm">
         {user ? (
           <>
-            <strong>{t('cart.willEarn', { amount: earn })}</strong>
-            <span className="block text-sand-700">{t('cart.willEarnHint')}</span>
+            <strong>{t('cart.willEarn', { amount: formatPrice(earned, lang) })}</strong>
+            <span className="block text-sand-700">{texts.willEarnHint}</span>
           </>
         ) : (
-          <strong>{t('bonus.guestHint', { amount: earn })}</strong>
+          <strong>{guestHint}</strong>
         )}
       </span>
       <ArrowRight {...ICON} className="shrink-0 text-sunset-600 transition-transform group-hover:translate-x-1" />

@@ -1,8 +1,9 @@
 import { signOut } from 'firebase/auth'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet, ScrollRestoration, useLocation } from 'react-router'
 import { AccountBanner } from '../features/auth/AccountBanner'
+import { loadAdmin } from '../features/admin/preload'
 import { useWho } from '../features/auth/authStore'
 import { CartToast } from '../features/cart/CartToast'
 import { useFavorites, useFavoritesSync } from '../features/favorites/favoritesStore'
@@ -56,16 +57,34 @@ function ThemeToggle() {
  * Поточна висота елемента (оновлюється при зміні розміру: поворот телефона, другий рядок шапки тощо).
  * Ще й записує її в CSS-змінну --header-h — для відступу прокрутки до якорів.
  */
+// Висота шапки з минулого разу (для цієї ж ширини) — щоб перезавантажена прогорнута сторінка не з'їжджала на висоту шапки
+const HEADER_KEY = () => `succulents.header.${window.innerWidth}`
+const lastHeader = () => {
+  try {
+    return Number(localStorage.getItem(HEADER_KEY())) || 0
+  } catch {
+    return 0
+  }
+}
+
 function useElementHeight<T extends HTMLElement>() {
   const [el, setEl] = useState<T | null>(null)
-  const [height, setHeight] = useState(0)
-  useEffect(() => {
+  const [height, setHeight] = useState(lastHeader)
+  // Layout-ефект — міряємо ще до того, як сторінка з'явилась на екрані
+  useLayoutEffect(() => {
     if (!el) return
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       const h = el.getBoundingClientRect().height
       setHeight(h)
       document.documentElement.style.setProperty('--header-h', `${h}px`)
-    })
+      try {
+        localStorage.setItem(HEADER_KEY(), String(h))
+      } catch {
+        /* приватний режим */
+      }
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(el)
     return () => observer.disconnect()
   }, [el])
@@ -153,6 +172,13 @@ export function Layout() {
   }
   // У шапці лише логотип і кнопки — категорії є великими кнопками на головній і в каталозі.
   const [headerRef, headerHeight] = useElementHeight<HTMLElement>()
+  // Адмінка — одна «сторінка» для анімації: її меню стоїть на місці (свою анімацію має AdminLayout)
+  const page = pathname.startsWith('/admin') ? '/admin' : pathname
+  // Перша сторінка після (пере)завантаження з'являється одразу, без анімації — вона лише для переходів
+  const [first] = useState(page)
+  useEffect(() => {
+    if (who === 'seller') void loadAdmin().catch(() => {})
+  }, [who])
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -263,7 +289,7 @@ export function Layout() {
       {/* Огляд адмінки — без порожнього місця внизу: низ сайту видно одразу (прохання власниці 19.12.2026) */}
       <main className={`mx-auto w-full max-w-6xl flex-1 px-4 pt-6 ${pathname === '/admin' ? 'pb-4' : 'min-h-svh pb-16'}`}>
         <OrderSteps pathname={pathname} />
-        <div key={pathname} className="animate-page-in">
+        <div key={page} className={page === first ? undefined : 'animate-page-in'}>
           <Outlet />
         </div>
       </main>

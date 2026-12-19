@@ -21,7 +21,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
-import { GrowingLoader } from '../../shared/desert'
+import { AnalyticsSkeleton } from '../../shared/Skeleton'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { baseKey, nameKey, parseForms } from '../../lib/plantName'
@@ -266,7 +266,7 @@ export function PlantAnalytics() {
     }
   }, [products, scope])
 
-  if (isLoading) return <GrowingLoader />
+  if (isLoading) return <AnalyticsSkeleton />
   if (isError) return <p className="text-red-700">{t('errors.loading')}</p>
 
   const pct = (n: number) => (stats ? Math.round((n / stats.total) * 100) : 0)
