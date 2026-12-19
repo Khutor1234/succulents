@@ -21,7 +21,7 @@ import { itemLabel, type Order } from './schema.js'
  * - tgMessages/{id повідомлення в чаті продавця} → { orderId } — відповідь (Reply) продавця в Telegram теж іде покупцю;
  * - telegramChats/{chatId покупця} → { orderId } — останнє замовлення, до якого прив'язаний чат (куди йдуть його питання);
  * - telegramLinks/{uid} → { chatId } — наступні замовлення того ж акаунта прив'язуються самі;
- * - tgSettings/main → { requisites } — реквізити для оплати (адмінка → «Замовлення», або /rekvizyty у боті).
+ * - tgSettings/main → { requisites } — реквізити для оплати (адмінка → «Інструменти» → «Налаштування», або /rekvizyty у боті).
  */
 export const telegramBotToken = defineSecret('TELEGRAM_BOT_TOKEN')
 export const telegramChatId = defineSecret('TELEGRAM_CHAT_ID')
@@ -368,8 +368,9 @@ export function formatOrderMessage(order: TgOrder): string {
   const lines = [
     `🌵 <b>Замовлення ${escapeHtml(order.number)}</b> · ${STATUS_LABEL[order.status]}`,
     '',
-    ...order.items.filter((i) => i.qty > 0).map((i) => `• ${escapeHtml(itemLabel(i))} × ${i.qty} — ${formatUah(i.price * i.qty)}`),
+    ...order.items.filter((i) => i.qty > 0).map((i) => `• ${escapeHtml(itemLabel(i))} × ${i.qty} — ${formatUah(i.price * i.qty)}${i.promo && i.basePrice && i.basePrice > i.price ? ` (${i.promo === 'bundle' ? 'набір' : 'знижка'}, було ${formatUah(i.basePrice * i.qty)})` : ''}`),
     '',
+    ...(order.freeShipping ? ['🚚 Доставка безкоштовна для покупця — оплачуєте ви'] : []),
     ...(order.bonusUsed > 0 ? [`Сума: ${formatUah(order.subtotal)}`, `Бонусами списано: −${formatUah(order.bonusUsed)}`] : []),
     ...(order.adjustment ? [`${order.adjustment < 0 ? 'Знижка' : 'Доплата'}: ${formatUah(order.adjustment)}${order.adjustmentNote ? ` (${escapeHtml(order.adjustmentNote)})` : ''}`] : []),
     `<b>До сплати: ${formatUah(order.total)}</b> · ${order.payment.paid ? '💰 оплачено' : order.paymentClaimed ? '💳 покупець каже, що оплатив' : '⏳ не оплачено'}`,

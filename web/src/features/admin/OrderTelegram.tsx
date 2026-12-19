@@ -143,11 +143,11 @@ export function RequisitesEditor() {
   const empty = !saved.trim()
 
   return (
-    <details open={empty} className={`mb-5 rounded-2xl border-2 p-4 text-sm ${empty ? 'border-sunset-500 bg-sunset-100' : 'border-sand-200'}`}>
-      <summary className="cursor-pointer font-bold">
+    <section className={`mb-5 rounded-2xl border-2 p-4 text-sm ${empty ? 'border-sunset-500 bg-sunset-100' : 'border-sand-200'}`}>
+      <h2 className="font-bold">
         💳 {t('admin.tg.requisites')}
         {empty && <span className="ml-2 font-normal text-sunset-700">— {t('admin.tg.requisitesEmpty')}</span>}
-      </summary>
+      </h2>
       <p className="mt-2 text-sand-700">{t('admin.tg.requisitesHint')}</p>
       <textarea
         value={value}
@@ -180,6 +180,6 @@ export function RequisitesEditor() {
         {state === 'saved' && <span className="font-bold text-brand-600">{t('admin.tg.requisitesSaved')}</span>}
         {state === 'error' && <span className="font-bold text-red-700">{t('admin.saveError')}</span>}
       </div>
-    </details>
+    </section>
   )
 }

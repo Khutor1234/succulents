@@ -28,11 +28,12 @@ import { ICON } from '../../shared/icon'
 import { ProductImage, Select } from '../../shared/ui'
 import { OrderItems } from '../orders/OrderItems'
 import { OrderTotals } from '../orders/OrderTotals'
+import { ORDER_TABS } from './adminTabs'
 import { useDeleteOrder, useOrders, useUpdateOrder } from './api'
 import { OrderItemsEditor } from './OrderItemsEditor'
 import { ChatsPage } from './ChatsPage'
 import { useChats } from './chats'
-import { OrderTelegram, RequisitesEditor, TtnField } from './OrderTelegram'
+import { OrderTelegram, TtnField } from './OrderTelegram'
 import { TabBar, useTab } from './TabBar'
 
 /** Ті самі статуси, що й в adjustOrder на сервері: склад можна міняти до «Виконане». */
@@ -50,12 +51,10 @@ const STATUS_STYLE: Record<OrderStatus, { badge: string; stripe: string; icon: L
 /** Наступний крок для великої кнопки: Нове → Підтверджене → Відправлене → Виконане. */
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { new: 'confirmed', confirmed: 'shipped', shipped: 'done' }
 
-const TABS = ['orders', 'chats'] as const
-
 /** «Замовлення»: вкладки «Замовлення» (список) і «Чати» (листування з покупцями в Telegram, ?tab=chats) */
 export function OrdersPage() {
   const { t } = useTranslation()
-  const [tab, setTab] = useTab(TABS)
+  const [tab, setTab] = useTab(ORDER_TABS)
   const chats = useChats()
   const unread = chats?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
   return (
@@ -98,8 +97,6 @@ function OrdersList() {
 
   return (
     <div>
-      <RequisitesEditor />
-
       {/* На телефоні фільтри гортаються вбік одним рядком */}
       <div className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
         {(['all', ...ORDER_STATUSES] as const).map((s) => {

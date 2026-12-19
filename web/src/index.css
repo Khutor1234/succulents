@@ -131,16 +131,6 @@
     to { rotate: 8deg; }
   }
   --animate-sunrise: sunrise 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  /* Верблюд на стежці замовлення (OrderTrail) приходить від попередньої зупинки й погойдується на ходу */
-  --animate-trek: trek 1.6s cubic-bezier(0.3, 0.7, 0.4, 1) both;
-  @keyframes trek {
-    0% { transform: translateX(-90px); }
-    20% { transform: translate(-66px, -3px) rotate(-2deg); }
-    40% { transform: translateX(-42px) rotate(1deg); }
-    60% { transform: translate(-22px, -3px) rotate(-2deg); }
-    80% { transform: translateX(-7px) rotate(1deg); }
-    100% { transform: none; }
-  }
   @keyframes sway {
     from { rotate: -2.5deg; }
     to { rotate: 2.5deg; }

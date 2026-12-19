@@ -116,6 +116,9 @@ export interface OrderItem {
   kinds?: ('cutting' | 'baby')[]
   /** Ціна на момент замовлення — є, якщо продавець потім змінив ціну. */
   originalPrice?: number
+  /** Звичайна ціна, якщо куплено зі знижкою: 'upsell' — з блоку в кошику, 'bundle' — набір (lib/promo.ts) */
+  basePrice?: number
+  promo?: 'upsell' | 'bundle'
   /** Товар додав продавець після оформлення. */
   added?: boolean
 }
@@ -132,6 +135,8 @@ export interface Order {
   /** Знижка (−) чи доплата (+) від продавця. */
   adjustment?: number
   adjustmentNote?: string
+  /** Доставка за рахунок магазину (сума досягла порога) */
+  freeShipping?: boolean
   /** До сплати. */
   total: number
   /** 10% від сплаченого — нараховується, коли замовлення «Виконане». */

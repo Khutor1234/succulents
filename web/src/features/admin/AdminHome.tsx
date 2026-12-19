@@ -5,7 +5,9 @@ import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { SucculentIcon } from '../../shared/ui'
+import { ANALYTICS_TABS, CUSTOMER_TABS, ORDER_TABS, PRODUCT_TABS, tabLinks, TOOL_TABS } from './adminTabs'
 import { useAllProducts, useOrders } from './api'
+import { useChats } from './chats'
 
 /** Колір розділу — фон картки, кружечок зі значком і кнопки-вкладки. Кожен розділ свого кольору, щоб розрізняти з першого погляду. */
 const TONES = {
@@ -18,7 +20,7 @@ const TONES = {
 /**
  * Головна адмінки: зверху «Замовлення» (з них починається день) з кількістю нових і тих, що в роботі;
  * нижче чотири розділи — Товари, Аналітика, Покупці, Інструменти. У кожного — жива цифра (де вона є)
- * і кнопки його вкладок, щоб одразу відкрити потрібне (напр. «Категорії» в «Товарах»).
+ * і кнопки ВСІХ його вкладок (adminTabs.ts), щоб одразу відкрити потрібне; нова вкладка з'являється тут сама.
  * Окремої плитки «Додати» немає (на прохання власниці) — кнопка «Додати» є в «Товарах».
  */
 export function AdminHome() {
@@ -26,6 +28,7 @@ export function AdminHome() {
   const lang = useLang()
   const { data: orders } = useOrders()
   const { data: products } = useAllProducts()
+  const unread = useChats()?.reduce((sum, c) => sum + (c.unread ?? 0), 0) ?? 0
   const fresh = orders?.filter((o) => o.status === 'new').length ?? 0
   const inWork = orders?.filter((o) => o.status === 'confirmed' || o.status === 'shipped').length ?? 0
   // Виручка з початку місяця — без скасованих замовлень
@@ -43,24 +46,32 @@ export function AdminHome() {
       <h1 className="sr-only">{t('admin.home.title')}</h1>
 
       {/* Замовлення — найбільша картка: велике число нових видно здалеку */}
-      <Link
-        to="/admin/orders"
-        className="group relative flex items-center gap-5 overflow-hidden rounded-[2rem] bg-sunset-600 p-6 text-sand-50 shadow-sm transition-colors hover:bg-sunset-700 sm:p-8"
-      >
+      <section className="group relative flex items-center gap-5 overflow-hidden rounded-[2rem] bg-sunset-600 p-6 text-sand-50 shadow-sm transition-colors hover:bg-sunset-700 sm:p-8">
         <SucculentIcon className="pointer-events-none absolute -right-6 -bottom-10 h-48 w-48 text-sand-50/15 sm:h-60 sm:w-60" />
         <span className="relative font-display text-7xl leading-none font-extrabold tabular-nums sm:text-8xl">{orders ? fresh : '·'}</span>
-        <span className="relative min-w-0 flex-1">
+        {/* Без relative: посилання «Замовлення» розтягнуте на всю картку, а кнопки вкладок лежать поверх */}
+        <div className="min-w-0 flex-1">
           <span className="flex items-center gap-2 font-display text-2xl font-extrabold sm:text-3xl">
-            <ClipboardList size={26} strokeWidth={2.2} aria-hidden />
-            {t('admin.orders')}
+            <ClipboardList size={26} strokeWidth={2.2} className="hidden shrink-0 sm:block" aria-hidden />
+            <Link to="/admin/orders" className="after:absolute after:inset-0 after:rounded-[2rem]">
+              {t('admin.orders')}
+            </Link>
           </span>
           <span className="mt-1 block text-sand-100">
             {fresh > 0 ? t('admin.home.ordersNew', { count: fresh }) : t('admin.home.ordersNone')}
             {inWork > 0 && `, ${t('admin.home.ordersInWork', { count: inWork })}`}
           </span>
-        </span>
+          <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-2">
+            {tabLinks('/admin/orders', ORDER_TABS, (id) => t(id === 'chats' ? 'admin.chats.title' : 'admin.orders')).map((tab) => (
+              <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center rounded-full bg-sand-50/20 px-3.5 text-sm font-bold transition-colors hover:bg-sand-50/35">
+                {tab.label}
+                {tab.to.endsWith('=chats') && unread > 0 && ` (${unread})`}
+              </Link>
+            ))}
+          </div>
+        </div>
         <ChevronRight size={28} strokeWidth={2.4} className="relative shrink-0 transition-transform group-hover:translate-x-1" aria-hidden />
-      </Link>
+      </section>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Section
@@ -72,9 +83,7 @@ export function AdminHome() {
           note={hidden > 0 ? t('admin.home.hidden', { count: hidden }) : undefined}
           text={t('admin.home.catalogText')}
           tabs={[
-            { to: '/admin/products', label: t('admin.list.tabs.list') },
-            { to: '/admin/products?tab=lists', label: t('admin.list.tabs.lists') },
-            { to: '/admin/products?tab=categories', label: t('admin.list.tabs.categories') },
+            ...tabLinks('/admin/products', PRODUCT_TABS, (id) => t(`admin.list.tabs.${id}`)),
             { to: '/admin/products/new', label: t('admin.addProduct') },
           ]}
         />
@@ -86,11 +95,7 @@ export function AdminHome() {
           figure={revenue !== undefined ? formatPrice(revenue, lang) : undefined}
           note={revenue !== undefined ? t('admin.home.revenueMonth') : undefined}
           text={t('admin.home.analyticsText')}
-          tabs={[
-            { to: '/admin/analytics', label: t('analytics.tabs.sales') },
-            { to: '/admin/analytics?tab=plants', label: t('analytics.tabs.plants') },
-            { to: '/admin/analytics?tab=pedigrees', label: t('analytics.tabs.pedigrees') },
-          ]}
+          tabs={tabLinks('/admin/analytics', ANALYTICS_TABS, (id) => t(`analytics.tabs.${id}`))}
         />
         <Section
           to="/admin/customers"
@@ -98,10 +103,7 @@ export function AdminHome() {
           icon={Users}
           title={t('admin.customers.title')}
           text={t('admin.home.customersText')}
-          tabs={[
-            { to: '/admin/customers', label: t('admin.customers.tabs.customers') },
-            { to: '/admin/customers?tab=visits', label: t('admin.customers.tabs.visits') },
-          ]}
+          tabs={tabLinks('/admin/customers', CUSTOMER_TABS, (id) => t(`admin.customers.tabs.${id}`))}
         />
         <Section
           to="/admin/tools"
@@ -109,10 +111,7 @@ export function AdminHome() {
           icon={Wrench}
           title={t('admin.home.tools')}
           text={t('admin.home.toolsText')}
-          tabs={(['claude', 'fixes', 'import'] as const).map((id) => ({
-            to: id === 'claude' ? '/admin/tools' : `/admin/tools?tab=${id}`,
-            label: t(`admin.fixes.tabsShort.${id}`),
-          }))}
+          tabs={tabLinks('/admin/tools', TOOL_TABS, (id) => t(`admin.fixes.tabsShort.${id}`))}
         />
       </div>
     </div>

@@ -14,13 +14,13 @@ import { useProgressive } from '../../shared/useProgressive'
 import { useCategories } from '../catalog/categories'
 import { CopyName, DeleteButton, DisableButton, ForSaleButton, HomePin, KindToggles, SellerStock, VisibilityButton } from '../catalog/ProductCard'
 import { ORIGINS, originOf } from '../catalog/usePlantFilters'
+import { PRODUCT_TABS as TABS } from './adminTabs'
 import { useAllProducts, useSetPrice } from './api'
 import { CategoriesPage } from './CategoriesPage'
 import { ListsPage } from './ListsPage'
 import { ListButton } from '../catalog/ListButton'
 import { TabBar, useTab } from './TabBar'
 
-const TABS = ['list', 'lists', 'disabled', 'categories'] as const
 const TAB_ICONS = { list: List, lists: ListChecks, disabled: PowerOff, categories: Tags }
 
 /** Фільтр «Показати»: усі, лише в наявності, у продажу, не продаються, видимі покупцям, приховані. */

@@ -76,6 +76,12 @@ export function OrderItems({ items }: { items: OrderItem[] }) {
               )}
               <p className="text-sm text-sand-700">
                 {item.qty} × {formatPrice(item.price, lang)}
+                {item.originalPrice === undefined && item.promo && item.basePrice !== undefined && item.basePrice > item.price && (
+                  <span className="ml-1.5">
+                    <s>{formatPrice(item.basePrice, lang)}</s>{' '}
+                    <span className="font-bold text-sunset-600">{t(`promo.mark.${item.promo}`, { percent: Math.round((1 - item.price / item.basePrice) * 100) })}</span>
+                  </span>
+                )}
                 {item.originalPrice !== undefined && item.originalPrice !== item.price && (
                   <span className="ml-1.5 line-through">{t('orders.priceChanged', { price: formatPrice(item.originalPrice, lang) })}</span>
                 )}

@@ -93,20 +93,22 @@ const STEPS = [
 /**
  * Панорама вгорі кошика, оформлення й «Дякуємо»: верблюд іде стежкою «Кошик → Оформлення → Готово» до пальм.
  * `step` — де він зараз (0–2); з оформлення на пройдений «Кошик» можна повернутись.
+ * Нерухома й однакового розміру на всіх трьох кроках (прохання власниці 19.12.2026): малює її Layout, а не сторінки, —
+ * тож при переході вона лишається на місці й не блимає, міняються лише верблюд, позначки й заголовок.
  */
-export function OrderTrail({ step, title }: { step: 0 | 1 | 2; title?: string }) {
+export function OrderTrail({ step, title }: { step: 0 | 1 | 2; title: string }) {
   const { t } = useTranslation()
   return (
-    <div className={`relative mb-6 overflow-hidden rounded-3xl bg-sand-200 ${title ? 'h-56 sm:h-52' : 'h-44'}`}>
-      <SunMoon className="absolute right-[22%] bottom-24 h-12 animate-sunrise dark:bottom-26 dark:h-9" />
-      <Palm className="absolute right-[4%] bottom-19 h-18 animate-sway" />
+    <div className="relative mb-6 h-56 overflow-hidden rounded-3xl bg-sand-200 sm:h-52">
+      <SunMoon className="absolute right-[22%] bottom-24 h-12 dark:bottom-26 dark:h-9" />
+      <Palm className="absolute right-[4%] bottom-19 h-18" />
       <svg viewBox="0 0 1000 100" preserveAspectRatio="none" className="absolute inset-x-0 -bottom-px h-22 w-full fill-sand-300" aria-hidden>
         <path d="M0 14C160 0 300 4 480 12S820 18 1000 4V100H0Z" />
       </svg>
       <div className={`absolute bottom-16 -translate-x-1/2 ${STEPS[step].camel}`}>
-        <Camel tone="fill-sand-50 stroke-brand-600" className="h-13 animate-trek" />
+        <Camel tone="fill-sand-50 stroke-brand-600" className="h-13" />
       </div>
-      {title && <h1 className="absolute top-5 left-5 font-display text-3xl font-extrabold text-brand-600 sm:text-4xl">{title}</h1>}
+      <h1 className="absolute top-5 right-5 left-5 font-display text-2xl leading-tight font-extrabold text-brand-600 sm:text-4xl">{title}</h1>
       <ol aria-label={t('checkout.steps')} className="absolute inset-x-0 bottom-3 grid grid-cols-3">
         {STEPS.map(({ key, icon: Icon, to }, i) => {
           const done = i < step

@@ -96,7 +96,7 @@ export async function requisitesText(order: TgOrder): Promise<string> {
 export async function sendRequisites(orderId: string, order: TgOrder): Promise<'sent' | 'no-requisites' | 'not-subscribed'> {
   const text = await requisitesText(order)
   if (!text) {
-    await notifySeller(orderId, order, `⚠️ ${order.number} підтверджене, але реквізити для оплати ще не задані — впишіть їх в адмінці («Замовлення» → «Реквізити для оплати») і натисніть «Надіслати реквізити».`)
+    await notifySeller(orderId, order, `⚠️ ${order.number} підтверджене, але реквізити для оплати ще не задані — впишіть їх в адмінці («Інструменти» → «Налаштування») і натисніть «Надіслати реквізити».`)
     return 'no-requisites'
   }
   const ok = await toCustomer(orderId, order, text, [[{ text: '✅ Я оплатив(ла)', callback_data: `c:paid:${orderId}` }]])
@@ -119,7 +119,7 @@ export async function customerWelcome(orderId: string, order: TgOrder) {
   await toCustomer(
     orderId,
     order,
-    `🌵 Вітаю! Ви стежите за замовленням <b>${order.number}</b>:\n${items}\n\nДо сплати: <b>${formatUah(order.total)}</b>\n\n${next[order.status]}\n\nЯкщо є питання — просто напишіть сюди, я відповім.`,
+    `🌵 Вітаю! Ви стежите за замовленням <b>${order.number}</b>:\n${items}\n\nДо сплати: <b>${formatUah(order.total)}</b>${order.freeShipping ? '\nДоставка безкоштовна 🚚' : ''}\n\n${next[order.status]}\n\nЯкщо є питання — просто напишіть сюди, я відповім.`,
   )
   // Підписався вже після підтвердження — реквізити одразу
   if (order.status === 'confirmed' && !order.payment.paid) await sendRequisites(orderId, order)

@@ -14,17 +14,18 @@ import { useDeliveryProfile, useSaveDeliveryProfile } from '../account/profile'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { ButtonDesert, OrderTrail } from '../../shared/desert'
+import { ButtonDesert } from '../../shared/desert'
 import { Button, Input, ProductImage, Section } from '../../shared/ui'
 import { useAuth, useWho } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
-import { itemKinds, selectTotal, useCart } from '../cart/cartStore'
+import { itemKinds, useCart } from '../cart/cartStore'
+import { useCartPricing } from '../cart/promo'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
 import { MIN_ORDER } from '../../lib/shop'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
 
 interface CreateOrderRequest {
-  items: { productId: string; qty: number }[]
+  items: { productId: string; qty: number; upsell?: boolean; bundle?: string }[]
   customer: CheckoutData
   lang: string
   useBonuses: boolean
@@ -75,7 +76,7 @@ export function CheckoutPage() {
   const lang = useLang()
   const queryClient = useQueryClient()
   const { items, clear } = useCart()
-  const subtotal = useCart(selectTotal)
+  const { total: subtotal, priceOf, freeShipping } = useCartPricing()
   const user = useAuth((s) => s.user)
   // Поки вхід перевіряється — за типом відвідувача з минулого разу, щоб поле email не блимало
   const who = useWho()
@@ -141,7 +142,8 @@ export function CheckoutPage() {
     track('checkout_submit', { items: items.length, subtotal, useBonuses: bonusUsed > 0 })
     try {
       const { data } = await createOrder({
-        items: items.map((i) => ({ productId: i.productId, qty: i.qty })),
+        // Знижки сервер рахує сам — передаємо лише, звідки рослина в кошику
+        items: items.map((i) => ({ productId: i.productId, qty: i.qty, ...(i.upsell ? { upsell: true } : {}), ...(i.bundle ? { bundle: i.bundle } : {}) })),
         customer,
         lang,
         useBonuses: bonusUsed > 0,
@@ -187,7 +189,6 @@ export function CheckoutPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <OrderTrail step={1} title={t('checkout.title')} />
       <div className="grid gap-8 md:grid-cols-[1fr_320px]">
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
           <div>
@@ -254,10 +255,14 @@ export function CheckoutPage() {
                   <span className="min-w-0 flex-1">
                     {markName(pick(i.name, lang), itemKinds(i))} × {i.qty}
                   </span>
-                  <span className="shrink-0">{formatPrice(i.price * i.qty, lang)}</span>
+                  <span className="shrink-0 text-right">
+                    {priceOf(i).promo && <s className="block text-xs text-sand-300">{formatPrice(i.price * i.qty, lang)}</s>}
+                    {formatPrice(priceOf(i).price * i.qty, lang)}
+                  </span>
                 </li>
               ))}
             </ul>
+            {freeShipping && <p className="mt-3 text-sm font-bold text-sand-50">{t('promo.freeShipping')}</p>}
             {bonusUsed > 0 && (
               <div className="mt-4 space-y-1 border-t border-brand-500 pt-4 text-sm">
                 <p className="flex justify-between">

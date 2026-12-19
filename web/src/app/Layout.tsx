@@ -12,6 +12,7 @@ import { auth } from '../firebase/config'
 import { formatPrice } from '../lib/format'
 import { ICON } from '../shared/icon'
 import { openSearchKeyboard, searchHref } from '../shared/navigation'
+import { OrderTrail } from '../shared/desert'
 import { BottomNav } from './BottomNav'
 import { Footer } from './Footer'
 import { Logo } from './Logo'
@@ -22,6 +23,22 @@ import { BookOpen, ChevronRight, Construction, Heart, LayoutGrid, LogIn, LogOut,
 const UNDER_CONSTRUCTION = import.meta.env.VITE_UNDER_CONSTRUCTION === 'true'
 // Без display: кожна кнопка сама каже, коли її видно (inline-flex — завжди, hidden md:inline-flex — лише на комп’ютері)
 const NAV_BTN = 'min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-3 font-medium transition-colors'
+
+/**
+ * Картинка з кроками замовлення над кошиком, оформленням і «Дякуємо». Одна на всі три сторінки й поза анімацією появи
+ * сторінки — при переході не зникає й не блимає. Порожній кошик — без неї (там своя сценка).
+ */
+function OrderSteps({ pathname }: { pathname: string }) {
+  const { t } = useTranslation()
+  const empty = useCart(selectCount) === 0
+  const step = pathname === '/cart' && !empty ? 0 : pathname === '/checkout' ? 1 : pathname.startsWith('/order/success/') ? 2 : null
+  if (step === null) return null
+  return (
+    <div className="mx-auto max-w-5xl">
+      <OrderTrail step={step} title={t((['cart.title', 'checkout.title', 'success.title'] as const)[step])} />
+    </div>
+  )
+}
 
 /** Світла / темна тема: місяць — увімкнути темну, сонце — повернути світлу. */
 function ThemeToggle() {
@@ -243,8 +260,11 @@ export function Layout() {
       <div aria-hidden="true" style={{ height: headerHeight }} />
       <AccountBanner />
       {/* key — щоб анімація появи спрацьовувала на кожному переході між сторінками */}
-      <main key={pathname} className="mx-auto min-h-svh w-full max-w-6xl flex-1 animate-page-in px-4 pt-6 pb-16">
-        <Outlet />
+      <main className="mx-auto min-h-svh w-full max-w-6xl flex-1 px-4 pt-6 pb-16">
+        <OrderSteps pathname={pathname} />
+        <div key={pathname} className="animate-page-in">
+          <Outlet />
+        </div>
       </main>
       <CartToast />
       <BottomNav />

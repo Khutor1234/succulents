@@ -4,7 +4,6 @@ import { QRCodeSVG } from "qrcode.react";
 import { Link, useLocation, useParams } from "react-router";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
-import { OrderTrail } from "../../shared/desert";
 import { CareGuide } from "../account/CareGuide";
 
 export function OrderSuccessPage() {
@@ -19,10 +18,7 @@ export function OrderSuccessPage() {
   return (
     <div className="space-y-8">
       <div className="mx-auto max-w-xl rounded-[32px] bg-sand-50 px-4 pt-4 pb-12 text-center sm:px-6 sm:pt-6">
-        <OrderTrail step={2} />
-        <h1 className="mt-6 font-display text-4xl font-extrabold text-brand-600">
-          {t("success.title")}
-        </h1>
+        {/* Заголовок «Дякуємо» — на картинці з кроками вгорі (OrderTrail у Layout) */}
         <p className="mt-4 inline-block rounded-full bg-sand-200 px-5 py-2 text-lg font-bold">
           {t("success.number", { number })}
         </p>

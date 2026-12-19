@@ -75,7 +75,7 @@ export function OrdersPage() {
               </a>
             )}
             {o.adjustedAt && <p className="text-sm text-sand-700">{t('orders.adjusted')}</p>}
-            {((o.bonusUsed ?? 0) > 0 || (o.adjustment ?? 0) !== 0) && <OrderTotals order={o} />}
+            {((o.bonusUsed ?? 0) > 0 || (o.adjustment ?? 0) !== 0 || o.freeShipping) && <OrderTotals order={o} />}
             {(o.bonusEarned ?? 0) > 0 && o.status !== 'cancelled' && (
               <p className="mt-2 text-sm font-bold text-brand-600">
                 {o.bonusCredited

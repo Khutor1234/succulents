@@ -16,6 +16,7 @@ import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
 import { kyivDay } from "../../lib/visits";
 import { Select } from "../../shared/ui";
+import { CUSTOMER_TABS as TABS } from "./adminTabs";
 import { ReviewsTab } from "./ReviewsTab";
 
 interface CustomerRow {
@@ -95,7 +96,6 @@ const date = (iso: string | null) =>
       })
     : "—";
 
-const TABS = ["customers", "visits", "reviews"] as const;
 type Tab = (typeof TABS)[number];
 const TAB_ICONS = { customers: Users, visits: ChartColumn, reviews: Star };
 

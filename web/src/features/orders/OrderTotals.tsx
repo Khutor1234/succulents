@@ -40,6 +40,7 @@ export function OrderTotals({ order }: { order: Order }) {
           <span>−{formatPrice(bonusUsed, lang)}</span>
         </p>
       )}
+      {order.freeShipping && <p className="font-bold text-brand-600">{t('promo.freeShipping')}</p>}
       <p className="flex items-baseline justify-between pt-1 font-bold">
         <span>{t('bonus.toPay')}</span>
         <span className="font-display text-lg font-extrabold text-sunset-600">{formatPrice(order.total, lang)}</span>

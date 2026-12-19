@@ -1,5 +1,5 @@
-import { collection, onSnapshot, orderBy, query, type Timestamp } from 'firebase/firestore'
-import { MessageCircle } from 'lucide-react'
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, type Timestamp } from 'firebase/firestore'
+import { MessageCircle, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -39,6 +39,13 @@ function useReviews() {
 export function ReviewsTab() {
   const { t } = useTranslation()
   const reviews = useReviews()
+  const [failed, setFailed] = useState(false)
+  // Список оновиться сам (onSnapshot). Сам текст покупця лишається в листуванні («Чати»)
+  const remove = (r: Review) => {
+    if (!window.confirm(t('admin.reviews.deleteConfirm', { name: r.name, number: r.orderNumber }))) return
+    setFailed(false)
+    deleteDoc(doc(db, 'reviews', r.id)).catch(() => setFailed(true))
+  }
   if (!reviews) return <p className="text-sand-700">{t('loading')}</p>
   if (!reviews.length) return <p className="rounded-2xl bg-sand-100 p-4 text-sand-700">{t('admin.reviews.empty')}</p>
   const avg = reviews.reduce((s, r) => s + r.rating, 0) / reviews.length
@@ -47,6 +54,7 @@ export function ReviewsTab() {
       <p className="rounded-2xl bg-sand-100 p-4 font-bold">
         <span className="text-2xl text-brand-600">{avg.toFixed(1).replace('.', ',')}</span> ⭐ · {t('admin.reviews.count', { count: reviews.length })}
       </p>
+      {failed && <p className="font-bold text-red-700">{t('admin.saveError')}</p>}
       {reviews.map((r) => (
         <article key={r.id} className="rounded-2xl border-2 border-sand-200 p-4">
           <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -77,10 +85,16 @@ export function ReviewsTab() {
               <Attachment a={a} />
             </div>
           ))}
-          <Link to={chatHref(r.chatId, r.orderId)} className="mt-2 inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline">
-            <MessageCircle size={16} strokeWidth={2.25} aria-hidden />
-            {t('admin.reviews.reply')}
-          </Link>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4">
+            <Link to={chatHref(r.chatId, r.orderId)} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-brand-600 hover:underline">
+              <MessageCircle size={16} strokeWidth={2.25} aria-hidden />
+              {t('admin.reviews.reply')}
+            </Link>
+            <button type="button" onClick={() => remove(r)} className="inline-flex min-h-10 items-center gap-1.5 text-sm font-bold text-red-700 hover:underline">
+              <Trash2 size={16} strokeWidth={2.25} aria-hidden />
+              {t('admin.reviews.delete')}
+            </button>
+          </div>
         </article>
       ))}
     </section>

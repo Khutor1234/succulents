@@ -25,6 +25,7 @@ import { formatPrice, pick } from '../../lib/format'
 import { PLANT_CATEGORY } from '../../lib/plants'
 import type { Order } from '../../lib/types'
 import { ProductImage } from '../../shared/ui'
+import { ANALYTICS_TABS as TABS } from './adminTabs'
 import { useAllProducts, useOrders } from './api'
 import { Bar, Card, Fact, RankList, Tile } from './analyticsUi'
 import { PedigreesPage } from './PedigreesPage'
@@ -391,7 +392,6 @@ function RevenueChart({ buckets, weekly }: { buckets: Bucket[]; weekly: boolean 
 }
 
 
-const TABS = ['sales', 'plants', 'pedigrees'] as const
 type Tab = (typeof TABS)[number]
 
 /**

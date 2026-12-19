@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef, bonusFor } from './bonuses.js'
 import { withLogging } from './observability.js'
+import { parsePromo, promoPrices } from './promo.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 /** Мінімальна сума замовлення за товари, копійки. Має збігатися з MIN_ORDER у web/src/lib/shop.ts. */
@@ -23,6 +24,7 @@ interface OrderResult {
 
 interface ProductDoc {
   category: string
+  genus?: string
   name: Localized
   price: number
   stock: number
@@ -51,8 +53,11 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
 
   // Якщо той самий товар прийшов кількома рядками — об'єднуємо.
   const qtyById = new Map<string, number>()
-  for (const { productId, qty } of parsed.data.items) {
+  // Звідки позиція: блок «Додайте до замовлення» чи набір «Разом дешевше». Чи діє знижка — вирішуємо нижче, за даними з бази
+  const promoById = new Map<string, { upsell?: boolean; bundle?: string }>()
+  for (const { productId, qty, upsell, bundle } of parsed.data.items) {
     qtyById.set(productId, (qtyById.get(productId) ?? 0) + qty)
+    promoById.set(productId, { upsell, bundle })
   }
 
   const db = getFirestore()
@@ -64,6 +69,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
   const outcome = await db.runTransaction(async (tx) => {
     const productRefs = [...qtyById.keys()].map((id) => db.collection('products').doc(id))
     const settingsRef = db.collection('settings').doc('categories')
+    const shopRef = db.collection('settings').doc('shop')
     if (requestRef) {
       const previous = await tx.get(requestRef)
       if (previous.exists) {
@@ -73,7 +79,8 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
         return { orderId: saved.orderId, ...saved.result, repeated: true }
       }
     }
-    const [counterSnap, settingsSnap, ...productSnaps] = await tx.getAll(counterRef, settingsRef, ...productRefs)
+    const [counterSnap, settingsSnap, shopSnap, ...productSnaps] = await tx.getAll(counterRef, settingsRef, shopRef, ...productRefs)
+    const promo = parsePromo(shopSnap.data())
     // Баланс читаємо в тій самій транзакції — тоді два одночасні замовлення не спишуть ті самі бонуси двічі.
     const bonusSnap = useBonuses && uid ? await tx.get(bonusAccountRef(db, uid)) : null
     // Акаунт уже підписаний на Telegram-бота — нове замовлення прив'язується саме
@@ -108,6 +115,27 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       return { productId: snap.id, name: product.name, price: product.price, qty, ...(image ? { image } : {}), ...(kinds.length ? { kinds } : {}) }
     })
 
+    // Знижки: набір — лише 3 рослини справді одного роду
+    const genusByBundle = new Map<string, Set<string>>()
+    for (const snap of productSnaps) {
+      const key = promoById.get(snap.id)?.bundle
+      if (!key) continue
+      const p = snap.data() as ProductDoc
+      const genus = p.category === 'plants' ? p.genus || p.name.uk.split(/\s+/)[0] : `${snap.id}:not-a-plant`
+      genusByBundle.set(key, (genusByBundle.get(key) ?? new Set<string>()).add(genus))
+    }
+    const prices = promoPrices(
+      items.map((i) => {
+        const { upsell, bundle } = promoById.get(i.productId) ?? {}
+        return { productId: i.productId, price: i.price, upsell, bundle: bundle && genusByBundle.get(bundle)?.size === 1 ? bundle : undefined }
+      }),
+      promo,
+    )
+    for (const item of items) {
+      const p = prices.get(item.productId)
+      if (p?.promo) Object.assign(item, { basePrice: item.price, price: p.price, promo: p.promo })
+    }
+
     for (const item of items) {
       tx.update(db.collection('products').doc(item.productId), { stock: FieldValue.increment(-item.qty) })
     }
@@ -121,6 +149,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     if (subtotal < MIN_ORDER) {
       throw new HttpsError('failed-precondition', 'Order is below the minimum amount', { reason: 'min-order', minOrder: MIN_ORDER, subtotal })
     }
+    const freeShipping = promo.freeShipFrom > 0 && subtotal >= promo.freeShipFrom
     const balance = Math.max(0, (bonusSnap?.data()?.balance as number | undefined) ?? 0)
     const bonusUsed = Math.min(balance, subtotal)
     const total = subtotal - bonusUsed
@@ -138,6 +167,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       items,
       subtotal,
       bonusUsed,
+      ...(freeShipping ? { freeShipping } : {}),
       total,
       // Нараховуємо з фактично сплаченої суми; самі бонуси зарахуються, коли замовлення стане «Виконане».
       bonusEarned: uid ? bonusFor(total) : 0,

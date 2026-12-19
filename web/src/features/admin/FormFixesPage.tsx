@@ -1,7 +1,8 @@
-import { ArchiveRestore, FileSpreadsheet, MessagesSquare, Sparkles, Wand2 } from 'lucide-react'
+import { ArchiveRestore, FileSpreadsheet, MessagesSquare, Settings, Sparkles, Wand2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router'
+import { TOOL_TABS as TABS } from './adminTabs'
 import { useAllProducts } from './api'
 import { DeletedTab } from './DeletedTab'
 import { FixesTab } from './FixesTab'
@@ -10,12 +11,13 @@ import { ImportPage } from './ImportPage'
 import { TabBar, useTab } from './TabBar'
 import { ClaudePage } from './ClaudePage'
 import { useClaudePlan } from './claudeTask'
+import { RequisitesEditor } from './OrderTelegram'
+import { PromoEditor } from './PromoEditor'
 
-const TABS = ['claude', 'fixes', 'import', 'deleted'] as const
 /** Колишні вкладки, тепер — одна «Виправлення» */
 const OLD_TABS = ['forms', 'names', 'cultivars']
 type Tab = (typeof TABS)[number]
-const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadsheet, deleted: ArchiveRestore }
+const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadsheet, deleted: ArchiveRestore, settings: Settings }
 
 /**
  * /admin/tools — «Інструменти»: зміни одразу в багатьох товарах, вкладки (?tab=…):
@@ -23,7 +25,8 @@ const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadshee
  * - «Виправлення» (fixes, FixesTab.tsx): усі правила разом — форми, селекціонер, інші назви, назви батьків, походження,
  *   культивари й лапки (колишні вкладки forms / names / cultivars ведуть сюди);
  * - «Імпорт з таблиці» (import, ImportPage.tsx);
- * - «Видалені» (deleted, DeletedTab.tsx) — видалені за тиждень товари, кнопка «Відновити».
+ * - «Видалені» (deleted, DeletedTab.tsx) — видалені за тиждень товари, кнопка «Відновити»;
+ * - «Налаштування» (settings) — реквізити для оплати, знижки й безкоштовна доставка (із «Замовлень» перенесено 19.12.2026 на прохання власниці).
  * Спершу список «було → стане», кожен рядок можна зняти галочкою; записується лише після «Застосувати».
  */
 export function FormFixesPage() {
@@ -62,6 +65,11 @@ export function FormFixesPage() {
         <ImportPage key="import" />
       ) : tab === 'deleted' ? (
         <DeletedTab key="deleted" />
+      ) : tab === 'settings' ? (
+        <>
+          <RequisitesEditor />
+          <PromoEditor />
+        </>
       ) : tab === 'claude' ? (
         <ClaudePage key="claude" />
       ) : (

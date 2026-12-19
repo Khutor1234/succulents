@@ -20,7 +20,16 @@ export const customerSchema = z
 
 export const createOrderSchema = z.object({
   items: z
-    .array(z.object({ productId: z.string().min(1).max(128), qty: z.int().min(1).max(99) }))
+    .array(
+      z.object({
+        productId: z.string().min(1).max(128),
+        qty: z.int().min(1).max(99),
+        /** Додано з блоку «Додайте до замовлення» в кошику; знижку рахує сервер (promo.ts) */
+        upsell: z.boolean().optional(),
+        /** Ключ набору «Разом дешевше» — однаковий у трьох рослин */
+        bundle: z.string().min(1).max(400).optional(),
+      }),
+    )
     .min(1)
     .max(50),
   customer: customerSchema,
@@ -55,6 +64,9 @@ export interface OrderItem {
   kinds?: ('cutting' | 'baby')[]
   /** Ціна на момент замовлення — є, якщо продавець потім змінив ціну позиції. */
   originalPrice?: number
+  /** Звичайна ціна, якщо позиція зі знижкою: 'upsell' — з блоку в кошику, 'bundle' — набір (promo.ts) */
+  basePrice?: number
+  promo?: 'upsell' | 'bundle'
   /** Позицію додав продавець після оформлення (покупець її не замовляв). */
   added?: boolean
 }
@@ -90,6 +102,8 @@ export interface Order {
   /** Знижка (−) чи доплата (+) від продавця, копійки. */
   adjustment?: number
   adjustmentNote?: string
+  /** Сума досягла порога безкоштовної доставки — Нову Пошту оплачує магазин */
+  freeShipping?: boolean
   /** До сплати: subtotal + adjustment − bonusUsed. */
   total: number
   /** Скільки бонусів нарахується, коли замовлення стане «Виконане». 0 для гостей. */

@@ -1,7 +1,7 @@
 import { ArrowRight, Gift, Info, Trash } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
-import { ButtonDesert, DesertScene, GrowingOasis, OrderTrail } from '../../shared/desert'
+import { ButtonDesert, DesertScene, GrowingOasis } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { BONUS_RATE } from '../account/api'
 import { useAuth } from '../auth/authStore'
@@ -11,7 +11,9 @@ import { formatPrice, pick } from '../../lib/format'
 import { MIN_ORDER } from '../../lib/shop'
 import { PageTitle, ProductImage } from '../../shared/ui'
 import { CartChanges } from './CartChanges'
-import { itemKinds, selectTotal, useCart } from './cartStore'
+import { itemKinds, useCart } from './cartStore'
+import { CartOffers, FreeShipping } from './Offers'
+import { useCartPricing } from './promo'
 import { useCartSync } from './useCartSync'
 
 export function CartPage() {
@@ -19,7 +21,7 @@ export function CartPage() {
   const markName = useMarkName()
   const lang = useLang()
   const { items, setQty, remove } = useCart()
-  const total = useCart(selectTotal)
+  const { total, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
   const belowMin = total < MIN_ORDER
@@ -46,12 +48,13 @@ export function CartPage() {
 
   return (
     <div className="mx-auto max-w-5xl">
-      <OrderTrail step={0} title={t('cart.title')} />
       <CartChanges />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">
         <ul className="divide-y-2 divide-sand-200 rounded-3xl border-2 border-sand-200 bg-sand-50">
           {items.map((item) => {
             const name = pick(item.name, lang)
+            const { price, promo, percent } = priceOf(item)
             return (
               // Сітка: фото зліва на всю висоту, праворуч назва й ціна, під ними лічильник і сума —
               // так рядок не «розлазиться» на вузьких екранах (iPhone ≈ 390px).
@@ -64,7 +67,13 @@ export function CartPage() {
                   <Link to={`/product/${item.slug}`} className="line-clamp-2 leading-snug font-bold hover:text-brand-600">
                     {markName(name, itemKinds(item))}
                   </Link>
-                  <p className="mt-0.5 text-sm text-sand-700">{t('cart.perItem', { price: formatPrice(item.price, lang) })}</p>
+                  <p className="mt-0.5 text-sm text-sand-700">
+                    {promo && <s className="mr-1.5">{formatPrice(item.price, lang)}</s>}
+                    {t('cart.perItem', { price: formatPrice(price, lang) })}
+                    {promo && <span className="ml-1.5 font-bold text-sunset-600">{t(`promo.mark.${promo}`, { percent })}</span>}
+                  </p>
+                  {/* З набору прибрали рослину — знижка більше не діє, пояснюємо чому */}
+                  {item.bundle && promo !== 'bundle' && <p className="text-xs text-sand-700">{t('promo.bundleBroken')}</p>}
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
@@ -97,7 +106,7 @@ export function CartPage() {
                     </button>
                   </div>
                   <span className="font-display text-lg font-extrabold whitespace-nowrap text-sunset-600">
-                    {formatPrice(item.price * item.qty, lang)}
+                    {formatPrice(price * item.qty, lang)}
                   </span>
                 </div>
                 {/* Живець чи дітка — нагадуємо ще раз перед оформленням, що це одна маленька рослинка */}
@@ -113,6 +122,8 @@ export function CartPage() {
             )
           })}
         </ul>
+        <CartOffers />
+        </div>
         <div className="lg:sticky lg:top-32">
           <div className="rounded-3xl bg-brand-600 p-5 text-sand-50">
             <MinOrderProgress subtotal={total} />
@@ -134,6 +145,7 @@ export function CartPage() {
               </Link>
             )}
           </div>
+          <FreeShipping subtotal={total} />
           <BonusHint subtotal={total} />
         </div>
       </div>

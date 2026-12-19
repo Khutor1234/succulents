@@ -1,3 +1,4 @@
+import { BundleOffer } from "../cart/BundleOffer";
 import { ListButton } from "./ListButton";
 import {
   ArrowLeft,
@@ -712,6 +713,7 @@ export function ProductPage() {
             {!isSeller && <AddToCart product={product} size="lg" />}
             <FavoriteButton product={product} variant="lg" />
           </div>
+          {!isSeller && <BundleOffer product={product} />}
           {product.aliases && product.aliases.length > 0 && (
             <p className="mt-6 text-sand-700">
               <span className="font-bold">{t("search.aliases")}:</span>{" "}

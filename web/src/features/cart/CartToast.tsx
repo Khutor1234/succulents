@@ -4,7 +4,8 @@ import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { MIN_ORDER } from '../../lib/shop'
 import { ProductImage } from '../../shared/ui'
-import { selectTotal, useCart } from './cartStore'
+import { useCart } from './cartStore'
+import { useCartPricing } from './promo'
 import { useCartToast } from './toastStore'
 
 /** Спливне повідомлення «Додано в кошик» у правому нижньому куті (на телефоні — знизу на всю ширину). */
@@ -14,7 +15,7 @@ export function CartToast() {
   const { toast, hide } = useCartToast()
   const qty = useCart((s) => s.items.find((i) => i.productId === toast?.productId)?.qty ?? 0)
   const remove = useCart((s) => s.remove)
-  const cartTotal = useCart(selectTotal)
+  const cartTotal = useCartPricing().total
 
   if (!toast) return null
   const name = pick(toast.name, lang)

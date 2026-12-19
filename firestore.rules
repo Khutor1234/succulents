@@ -83,10 +83,10 @@ service cloud.firestore {
       }
     }
 
-    // Відгуки покупців (бот просить після «Виконане»; reviews/{orderId}): пишуть функції, продавець читає
+    // Відгуки покупців (бот просить після «Виконане»; reviews/{orderId}): пишуть функції, продавець читає й може видалити
     match /reviews/{orderId} {
-      allow read: if isSeller();
-      allow write: if false;
+      allow read, delete: if isSeller();
+      allow create, update: if false;
     }
 
     // Чати з покупцями в Telegram (адмінка → Замовлення → Чати): пишуть функції; продавець читає
