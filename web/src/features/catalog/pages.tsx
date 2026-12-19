@@ -469,7 +469,7 @@ export function CategoryPage() {
             {summary}
           </div>
           {/* Фільтри й сортування закріплені під шапкою при прокручуванні (прохання власниці 19.12.2026) */}
-          <div className="sticky top-[var(--header-h,0px)] z-[25] -mx-4 space-y-2 bg-sand-100 px-4 py-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3 after:bg-linear-to-b after:from-sand-100 after:to-transparent sm:space-y-3 sm:py-3">
+          <div className="sticky top-[var(--header-h,0px)] z-[25] -mx-4 space-y-2 bg-sand-100 px-4 py-2 sm:space-y-3 sm:py-3">
             <PlantFilters
               products={list}
               filters={filters}
