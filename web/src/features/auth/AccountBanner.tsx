@@ -24,24 +24,25 @@ export function AccountBanner() {
   if (welcomeBonus > 0) {
     return (
       // У стилі сайту (прохання власниці 16.12.2026): пісочна смужка з дюною внизу, круглий кактус, що розцвітає, — замість 🎉
-      <div role="status" className="relative animate-toast-in overflow-hidden bg-sand-200">
-        <svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden className="absolute inset-x-0 -bottom-px h-2.5 w-full fill-sand-300">
-          <path d="M0 8C40-2 80 0 110 7s60 6 90-4V14H0Z" />
-        </svg>
-        <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 pt-3 pb-4 sm:gap-4">
-          <BarrelCactus className="h-11 w-11 shrink-0 animate-grow" />
-          <div className="min-w-0 flex-1">
+      // Картка в межах ширини сторінки, а не смуга на весь екран — не ділить сторінку (прохання власниці 16.12.2026)
+      <div role="status" className="mx-auto w-full max-w-6xl animate-toast-in px-4 pt-4">
+        <div className="relative flex items-center gap-3 overflow-hidden rounded-3xl bg-sand-200 px-4 pt-3 pb-5 sm:gap-4 sm:px-6">
+          <svg viewBox="0 0 200 14" preserveAspectRatio="none" aria-hidden className="absolute inset-x-0 bottom-0 h-3 w-full fill-sand-300">
+            <path d="M0 8C40-2 80 0 110 7s60 6 90-4V14H0Z" />
+          </svg>
+          <BarrelCactus className="relative h-11 w-11 shrink-0 animate-grow" />
+          <div className="relative min-w-0 flex-1">
             <p className="font-display font-bold text-brand-700">{t('welcome.grantedTitle', { amount: formatPrice(welcomeBonus, lang) })}</p>
             <p className="text-sm text-sand-700">{t('welcome.grantedText')}</p>
             {/* Телефон: кнопка не вміщається поруч — посилання під текстом */}
-            <Link to="/account" onClick={dismissWelcome} className="mt-1 inline-flex min-h-8 items-center text-sm font-bold text-sunset-600 underline underline-offset-4 sm:hidden">
+            <Link to="/account" className="mt-1 inline-flex min-h-8 items-center text-sm font-bold text-sunset-600 underline underline-offset-4 sm:hidden">
               {t('welcome.toAccount')}
             </Link>
           </div>
-          <Link to="/account" onClick={dismissWelcome} className="hidden min-h-10 shrink-0 items-center rounded-xl bg-sunset-600 px-4 font-bold text-sand-50 hover:bg-sunset-700 sm:inline-flex">
+          <Link to="/account" className="relative hidden min-h-10 shrink-0 items-center rounded-xl bg-sunset-600 px-4 font-bold text-sand-50 hover:bg-sunset-700 sm:inline-flex">
             {t('welcome.toAccount')}
           </Link>
-          <button onClick={dismissWelcome} aria-label={t('cart.closeToast')} className="flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-sand-700 hover:bg-sand-300">
+          <button onClick={dismissWelcome} aria-label={t('cart.closeToast')} className="relative flex min-h-10 min-w-10 shrink-0 items-center justify-center rounded-xl text-sand-700 hover:bg-sand-300">
             <X {...ICON} />
           </button>
         </div>

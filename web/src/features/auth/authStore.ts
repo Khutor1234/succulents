@@ -27,6 +27,26 @@ interface SyncResult {
 }
 
 const syncAccount = httpsCallable<void, SyncResult>(functions, 'syncAccount')
+/**
+ * Вітальна плашка «+100 грн» не зникає сама (після перезавантаження теж) — лише хрестиком (прохання власниці 16.12.2026).
+ * Пам'ятаємо в браузері: {uid: сума}; закрили — сума 0.
+ */
+const WELCOME_KEY = 'succulents.welcome'
+const readWelcome = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(WELCOME_KEY) ?? '{}') as Record<string, number>
+  } catch {
+    return {}
+  }
+}
+const saveWelcome = (uid: string, amount: number) => {
+  try {
+    localStorage.setItem(WELCOME_KEY, JSON.stringify({ ...readWelcome(), [uid]: amount }))
+  } catch {
+    /* приватний режим */
+  }
+}
+
 // Звіряємо акаунт із сервером один раз за сесію для кожного користувача.
 const synced = new Set<string>()
 
@@ -40,6 +60,7 @@ async function sync(user: User) {
     const { data } = await syncAccount()
     if (data.welcomeBonus > 0) {
       track('welcome_bonus_granted', { amount: data.welcomeBonus })
+      saveWelcome(user.uid, data.welcomeBonus)
       useAuth.setState({ welcomeBonus: data.welcomeBonus })
       void queryClient.invalidateQueries({ queryKey: ['bonuses'] })
     }
@@ -55,7 +76,11 @@ export const useAuth = create<AuthState>((set) => ({
   role: 'customer',
   loading: true,
   welcomeBonus: 0,
-  dismissWelcome: () => set({ welcomeBonus: 0 }),
+  dismissWelcome: () => {
+    const uid = auth.currentUser?.uid
+    if (uid) saveWelcome(uid, 0)
+    set({ welcomeBonus: 0 })
+  },
   resync: async () => {
     const user = auth.currentUser
     if (!user) return
@@ -108,14 +133,14 @@ export function useWho(): Who {
 onIdTokenChanged(auth, async (user) => {
   if (!user) {
     rememberWho('guest')
-    useAuth.setState({ user: null, role: 'customer', loading: false })
+    useAuth.setState({ user: null, role: 'customer', loading: false, welcomeBonus: 0 })
     setMonitoringUser(null)
     return
   }
   const token = await user.getIdTokenResult()
   const role: Role = token.claims.role === 'seller' || isListedSeller(user) ? 'seller' : 'customer'
   rememberWho(role === 'seller' ? 'seller' : 'customer')
-  useAuth.setState({ user, role, loading: false })
+  useAuth.setState({ user, role, loading: false, welcomeBonus: role === 'seller' ? 0 : readWelcome()[user.uid] ?? 0 })
   setMonitoringUser({ uid: user.uid, role })
 
   if (!synced.has(user.uid)) {

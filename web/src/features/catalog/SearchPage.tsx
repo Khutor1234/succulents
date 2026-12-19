@@ -115,7 +115,7 @@ export function SearchPage() {
               <DesertScene main="palm" />
             </>
           )}
-          <ProductGrid products={results} sellerTools={{}} />
+          <ProductGrid products={results} />
         </>
       )}
     </div>

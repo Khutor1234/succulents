@@ -5,7 +5,6 @@ import {
   BookOpen,
   Eye,
   EyeOff,
-  Gift,
   Info,
   Pencil,
   Truck,
@@ -23,7 +22,7 @@ import {
   useSearchParams,
 } from "react-router";
 import { canGoBack, useHere } from "../../shared/navigation";
-import { GrowingLoader } from "../../shared/desert";
+import { Aloe, GrowingLoader } from "../../shared/desert";
 import { ICON } from "../../shared/icon";
 import { useLang } from "../../i18n";
 import { formatPrice, pick } from "../../lib/format";
@@ -58,6 +57,7 @@ import {
   SELLER_ROW,
   VisibilityButton,
 } from "./ProductCard";
+import { ProductCarousel } from "./ProductCarousel";
 import { ProductGallery } from "./ProductGallery";
 import { RelatedPlants } from "./RelatedPlants";
 
@@ -179,7 +179,7 @@ export function CategoryPills() {
  * Гість бачить «100 грн за реєстрацію + 10%». Залогінений вітальні 100 грн уже отримав (або отримає після
  * підтвердження пошти — про це окрема смужка під шапкою), тож йому лише про 10% і його баланс.
  */
-function BonusPromo({ compact = false }: { compact?: boolean }) {
+function BonusPromo() {
   const { t } = useTranslation();
   const lang = useLang();
   const user = useAuth((s) => s.user);
@@ -191,86 +191,46 @@ function BonusPromo({ compact = false }: { compact?: boolean }) {
   // інакше на мить блимає гостьове «100 грн бонусів за реєстрацію» (прохання власниці 16.12.2026)
   if (isSeller || authLoading) return null;
 
-  // Компактна смужка — для сторінок категорій, щоб не відсувати товари вниз.
-  if (compact) {
-    const text = user
-      ? balance > 0
-        ? t("welcome.stripBalance", { amount: formatPrice(balance, lang) })
-        : t("welcome.cashbackTitle")
-      : t("welcome.stripGuest");
-    return (
-      <Link
-        to={user ? "/account" : "/login?mode=signup"}
-        className="group flex items-center gap-3 rounded-2xl border-2 border-dashed border-sunset-500 bg-sand-50 px-4 py-3 transition-colors hover:bg-sand-200"
-      >
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sunset-600 text-sand-50">
-          <Gift {...ICON} />
-        </span>
-        <span className="flex-1 text-sm font-bold">{text}</span>
-        <ArrowRight
-          {...ICON}
-          className="shrink-0 text-sunset-600 transition-transform group-hover:translate-x-1"
-        />
-      </Link>
-    );
-  }
-
-  if (user) {
-    return (
-      <section className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-[32px] border-2 border-dashed border-brand-500 bg-sand-50 px-6 py-6 sm:px-8">
-        <span className="flex items-center gap-3 font-display text-5xl font-extrabold text-brand-600">
-          <Gift size={40} strokeWidth={2} aria-hidden />
-          10%
-        </span>
-        <div className="min-w-60 flex-1">
-          <p className="font-display text-2xl font-extrabold text-brand-600">
-            {t("welcome.cashbackTitle")}
-          </p>
-          <p className="mt-1 text-sand-700">
-            {balance > 0
-              ? t("welcome.cashbackBalance", {
-                  amount: formatPrice(balance, lang),
-                })
-              : t("welcome.cashbackText")}
-          </p>
-        </div>
-        <Link
-          to="/account"
-          className="rounded-xl bg-sand-200 px-6 py-3.5 font-bold hover:bg-sand-300"
-        >
-          {t("welcome.toAccount")}
-        </Link>
-      </section>
-    );
-  }
-
+  // У стилі вітальної плашки (пісок, дюна, помаранчева кнопка), але картка, а замість кактуса — алое
+  // (прохання власниці 16.12.2026). Гостю — «100 ₴ +10%» і «Зареєструватися», покупцю — «10%» і «Мої бонуси».
+  const promo = user
+    ? {
+        big: <span className="font-display text-5xl font-extrabold text-sunset-600">10%</span>,
+        title: t("welcome.cashbackTitle"),
+        text: balance > 0 ? t("welcome.cashbackBalance", { amount: formatPrice(balance, lang) }) : t("welcome.cashbackText"),
+        to: "/account",
+        cta: t("welcome.toAccount"),
+      }
+    : {
+        big: (
+          <span className="flex items-baseline gap-2 font-display font-extrabold">
+            <span className="text-5xl text-sunset-600">100 ₴</span>
+            <span className="text-3xl text-brand-600">+10%</span>
+          </span>
+        ),
+        title: t("welcome.promoTitle"),
+        text: t("welcome.promoText"),
+        to: "/login?mode=signup",
+        cta: t("welcome.promoCta"),
+      };
   return (
-    <section className="flex flex-wrap items-center gap-x-8 gap-y-4 rounded-[32px] border-2 border-dashed border-sunset-500 bg-sand-50 px-6 py-6 sm:px-8">
-      <div className="flex items-baseline gap-3">
-        <Gift
-          size={40}
-          strokeWidth={2}
-          aria-hidden
-          className="self-center text-sunset-600"
-        />
-        <span className="font-display text-5xl font-extrabold text-sunset-600">
-          100 ₴
-        </span>
-        <span className="font-display text-3xl font-extrabold text-brand-600">
-          +10%
-        </span>
+    <section className="relative flex flex-wrap items-center gap-x-8 gap-y-4 overflow-hidden rounded-[32px] bg-sand-200 px-6 pt-6 pb-9 sm:px-8">
+      <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden className="absolute inset-x-0 bottom-0 h-5 w-full fill-sand-300">
+        <path d="M0 12C30 2 70 4 100 11s70 8 100-3V20H0Z" />
+      </svg>
+      <div className="relative flex items-end gap-3">
+        <Aloe className="h-14 w-14 shrink-0" />
+        {promo.big}
       </div>
-      <div className="min-w-60 flex-1">
-        <p className="font-display text-2xl font-extrabold text-brand-600">
-          {t("welcome.promoTitle")}
-        </p>
-        <p className="mt-1 text-sand-700">{t("welcome.promoText")}</p>
+      <div className="relative min-w-60 flex-1">
+        <p className="font-display text-2xl font-extrabold text-brand-700">{promo.title}</p>
+        <p className="mt-1 text-sand-700">{promo.text}</p>
       </div>
       <Link
-        to="/login?mode=signup"
-        className="rounded-xl bg-sunset-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-sunset-700"
+        to={promo.to}
+        className="relative rounded-xl bg-sunset-600 px-6 py-3.5 font-bold text-sand-50 hover:bg-sunset-700"
       >
-        {t("welcome.promoCta")}
+        {promo.cta}
       </Link>
     </section>
   );
@@ -350,28 +310,37 @@ export function HomePage() {
 
       {(isSeller || picks.isLoading || picks.isError || !!shown?.length) && (
         <section>
-          <div className="mb-5 flex flex-wrap items-baseline gap-4">
-            <h2 className="font-display text-4xl font-extrabold text-brand-600">
-              {t("home.newArrivals")}
-            </h2>
-            <Link
-              to={`/c/${firstCategory}`}
-              className="group ml-auto inline-flex items-center gap-1.5 font-bold text-brand-600 hover:underline"
-            >
-              {t("home.allProductsShort")}
-              <ArrowRight
-                {...ICON}
-                className="transition-transform group-hover:translate-x-1"
-              />
-            </Link>
-          </div>
+          {/* Один ряд, що гортається; заголовок і стрілки — над ним (ProductCarousel) */}
+          {(() => {
+            const title = (
+              <>
+                <h2 className="font-display text-4xl font-extrabold text-brand-600">
+                  {t("home.newArrivals")}
+                </h2>
+                <Link
+                  to={`/c/${firstCategory}`}
+                  className="group ml-auto inline-flex items-center gap-1.5 font-bold text-brand-600 hover:underline"
+                >
+                  {t("home.allProductsShort")}
+                  <ArrowRight
+                    {...ICON}
+                    className="transition-transform group-hover:translate-x-1"
+                  />
+                </Link>
+              </>
+            );
+            return shown?.length ? (
+              <ProductCarousel products={shown} asBuyer title={title} />
+            ) : (
+              <div className="mb-5 flex flex-wrap items-center gap-4">{title}</div>
+            );
+          })()}
           <Status isLoading={picks.isLoading} isError={picks.isError} />
           {isSeller && shown?.length === 0 && (
             <p className="rounded-2xl border-2 border-dashed border-sand-300 px-4 py-3 text-sand-700">
               {t("home.noPicks")}
             </p>
           )}
-          {shown && <ProductGrid products={shown} asBuyer keepOrder />}
         </section>
       )}
 
@@ -470,7 +439,6 @@ export function CategoryPage() {
           </button>
         )}
       </div>
-      <BonusPromo compact />
       <Status isLoading={products.isLoading} isError={products.isError} />
       {products.data?.length === 0 && (
         <p className="text-sand-700">{t("catalog.empty")}</p>
@@ -531,7 +499,6 @@ export function CategoryPage() {
       {shown && (
         <ProductGrid
           products={shown}
-          sellerTools={buyerView ? undefined : { category }}
           asBuyer={buyerView}
         />
       )}

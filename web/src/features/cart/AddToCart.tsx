@@ -28,9 +28,15 @@ export function AddToCart({ product, size = 'md' }: { product: Product; size?: '
 
   if (product.stock === 0) {
     return (
-      <Button className={size === 'lg' ? 'px-8' : 'w-full'} disabled>
+      // Не кнопка, а пунктирна рамка без заливки — одразу видно, що замовити не можна, і не схоже на пісочне «У кошик»
+      // (прохання власниці 16.12.2026; пунктир — як «немає в магазині» в інших місцях сайту)
+      <p
+        className={`inline-flex items-center justify-center rounded-xl border-2 border-dashed border-sand-300 font-semibold text-ink/55 ${
+          size === 'lg' ? 'min-h-14 px-8 text-lg' : 'min-h-12 w-full px-4'
+        }`}
+      >
         {t('product.outOfStock')}
-      </Button>
+      </p>
     )
   }
 
