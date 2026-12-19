@@ -2,6 +2,7 @@ import { ArrowUpRight, ShoppingBag, Truck, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { Aloe, BarrelCactus, Cactus, Palm, SunMoon } from '../shared/desert'
+import { useShopTexts } from '../features/cart/promo'
 import { ICON } from '../shared/icon'
 import { Logo } from './Logo'
 
@@ -38,6 +39,7 @@ function Dunes() {
 /** Низ сайту: дюни, логотип, Instagram, умови замовлення. */
 export function Footer() {
   const { t } = useTranslation()
+  const { footerMin } = useShopTexts()
   const link = 'inline-flex min-h-11 items-center font-bold text-sand-50 underline-offset-4 hover:underline dark:text-ink'
   return (
     <footer>
@@ -71,7 +73,7 @@ export function Footer() {
           <div className="mt-8 flex flex-col gap-x-8 gap-y-4 border-t border-brand-500 pt-5 text-sm lg:flex-row lg:items-center lg:justify-between dark:border-sand-300">
             <ul className="flex flex-col gap-x-6 gap-y-2.5 sm:flex-row sm:flex-wrap">
               <li className="flex items-center gap-2"><Truck {...ICON} />{t('footer.delivery')}</li>
-              <li className="flex items-center gap-2"><ShoppingBag {...ICON} />{t('footer.minOrder')}</li>
+              {footerMin && <li className="flex items-center gap-2"><ShoppingBag {...ICON} />{footerMin}</li>}
               <li className="flex items-center gap-2"><Wallet {...ICON} />{t('footer.payment')}</li>
             </ul>
             <div className="flex items-center gap-x-6">

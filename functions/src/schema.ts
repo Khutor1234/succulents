@@ -110,6 +110,8 @@ export interface Order {
   bonusEarned: number
   /** Відсоток бонусів на момент замовлення (у старих замовленнях немає — було 10) */
   bonusPercent?: number
+  /** Спільна межа знижок і бонусів, % на момент замовлення (немає — межі не було) */
+  maxBenefit?: number
   // Службові позначки тригера onOrderStatusChanged — щоб кожна дія виконалась рівно один раз.
   bonusCredited?: boolean
   bonusRefunded?: boolean

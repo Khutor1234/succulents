@@ -21,7 +21,6 @@ import { CartChanges } from '../cart/CartChanges'
 import { itemKinds, useCart } from '../cart/cartStore'
 import { useCartPricing, usePromo, usePromoQuery, useShopTexts } from '../cart/promo'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
-import { bonusFor } from '../../lib/promo'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
 
 interface CreateOrderRequest {
@@ -76,7 +75,7 @@ export function CheckoutPage() {
   const lang = useLang()
   const queryClient = useQueryClient()
   const { items, clear } = useCart()
-  const { total: subtotal, priceOf, freeShipping } = useCartPricing()
+  const { total: subtotal, bonusOf, priceOf, freeShipping } = useCartPricing()
   const user = useAuth((s) => s.user)
   // Поки вхід перевіряється — за типом відвідувача з минулого разу, щоб поле email не блимало
   const who = useWho()
@@ -99,7 +98,7 @@ export function CheckoutPage() {
   const promo = usePromo()
   const { isSuccess: promoKnown, isPlaceholderData: promoOld } = usePromoQuery()
   const texts = useShopTexts()
-  const willEarn = bonusFor(toPay, promo.bonusPercent)
+  const willEarn = bonusOf(toPay)
   const bonusNote = user ? (willEarn > 0 ? t('bonus.willEarn', { amount: formatPrice(willEarn, lang) }) : null) : texts.guestHint(willEarn)
 
   const {

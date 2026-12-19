@@ -2,7 +2,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus } from './bonuses.js'
-import { bonusFor } from './promo.js'
+import { orderBonus } from './promo.js'
 import { withLogging } from './observability.js'
 import { adjustOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -136,6 +136,9 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
     }
     const total = gross - bonusUsed
 
+    // Повна ціна — без знижок магазину (набір, блок у кошику)
+    const full = kept.reduce((sum, i) => sum + Math.max(i.price, i.basePrice ?? 0) * i.qty, 0)
+
     tx.update(orderRef, {
       items: kept,
       subtotal,
@@ -144,7 +147,9 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       adjustmentNote: adjustment && adjustmentNote ? adjustmentNote : FieldValue.delete(),
       bonusUsed,
       total,
-      bonusEarned: order.userId ? bonusFor(total, order.bonusPercent ?? 10) : 0,
+      bonusEarned: order.userId
+        ? orderBonus({ full, goods: subtotal, paid: total }, { bonusPercent: order.bonusPercent ?? 10, maxBenefit: order.maxBenefit ?? 0 })
+        : 0,
       adjustedAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     })

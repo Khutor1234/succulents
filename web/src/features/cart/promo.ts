@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { db } from '../../firebase/config'
 import { useTranslation } from 'react-i18next'
 import { formatPrice } from '../../lib/format'
-import { parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
+import { orderBonus, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
 import type { Product } from '../../lib/types'
 import { cartPhoto } from '../../shared/kinds'
 import { useCart, type CartItem } from './cartStore'
@@ -50,19 +50,28 @@ export const usePromo = (): PromoSettings => usePromoQuery().data ?? PROMO_DEFAU
  */
 export function useShopTexts() {
   const { t } = useTranslation()
-  const { minOrder, bonusPercent, welcomeBonus } = usePromo()
-  const percent = `${bonusPercent}%`
+  const promo = usePromo()
+  const { minOrder, bonusPercent, welcomeBonus } = promo
+  // Зі знижками бонусів може бути менше (спільна межа) — тоді чесно «до 10%»
+  const limited = promo.maxBenefit > 0 && bonusPercent + Math.max(promo.upsellPercent, promo.bundlePercent) > promo.maxBenefit
+  const percent = `${limited ? 'до ' : ''}${bonusPercent}%`
+  const Percent = `${limited ? 'До ' : ''}${bonusPercent}%`
   const welcome = formatPrice(welcomeBonus, 'uk')
   const both = bonusPercent > 0 && welcomeBonus > 0
   return {
+    /** «до 10%» і те саме з великої — для початку речення */
+    percent,
+    Percent,
+    /** Унизу сайту; без мінімуму — рядка немає */
+    footerMin: minOrder > 0 ? t('footer.minOrder', { min: formatPrice(minOrder, 'uk') }) : null,
     delivery: minOrder > 0 ? t('home.deliveryText', { min: formatPrice(minOrder, 'uk') }) : t('home.deliveryTextNoMin'),
     /** Гостю в кошику й оформленні; earned — бонуси з цього замовлення, копійки */
     guestHint: (earned: number) => {
       const amount = formatPrice(earned, 'uk')
       return both ? t('bonus.guestHint', { welcome, amount }) : bonusPercent > 0 ? t('bonus.guestHintPercent', { amount }) : welcomeBonus > 0 ? t('bonus.guestHintWelcome', { welcome }) : null
     },
-    login: both ? t('auth.bonusHint', { welcome, percent }) : bonusPercent > 0 ? t('auth.bonusHintPercent', { percent }) : welcomeBonus > 0 ? t('auth.bonusHintWelcome', { welcome }) : null,
-    balance: bonusPercent > 0 ? t('account.balanceHint', { percent }) : t('account.balanceHintNoPercent'),
+    login: both ? t('auth.bonusHint', { welcome, percent }) : bonusPercent > 0 ? t('auth.bonusHintPercent', { percent: Percent }) : welcomeBonus > 0 ? t('auth.bonusHintWelcome', { welcome }) : null,
+    balance: bonusPercent > 0 ? t('account.balanceHint', { percent: Percent }) : t('account.balanceHintNoPercent'),
     verify: (email: string | null) => (welcomeBonus > 0 ? t('welcome.verify', { email, welcome }) : t('welcome.verifyNoBonus', { email })),
   }
 }
@@ -88,7 +97,9 @@ export function useCartPricing() {
     const total = items.reduce((sum, i) => sum + priceOf(i).price * i.qty, 0)
     // Скільки зекономлено всіма знижками разом (блок у кошику й набори)
     const saved = items.reduce((sum, i) => sum + i.price * i.qty, 0) - total
-    return { total, saved, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
+    /** Бонуси за цей кошик, якщо сплатити paid (після списання бонусів сума менша) */
+    const bonusOf = (paid: number) => orderBonus({ full: total + saved, goods: total, paid }, promo)
+    return { total, saved, bonusOf, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
   }, [items, promo])
 }
 

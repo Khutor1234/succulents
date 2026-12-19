@@ -6,7 +6,6 @@ import { useWho } from '../auth/authStore'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { bonusFor } from '../../lib/promo'
 import { PageTitle, ProductImage } from '../../shared/ui'
 import { CartChanges } from './CartChanges'
 import { itemKinds, useCart } from './cartStore'
@@ -19,7 +18,7 @@ export function CartPage() {
   const markName = useMarkName()
   const lang = useLang()
   const { items, setQty, remove } = useCart()
-  const { total, saved, priceOf } = useCartPricing()
+  const { total, saved, bonusOf, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
   const belowMin = total < usePromo().minOrder
@@ -128,7 +127,7 @@ export function CartPage() {
             <p className="mt-5 flex items-baseline justify-between gap-4 text-lg">
               {t('cart.total')} <strong className="font-display text-3xl font-extrabold">{formatPrice(total, lang)}</strong>
             </p>
-            <Benefits total={total} saved={saved} />
+            <Benefits earned={bonusOf(total)} saved={saved} />
             {belowMin ? (
               // Нижче мінімуму оформити не можна — кнопка неактивна, пояснення над нею
               <span aria-disabled="true" className="mt-4 flex min-h-14 cursor-not-allowed items-center justify-center rounded-xl bg-brand-700 px-6 font-bold text-sand-300">
@@ -190,12 +189,12 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
  * Поруч, під «Разом»: скільки заощаджено знижками і скільки повернеться бонусами (гостю — разом із бонусами за реєстрацію).
  * «До» — бо якщо списати бонуси, відсоток рахується від суми, що лишилась до сплати. Нічого з цього немає — блоку немає.
  */
-function Benefits({ total, saved }: { total: number; saved: number }) {
+function Benefits({ earned, saved }: { earned: number; saved: number }) {
   const { t } = useTranslation()
   const lang = useLang()
   const guest = useWho() === 'guest'
-  const { bonusPercent, welcomeBonus } = usePromo()
-  const bonuses = bonusFor(total, bonusPercent) + (guest ? welcomeBonus : 0)
+  const { welcomeBonus } = usePromo()
+  const bonuses = earned + (guest ? welcomeBonus : 0)
   if (saved <= 0 && bonuses <= 0) return null
   const tile = 'flex flex-1 flex-col rounded-2xl bg-brand-700 px-3 py-2.5 text-sm text-sand-100'
   const value = 'font-display text-lg leading-snug font-extrabold text-sand-50'

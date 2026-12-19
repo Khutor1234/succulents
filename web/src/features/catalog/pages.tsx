@@ -181,6 +181,7 @@ function BonusPromo() {
   const who = useWho();
   const { balance } = useBonusBalance();
   const { bonusPercent, welcomeBonus } = usePromo();
+  const texts = useShopTexts();
 
   // Продавець не купує — бонусна програма йому ні до чого
   if (who === "seller") return null;
@@ -194,7 +195,7 @@ function BonusPromo() {
   const promo = who === "customer"
     ? {
         big: <span className="font-display text-5xl font-extrabold text-sunset-600">{percent}</span>,
-        title: t("welcome.cashbackTitle", { percent }),
+        title: t("welcome.cashbackTitle", { percent: texts.Percent }),
         text: balance > 0 ? t("welcome.cashbackBalance", { amount: formatPrice(balance, lang) }) : t("welcome.cashbackText"),
         to: "/account",
         cta: t("welcome.toAccount"),
@@ -211,8 +212,8 @@ function BonusPromo() {
             )}
           </span>
         ),
-        title: welcomeBonus > 0 ? t("welcome.promoTitle", { welcome }) : t("welcome.cashbackTitle", { percent }),
-        text: !welcomeBonus ? t("welcome.cashbackText") : bonusPercent > 0 ? t("welcome.promoText", { percent }) : t("welcome.promoTextWelcome"),
+        title: welcomeBonus > 0 ? t("welcome.promoTitle", { welcome }) : t("welcome.cashbackTitle", { percent: texts.Percent }),
+        text: !welcomeBonus ? t("welcome.cashbackText") : bonusPercent > 0 ? t("welcome.promoText", { percent: texts.percent }) : t("welcome.promoTextWelcome"),
         to: "/login?mode=signup",
         cta: t("welcome.promoCta"),
       };

@@ -17,7 +17,7 @@ export function PromoEditor() {
 const num = (s: string) => Number(s.replace(',', '.').replace(/\s/g, '')) || 0
 
 /** Поля групами; uah — сума в гривнях (у базі копійки) */
-const GROUPS: { id: 'order' | 'bonus' | 'discounts'; fields: { key: keyof PromoSettings; label: string; hint?: string; uah?: boolean }[] }[] = [
+const GROUPS: { id: 'order' | 'bonus' | 'discounts' | 'limit'; fields: { key: keyof PromoSettings; label: string; hint?: string; uah?: boolean }[] }[] = [
   {
     id: 'order',
     fields: [
@@ -40,6 +40,7 @@ const GROUPS: { id: 'order' | 'bonus' | 'discounts'; fields: { key: keyof PromoS
       { key: 'bundlePercent', label: 'promoAdmin.bundle' },
     ],
   },
+  { id: 'limit', fields: [{ key: 'maxBenefit', label: 'promoAdmin.maxBenefit', hint: 'promoAdmin.maxBenefitHint' }] },
 ]
 const FIELDS = GROUPS.flatMap((g) => g.fields)
 type Texts = Record<keyof PromoSettings, string>

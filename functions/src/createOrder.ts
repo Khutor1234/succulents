@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { bonusFor, parsePromo, promoPrices } from './promo.js'
+import { orderBonus, parsePromo, promoPrices } from './promo.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
 
@@ -168,9 +168,10 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       ...(freeShipping ? { freeShipping } : {}),
       total,
       // Нараховуємо з фактично сплаченої суми; самі бонуси зарахуються, коли замовлення стане «Виконане».
-      bonusEarned: uid ? bonusFor(total, promo.bonusPercent) : 0,
+      bonusEarned: uid ? orderBonus({ full: items.reduce((sum, i) => sum + (i.basePrice ?? i.price) * i.qty, 0), goods: subtotal, paid: total }, promo) : 0,
       // Відсоток на момент замовлення — якщо його змінять пізніше, виправлення замовлення рахує за обіцяним покупцю
       bonusPercent: promo.bonusPercent,
+      maxBenefit: promo.maxBenefit,
       status: 'new',
       delivery: {
         fullName: customer.fullName,
