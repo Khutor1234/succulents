@@ -359,7 +359,7 @@ const STATUS_LABEL: Record<Order['status'], string> = {
   cancelled: '❌ Скасоване',
 }
 
-export const trackingUrl = (ttn: string) => `https://novaposhta.ua/tracking/?cargo_number=${ttn}`
+export const trackingUrl = (ttn: string) => `https://novaposhta.ua/tracking/${ttn}/`
 
 /** Повідомлення продавцю про замовлення — з усією інформацією; бот оновлює його на кожну зміну */
 export function formatOrderMessage(order: TgOrder): string {

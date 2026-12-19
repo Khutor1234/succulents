@@ -53,7 +53,7 @@ export function OrdersPage() {
             </div>
             {o.ttn && (
               <a
-                href={`https://novaposhta.ua/tracking/?cargo_number=${o.ttn}`}
+                href={`https://novaposhta.ua/tracking/${o.ttn}/`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-3 inline-flex items-center gap-2 text-sm font-bold text-brand-600 hover:underline"

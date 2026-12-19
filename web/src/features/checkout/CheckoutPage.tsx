@@ -16,7 +16,7 @@ import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { ButtonDesert, OrderTrail } from '../../shared/desert'
 import { Button, Input, ProductImage, Section } from '../../shared/ui'
-import { useAuth } from '../auth/authStore'
+import { useAuth, useWho } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
 import { itemKinds, selectTotal, useCart } from '../cart/cartStore'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
@@ -77,6 +77,9 @@ export function CheckoutPage() {
   const { items, clear } = useCart()
   const subtotal = useCart(selectTotal)
   const user = useAuth((s) => s.user)
+  // Поки вхід перевіряється — за типом відвідувача з минулого разу, щоб поле email не блимало
+  const who = useWho()
+  const signedIn = user ? !!user.email : who !== 'guest'
   const { balance } = useBonusBalance()
   const [applyBonuses, setApplyBonuses] = useState(true)
   const [submitError, setSubmitError] = useState<'generic' | 'min' | 'changed' | null>(null)
@@ -195,16 +198,8 @@ export function CheckoutPage() {
           <Section title={t('checkout.contacts')} icon={<User {...ICON} />}>
             <Input label={t('checkout.fullName')} autoComplete="name" {...register('fullName')} error={err(errors.fullName?.message)} />
             <Input label={t('checkout.phone')} type="tel" autoComplete="tel" placeholder="+380 67 123 45 67" {...register('phone')} error={err(errors.phone?.message)} />
-            {/* Залогіненому email не редагується: замовлення прив'язане до акаунта, і сервер однаково бере email з нього. */}
-            <Input
-              label={t('checkout.email')}
-              type="email"
-              autoComplete="email"
-              readOnly={!!user?.email}
-              className={user?.email ? '[&_input]:cursor-not-allowed [&_input]:bg-sand-200 [&_input]:text-sand-700' : ''}
-              {...register('email')}
-              error={err(errors.email?.message)}
-            />
+            {/* Лише гостю (обов'язкове): залогіненому email беремо з акаунта, і сервер однаково бере його звідти (прохання власниці 19.12.2026). */}
+            {!signedIn && <Input label={t('checkout.email')} type="email" autoComplete="email" {...register('email')} error={err(errors.email?.message)} />}
           </Section>
 
           <Section title={t('checkout.delivery')} icon={<Truck {...ICON} />}>
