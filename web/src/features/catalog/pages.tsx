@@ -423,28 +423,32 @@ export function CategoryPage() {
           </button>
         </div>
       )}
-      {/* Категорії; продавцю в тому ж рядку — «Як бачить покупець» */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
-          <CategoryPills />
-        </div>
-        {realSeller && !buyerView && (
-          <button
-            type="button"
-            onClick={() => setBuyerView(true)}
-            className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-xl border-2 border-sand-300 bg-sand-50 px-4 font-bold text-ink transition-colors hover:border-brand-600"
-          >
-            <Eye size={18} strokeWidth={2.25} aria-hidden />
-            {t("catalog.buyerView")}
-          </button>
-        )}
-      </div>
+      <CategoryPills />
       <Status isLoading={products.isLoading} isError={products.isError} />
       {products.data?.length === 0 && (
         <p className="text-sand-700">{t("catalog.empty")}</p>
       )}
       {list && list.length > 0 && (
-        <PlantFilters products={list} filters={filters} category={category} />
+        <PlantFilters
+          products={list}
+          filters={filters}
+          category={category}
+          end={
+            // Продавцю — в одному ряду з фільтрами (прохання власниці 19.12.2026); на вузькому екрані — лише око
+            realSeller && !buyerView ? (
+              <button
+                type="button"
+                onClick={() => setBuyerView(true)}
+                aria-label={t("catalog.buyerView")}
+                title={t("catalog.buyerView")}
+                className="inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-full border-2 border-sand-300 bg-sand-50 text-sm font-bold whitespace-nowrap text-ink transition-colors hover:border-brand-600 lg:px-3.5"
+              >
+                <Eye size={16} strokeWidth={2.25} aria-hidden />
+                <span className="hidden lg:inline">{t("catalog.buyerView")}</span>
+              </button>
+            ) : undefined
+          }
+        />
       )}
       {shown && list!.length > 0 && (
         <div className="flex flex-wrap items-center gap-3">
@@ -495,7 +499,6 @@ export function CategoryPage() {
       {shown && shown.length === 0 && products.data!.length > 0 && (
         <p className="text-sand-700">{t("catalog.noMatches")}</p>
       )}
-      {/* Продавцю — «Вибрати» (масові дії) і «Додати» */}
       {shown && (
         <ProductGrid
           products={shown}

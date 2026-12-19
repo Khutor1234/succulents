@@ -156,7 +156,6 @@ export const uk = {
     inStock_many: '{{count}} в наявності',
     inStock_other: '{{count}} в наявності',
     tileEmpty: 'Збережені рослини — натисніть ♡',
-    watchHint: 'решта з’явиться тут, щойно надійде',
   },
   cart: {
     title: 'Кошик',

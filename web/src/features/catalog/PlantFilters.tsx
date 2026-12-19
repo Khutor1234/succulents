@@ -48,7 +48,7 @@ interface Group {
  * «Ареал», «Селекціонер»); значення групи видно, лише коли її відкрити (відкрита одна група за раз). На кнопці
  * групи з вибором — саме значення («Echeveria»). Показує лише ті варіанти, які реально є серед товарів категорії, з кількістю.
  */
-export function PlantFilters({ products, filters, category }: { products: Product[]; filters: Filters; category: string }) {
+export function PlantFilters({ products, filters, category, end }: { products: Product[]; filters: Filters; category: string; /** Кнопка праворуч у тому ж ряду («Як бачить покупець») */ end?: ReactNode }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState('')
 
@@ -110,13 +110,14 @@ export function PlantFilters({ products, filters, category }: { products: Produc
       selected: filters.breeder, pick: filters.setBreeder,
     })
 
-  if (groups.length === 0) return null
+  if (groups.length === 0) return end ? <div className="flex justify-end">{end}</div> : null
   const current = groups.find((g) => g.key === open)
 
   return (
     <div>
       {/* Телефон: один ряд, що гортається пальцем убік; ширше — переноситься */}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden">
+      <div className="flex items-start gap-2">
+      <div className={`-ml-4 flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 pl-4 [scrollbar-width:none] sm:ml-0 sm:flex-wrap sm:pl-0 [&::-webkit-scrollbar]:hidden ${end ? '' : '-mr-4 pr-4 sm:mr-0 sm:pr-0'}`}>
         <SlidersHorizontal {...ICON} className="my-auto shrink-0 text-brand-600" aria-label={t('catalog.filters')} />
         {groups.map((g) => {
           const isOpen = open === g.key
@@ -137,6 +138,8 @@ export function PlantFilters({ products, filters, category }: { products: Produc
             </button>
           )
         })}
+      </div>
+      {end}
       </div>
 
       {current && (

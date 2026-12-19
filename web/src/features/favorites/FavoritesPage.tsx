@@ -62,7 +62,6 @@ export function FavoritesPage() {
           {data && (
             <p className="-mt-2 mb-4 text-sand-700">
               {t('favorites.summary', { count: products.length })} · {t('favorites.inStock', { count: inStock })}
-              {products.length > inStock && <> · {t('favorites.watchHint')}</>}
             </p>
           )}
           {products.length > 0 && <ProductGrid products={products} />}
