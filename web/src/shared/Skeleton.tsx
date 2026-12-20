@@ -106,10 +106,30 @@ export function CollectionSkeleton({ count = 8 }: { count?: number }) {
   return (
     <Skeleton className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       {times(count).map((i) => (
-        <div key={i} className={`p-2 ${CARD}`}>
-          <PhotoBone className="aspect-square w-full rounded-2xl" />
-          <div className="px-1.5 pt-2 pb-1">
+        <div key={i} className={`overflow-hidden ${CARD}`}>
+          <PhotoBone className="aspect-square w-full" />
+          <div className="px-3 py-2.5 sm:px-4">
             <Line className={['w-4/5', 'w-3/5'][i % 2]} text="text-sm leading-snug sm:text-base" />
+          </div>
+        </div>
+      ))}
+    </Skeleton>
+  )
+}
+
+/** Картки колекцій людей (CollectionCard) */
+export function CollectionsSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <Skeleton className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+      {times(count).map((i) => (
+        <div key={i} className={`overflow-hidden ${CARD}`}>
+          <PhotoBone className="aspect-3/2 w-full" />
+          <div className="flex gap-3 px-4 pb-4">
+            <Bone className="relative -mt-5 h-16 w-16 rounded-full border-4 border-sand-50" />
+            <div className="flex-1 pt-2.5">
+              <Line className="w-1/2" text="text-xl leading-tight" />
+              <Line className="w-1/3" text="text-sm" />
+            </div>
           </div>
         </div>
       ))}

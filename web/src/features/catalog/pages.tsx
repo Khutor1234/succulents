@@ -10,10 +10,12 @@ import {
   EyeOff,
   Info,
   Pencil,
+  Store,
   Truck,
+  Users,
   X,
 } from "lucide-react";
-import { createElement, useEffect, useRef } from "react";
+import { createElement, Fragment, useEffect, useRef } from "react";
 import { withSourceBreeders } from "../../lib/search";
 import { useTranslation } from "react-i18next";
 import {
@@ -148,24 +150,33 @@ function DesertIllustration() {
 }
 
 // Лише показані категорії — і продавцю теж: приховані видно тільки в адмінці «Товари → Категорії» (прохання власниці 16.12.2026)
-export function CategoryPills() {
+// people — у каталозі: ще й «Колекції людей», одразу після рослин, щоб на телефоні було видно без гортання (прохання власниці 20.12.2026).
+// Категорія одна — її назви на сайті немає, тож поруч із колекціями вона зветься просто «Магазин»
+export function CategoryPills({ people = false }: { people?: boolean }) {
+  const { t } = useTranslation();
   const { visible: shown, nameOf, single, known } = useCategories();
-  if (single || !known) return null;
+  if ((single && !people) || !known) return null;
+  const pill = ({ isActive }: { isActive: boolean }) =>
+    `inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap max-[374px]:px-3 max-[374px]:text-sm sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"}`;
+  const collections = people && (
+    <NavLink to="/collections" className={pill}>
+      <Users size={20} strokeWidth={2} className="shrink-0" aria-hidden />
+      {t("collection.all")}
+    </NavLink>
+  );
   return (
     // Телефон: один рядок, що гортається пальцем убік (не три рядки кнопок над товарами); ширше — переноситься
     <nav className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-2.5 sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden">
-      {shown.map((c) => (
-        <NavLink
-          key={c}
-          to={`/c/${c}`}
-          className={({ isActive }) =>
-            `inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 font-bold whitespace-nowrap sm:px-5 sm:py-3 ${isActive ? "bg-brand-600 text-sand-50" : "bg-sand-200 hover:bg-sand-300"}`
-          }
-        >
-          <CategoryIcon id={c} name={nameOf(c)} />
-          {nameOf(c)}
-        </NavLink>
+      {shown.map((c, i) => (
+        <Fragment key={c}>
+          <NavLink to={`/c/${c}`} className={pill}>
+            {single ? <Store size={20} strokeWidth={2} className="shrink-0" aria-hidden /> : <CategoryIcon id={c} name={nameOf(c)} />}
+            {single ? t("collection.shopTab") : nameOf(c)}
+          </NavLink>
+          {i === 0 && collections}
+        </Fragment>
       ))}
+      {!shown.length && collections}
     </nav>
   );
 }
@@ -488,7 +499,7 @@ export function CategoryPage() {
           </button>
         </div>
       )}
-      <CategoryPills />
+      <CategoryPills people />
       {products.data?.length === 0 && (
         <p className="text-sand-700">{t("catalog.empty")}</p>
       )}
