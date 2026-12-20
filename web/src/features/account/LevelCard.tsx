@@ -20,10 +20,10 @@ export function LevelCard() {
   const { maxBenefit } = promo
   const [how, setHow] = useState(false)
   if (!levels.length) return null
-  // Стримано й «дорого» (прохання власниці 20.12.2026): світле тло, тонкі лінії, темний текст; блищать лише монети рівнів і знижка
-  const { metal } = LEVEL_PLANTS[at]
+  // Стримано й «дорого» (прохання власниці 20.12.2026): тло й рамка — ледь у колір рівня, тонкі лінії, темний текст; блищать лише монети рівнів і знижка
+  const { metal, soft } = LEVEL_PLANTS[at]
   return (
-    <section className="flex flex-col rounded-[28px] border border-sand-300 bg-linear-to-br from-sand-50 to-sand-100 p-5 dark:to-sand-200 sm:px-6" aria-labelledby="level-title">
+    <section className={`flex flex-col rounded-[28px] p-5 sm:px-6 ${soft}`} aria-labelledby="level-title">
       <div className="flex items-center justify-between gap-2.5 sm:gap-3">
         <LevelBadge i={at} className="h-11 w-11 sm:h-14 sm:w-14" />
         <div className="mr-auto min-w-0">
@@ -44,7 +44,7 @@ export function LevelCard() {
         <li aria-current={at === 0 ? 'step' : undefined}>
           <span className="flex items-center">
             <LevelBadge i={0} className="h-9 w-9" />
-            <span className={`h-0.5 flex-1 ${spent > 0 ? `${LEVEL_PLANTS[0].metal} !bg-none !shadow-none !bg-(--metal-line)` : 'bg-sand-300'}`} aria-hidden />
+            <span className={`h-0.5 flex-1 ${spent > 0 ? `metal-0 metal-line` : 'bg-sand-300'}`} aria-hidden />
           </span>
           <span className="mt-1.5 block text-sm leading-tight font-bold max-sm:sr-only">{promo.startName}</span>
           <span className="block text-xs text-sand-700 max-sm:mt-1.5 sm:text-sm">{t('level.start')}</span>
@@ -56,7 +56,7 @@ export function LevelCard() {
             <li key={i} aria-current={l === level ? 'step' : undefined} className="text-right">
               <span className="flex items-center">
                 <span className="block h-0.5 flex-1 bg-sand-300" aria-hidden>
-                  <span className={`block h-full ${LEVEL_PLANTS[i].metal} !bg-none !shadow-none !bg-(--metal-line)`} style={{ width: `${part * 100}%` }} />
+                  <span className={`block h-full metal-${i} metal-line`} style={{ width: `${part * 100}%` }} />
                 </span>
                 <LevelBadge i={i + 1} className="h-9 w-9" />
               </span>
@@ -84,6 +84,7 @@ export function LevelCard() {
         <ul className="list-disc space-y-1 pl-5 text-[15px]">
           <li>{t('level.howSum')}</li>
           <li>{t('level.howDiscount')}</li>
+          <li>{t('level.howNow')}</li>
           <li>{t('level.howBundle')}</li>
           {maxBenefit > 0 && <li>{t('level.howBonus', { percent: maxBenefit })}</li>}
         </ul>

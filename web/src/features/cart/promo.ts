@@ -4,9 +4,10 @@ import { useMemo } from 'react'
 import { db } from '../../firebase/config'
 import { useTranslation } from 'react-i18next'
 import { formatPrice } from '../../lib/format'
-import { orderBonus, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
+import { activeLevels, levelOf, orderBonus, orderValue, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
 import type { Product } from '../../lib/types'
 import { cartPhoto } from '../../shared/kinds'
+import { useWho } from '../auth/authStore'
 import { useMyLevel } from '../account/level'
 import { useCart, type CartItem } from './cartStore'
 
@@ -85,11 +86,40 @@ export function useSavePromo() {
   })
 }
 
+/**
+ * Рівень для теперішнього кошика: виконані замовлення разом із ним, за повною ціною (так само рахує createOrder) — досягли суми,
+ * і знижка діє вже на це замовлення. reached — цей рівень дає саме кошик; guest — рівень, який гість отримав би з кабінетом.
+ */
+export function useOrderLevel() {
+  const items = useCart((s) => s.items)
+  const promo = usePromo()
+  const who = useWho()
+  const mine = useMyLevel()
+  const sum = mine.spent + orderValue({ items })
+  const found = levelOf(sum, promo)
+  const levels = activeLevels(promo)
+  const level = who === 'customer' ? found : undefined
+  const next = levels.find((l) => l.from > sum)
+  const from = found?.from ?? 0
+  return {
+    levels,
+    level,
+    at: level ? mine.levels.findIndex((l) => l.from === level.from) + 1 : 0,
+    name: level?.name ?? promo.startName,
+    reached: !!level && level.from !== mine.level?.from,
+    guestLevel: who === 'guest' ? found : undefined,
+    next,
+    left: (next?.from ?? sum) - sum,
+    /** Скільки відсотків шляху від теперішнього рівня до наступного пройдено */
+    part: next ? Math.round(((sum - from) / (next.from - from)) * 100) : 100,
+  }
+}
+
 /** Ціни кошика зі знижками (попередній розрахунок — остаточно рахує createOrder) */
 export function useCartPricing() {
   const items = useCart((s) => s.items)
   const promo = usePromo()
-  const { level } = useMyLevel()
+  const { level } = useOrderLevel()
   const levelPercent = level?.percent ?? 0
   return useMemo(() => {
     const prices = promoPrices(items, promo, levelPercent)

@@ -1,8 +1,36 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 
 // Спільні цеглинки сторінок аналітики (продажі й рослини)
+
+export const PERIODS = [7, 30, 90, 0] as const // 0 — увесь час
+export type Period = (typeof PERIODS)[number]
+
+/** Період — один рядок перемикачів над усіма графіками */
+export function PeriodSwitch({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+  const { t } = useTranslation()
+  return (
+    <div className="flex flex-wrap items-end justify-end gap-3">
+      <div className="flex rounded-2xl bg-sand-200 p-1" role="radiogroup" aria-label={t('analytics.period')}>
+        {PERIODS.map((p) => (
+          <button
+            key={p}
+            role="radio"
+            aria-checked={value === p}
+            onClick={() => onChange(p)}
+            className={`min-h-10 rounded-xl px-1 text-[13px] font-bold whitespace-nowrap transition-colors min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4 ${
+              value === p ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
+            }`}
+          >
+            {p ? t('analytics.days', { count: p }) : t('analytics.allTime')}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export function Card({ title, icon: Icon, children }: { title: string; icon: LucideIcon; children: ReactNode }) {
   return (

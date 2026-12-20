@@ -90,6 +90,14 @@ export const activeLevels = (s: PromoSettings) => s.levels.filter((l) => l.from 
 /** Рівень покупця, що вже купив на spent копійок (undefined — ще немає) */
 export const levelOf = (spent: number, s: PromoSettings): Level | undefined => activeLevels(s).findLast((l) => spent >= l.from)
 
+/**
+ * Скільки замовлення додає до рівня, копійки: товари за повною ціною, без знижок магазину й списаних бонусів, плюс знижка чи доплата продавця.
+ * Саме повна ціна: рівень діє вже на замовлення, яким його досягли (прохання власниці 20.12.2026), — якби рахували сплачене,
+ * кошик на 10 000 зі знижкою 5% дав би 9 500, і після «Виконане» рівень зник би.
+ */
+export const orderValue = (o: { items?: { price: number; basePrice?: number; qty: number }[]; adjustment?: number; total?: number }): number =>
+  Math.max(o.total ?? 0, (o.items ?? []).reduce((sum, i) => sum + Math.max(i.price, i.basePrice ?? 0) * i.qty, 0) + (o.adjustment ?? 0))
+
 /** Ціна зі знижкою — до цілої гривні вниз */
 export const discounted = (price: number, percent: number) => (percent > 0 ? Math.floor((price * (100 - percent)) / 10_000) * 100 : price)
 

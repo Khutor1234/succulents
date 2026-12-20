@@ -10,6 +10,8 @@ import { useFavoritesSync } from '../features/favorites/favoritesStore'
 import { selectCount, useCart } from '../features/cart/cartStore'
 import { useBonusBalance } from '../features/account/api'
 import { AccountIcon } from '../features/account/AccountIcon'
+import { useMyLevel } from '../features/account/level'
+import { LEVEL_PLANTS } from '../features/account/levelPlants'
 import { auth } from '../firebase/config'
 import { formatPrice } from '../lib/format'
 import { ICON } from '../shared/icon'
@@ -100,6 +102,9 @@ export function Layout() {
   const countPop = usePop(count)
   const who = useWho()
   const { balance } = useBonusBalance()
+  // «Кабінет» — ледь у колір рівня покупця; рівні вимкнено — звичайна пісочна
+  const { levels, at } = useMyLevel()
+  const accountTone = levels.length ? LEVEL_PLANTS[at].soft : 'bg-sand-200'
   const { pathname } = useLocation()
   useFavoritesSync()
   // У шапці лише логотип і кнопки — категорії є великими кнопками на головній і в каталозі.
@@ -159,7 +164,7 @@ export function Layout() {
               </Link>
             )}
             {who === 'customer' && (
-              <Link to="/account" aria-label={t('account.nav')} className={NAV_BTN + ' hidden bg-sand-200 hover:bg-sand-300 md:inline-flex'}>
+              <Link to="/account" aria-label={t('account.nav')} className={`${NAV_BTN} hidden hover:brightness-95 md:inline-flex ${accountTone}`}>
                 <AccountIcon size={ICON.size} strokeWidth={ICON.strokeWidth} />
                 <span className="hidden md:inline">{t('account.nav')}</span>
                 {balance > 0 && <span className="font-bold text-sunset-600">{formatPrice(balance, 'uk')}</span>}

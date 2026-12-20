@@ -378,7 +378,7 @@ export function formatOrderMessage(order: TgOrder): string {
       ? `🎁 Бонуси: ${order.bonusEarned > 0 ? `+${formatUah(order.bonusEarned)} після «Виконане»` : 'не нараховуються'}${order.bonusCredited ? ' (нараховано ✅)' : ''}`
       : '🎁 Гість — бонусів немає',
     '',
-    `👤 ${escapeHtml(d.fullName)}`,
+    `👤 ${escapeHtml(d.fullName)}${order.level ? ` · 🏅 ${escapeHtml(order.level.name)} −${order.level.percent}%` : ''}`,
     `📞 ${escapeHtml(d.phone)}`,
     `✉️ ${escapeHtml(order.email)}`,
     `📦 ${escapeHtml(d.city)}, ${escapeHtml(d.warehouse || 'відділення не вказано')}`,

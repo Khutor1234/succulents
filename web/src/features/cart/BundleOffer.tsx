@@ -12,9 +12,8 @@ import { cartPhoto, useMarkName } from '../../shared/kinds'
 import { ProductImage } from '../../shared/ui'
 import { useAllProducts } from '../catalog/api'
 import { useFavorites } from '../favorites/favoritesStore'
-import { useMyLevel } from '../account/level'
 import { useCart } from './cartStore'
-import { genusOf, toCartItem, usePromo } from './promo'
+import { genusOf, toCartItem, useOrderLevel, usePromo } from './promo'
 
 /**
  * «Разом дешевше» на сторінці рослини: вона й ще дві того самого роду зі знижкою, одна кнопка.
@@ -26,7 +25,7 @@ export function BundleOffer({ product }: { product: Product }) {
   const lang = useLang()
   const markName = useMarkName()
   const { bundlePercent } = usePromo()
-  const { level } = useMyLevel()
+  const { level } = useOrderLevel()
   const { data } = useAllProducts()
   const favorites = useFavorites((s) => s.ids)
   const items = useCart((s) => s.items)

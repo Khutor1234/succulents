@@ -8,6 +8,7 @@ import { formatPrice, pick } from '../../lib/format'
 import type { OrderItem, Product } from '../../lib/types'
 import { cartPhoto, KIND_ICONS, KIND_NOTE, kindsOf, useMarkName } from '../../shared/kinds'
 import { ProductImage } from '../../shared/ui'
+import { PromoMark } from './PromoMark'
 
 interface ProductRef {
   slug?: string
@@ -79,7 +80,7 @@ export function OrderItems({ items }: { items: OrderItem[] }) {
                 {item.originalPrice === undefined && item.promo && item.basePrice !== undefined && item.basePrice > item.price && (
                   <span className="ml-1.5">
                     <s>{formatPrice(item.basePrice, lang)}</s>{' '}
-                    <span className="font-bold text-sunset-600">{t(`promo.mark.${item.promo}`, { percent: Math.round((1 - item.price / item.basePrice) * 100) })}</span>
+                    <PromoMark promo={item.promo} percent={Math.round((1 - item.price / item.basePrice) * 100)} />
                   </span>
                 )}
                 {item.originalPrice !== undefined && item.originalPrice !== item.price && (

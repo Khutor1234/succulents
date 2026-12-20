@@ -7,39 +7,19 @@ import {
   query,
   where,
 } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router";
 import { CustomersSkeleton, StatsSkeleton, VisitsSkeleton } from "../../shared/Skeleton";
-import { db, functions } from "../../firebase/config";
+import { db } from "../../firebase/config";
 import { useLang } from "../../i18n";
 import { formatPrice } from "../../lib/format";
 import { kyivDay } from "../../lib/visits";
 import { Select } from "../../shared/ui";
 import { CUSTOMER_TABS as TABS } from "./adminTabs";
+import { LevelTag, useCustomerLevels } from "./customerLevels";
+import { listCustomers, type CustomerRow } from "./customersApi";
 import { ReviewsTab } from "./ReviewsTab";
-
-interface CustomerRow {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
-  provider: "google" | "password" | "other";
-  emailVerified: boolean;
-  isSeller: boolean;
-  createdAt: string | null;
-  lastSignInAt: string | null;
-  balance: number;
-  ordersCount: number;
-  spent: number;
-  fullName: string | null;
-  phone: string | null;
-}
-
-const listCustomers = httpsCallable<void, { customers: CustomerRow[] }>(
-  functions,
-  "listCustomers",
-);
 
 const SORTS = ["balance", "new", "orders", "spent"] as const;
 type Sort = (typeof SORTS)[number];
@@ -128,6 +108,7 @@ export function CustomersPage() {
         ),
     )
     .sort(COMPARE[sort]);
+  const { of: levelOf } = useCustomerLevels();
   const visitors = useVisitors(tab === "visits");
   const fetching = tab === "visits" ? visitors.isFetching : isFetching;
   const totalBonuses = (data ?? []).reduce(
@@ -280,8 +261,9 @@ export function CustomersPage() {
                   className="grid gap-3 rounded-3xl border-2 border-sand-200 bg-sand-50 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                 >
                   <div className="min-w-0">
-                    <p className="font-bold">
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-bold">
                       {c.fullName || c.displayName || "—"}
+                      {!c.isSeller && <LevelTag level={levelOf(c.uid)} />}
                     </p>
                     <p className="truncate text-sm text-sand-700">{c.email}</p>
                     <div className="mt-1.5 flex flex-wrap gap-1">
@@ -444,7 +426,7 @@ function Stat({
       >
         {label}
       </p>
-      <p className="mt-1 font-display text-xl font-extrabold whitespace-nowrap sm:text-3xl">
+      <p className="mt-1 font-display text-base font-extrabold whitespace-nowrap min-[360px]:text-xl sm:text-3xl">
         {value}
       </p>
     </div>

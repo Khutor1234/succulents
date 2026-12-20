@@ -15,6 +15,7 @@ import {
   UserPlus,
   Wallet,
   Leaf,
+  Medal,
   GitFork,
 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -28,13 +29,13 @@ import type { Order } from '../../lib/types'
 import { ProductImage } from '../../shared/ui'
 import { ANALYTICS_TABS as TABS } from './adminTabs'
 import { useAllProducts, useOrders } from './api'
-import { Bar, Card, Fact, RankList, Tile } from './analyticsUi'
+import { Bar, Card, Fact, PeriodSwitch, type Period, RankList, Tile } from './analyticsUi'
+import { LevelTag, useCustomerLevels } from './customerLevels'
+import { LevelAnalytics } from './LevelAnalytics'
 import { PedigreesPage } from './PedigreesPage'
 import { PlantAnalytics } from './PlantAnalytics'
 import { useTab } from './TabBar'
 
-const PERIODS = [7, 30, 90, 0] as const // 0 — увесь час
-type Period = (typeof PERIODS)[number]
 const DAY = 86_400_000
 
 /** Чи враховувати замовлення у виручці: скасовані — ні. */
@@ -79,6 +80,7 @@ function SalesAnalytics() {
   const lang = useLang()
   const { data: orders, isLoading, isError } = useOrders()
   const { data: products } = useAllProducts(true)
+  const { of: levelOf } = useCustomerLevels()
   const [period, setPeriod] = useState<Period>(30)
   // «Зараз» фіксуємо при відкритті сторінки — щоб підрахунки не змінювались від перемальовування.
   const [now] = useState(() => new Date())
@@ -158,7 +160,7 @@ function SalesAnalytics() {
         bestWeekday: topBy(weekday, 1)[0],
         peakHour: topBy(hours, 1)[0],
         biggest,
-        topBuyer: topBuyer ? { name: buyerName.get(topBuyer[0]) ?? '', revenue: topBuyer[1], orders: buyerOrders.get(topBuyer[0]) ?? 0 } : null,
+        topBuyer: topBuyer ? { id: topBuyer[0], name: buyerName.get(topBuyer[0]) ?? '', revenue: topBuyer[1], orders: buyerOrders.get(topBuyer[0]) ?? 0 } : null,
         repeatShare: buyerOrders.size ? Math.round((repeatBuyers / buyerOrders.size) * 100) : 0,
         registeredShare: valid.length ? Math.round((registered / valid.length) * 100) : 0,
         topTag: topBy(tagUnits, 1)[0],
@@ -169,26 +171,7 @@ function SalesAnalytics() {
   }, [orders, products, period, now])
 
   // Перемикач періоду — одразу, лоадер лише на місці графіків
-  const periods = (
-    <div className="flex flex-wrap items-end justify-end gap-3">
-      {/* Період — один рядок перемикачів над усіма графіками */}
-      <div className="flex rounded-2xl bg-sand-200 p-1" role="radiogroup" aria-label={t('analytics.period')}>
-        {PERIODS.map((p) => (
-          <button
-            key={p}
-            role="radio"
-            aria-checked={period === p}
-            onClick={() => setPeriod(p)}
-            className={`min-h-10 rounded-xl px-1 text-[13px] font-bold whitespace-nowrap transition-colors min-[360px]:px-2.5 min-[360px]:text-sm sm:px-4 ${
-              period === p ? 'bg-sand-50 text-ink shadow-sm' : 'text-sand-700 hover:text-ink'
-            }`}
-          >
-            {p ? t('analytics.days', { count: p }) : t('analytics.allTime')}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
+  const periods = <PeriodSwitch value={period} onChange={setPeriod} />
   if (isLoading)
     return (
       <div className="space-y-6">
@@ -199,6 +182,7 @@ function SalesAnalytics() {
   if (isError || !stats) return <p className="text-red-700">{t('errors.loading')}</p>
 
   const { facts } = stats
+  const topBuyerLevel = facts.topBuyer && levelOf(facts.topBuyer.id)
   const weekdayName = (d: number) => new Date(2024, 0, 7 + d).toLocaleDateString('uk-UA', { weekday: 'long' })
 
   return (
@@ -290,6 +274,7 @@ function SalesAnalytics() {
               {facts.topBuyer && (
                 <Fact icon={Crown} title={t('analytics.factTopBuyer', { name: facts.topBuyer.name })}>
                   {t('analytics.factTopBuyerText', { count: facts.topBuyer.orders, amount: formatPrice(facts.topBuyer.revenue, lang) })}
+                  {facts.topBuyer.id.includes('@') ? null : <LevelTag level={topBuyerLevel} className="mt-1 !flex" />}
                 </Fact>
               )}
               <Fact icon={Repeat} title={t('analytics.factRepeat', { percent: facts.repeatShare })}>
@@ -406,13 +391,13 @@ function RevenueChart({ buckets, weekly }: { buckets: Bucket[]; weekly: boolean 
 type Tab = (typeof TABS)[number]
 
 /**
- * Аналітика: вкладки — продажі (замовлення), рослини (що є в асортименті) і «Родоводи» (PedigreesPage.tsx).
- * Вкладка — в адресі (?tab=plants, ?tab=pedigrees; вкладка всередині «Родоводів» — ?view=).
+ * Аналітика: вкладки — продажі (замовлення), рівні й знижки (LevelAnalytics.tsx), рослини (що є в асортименті) і «Родоводи» (PedigreesPage.tsx).
+ * Вкладка — в адресі (?tab=levels, ?tab=plants, ?tab=pedigrees; вкладка всередині «Родоводів» — ?view=).
  */
 export function AnalyticsPage() {
   const { t } = useTranslation()
   const [tab, setTab] = useTab<Tab>(TABS)
-  const TAB_ICONS = { sales: Receipt, plants: Leaf, pedigrees: GitFork }
+  const TAB_ICONS = { sales: Receipt, levels: Medal, plants: Leaf, pedigrees: GitFork }
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
@@ -426,18 +411,18 @@ export function AnalyticsPage() {
                 role="tab"
                 aria-selected={tab === id}
                 onClick={() => setTab(id)}
-                className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-bold transition-colors sm:flex-none sm:px-4 ${
+                className={`inline-flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-1 text-[13px] font-bold transition-colors min-[360px]:px-2 min-[360px]:text-sm sm:flex-none sm:px-4 ${
                   tab === id ? 'bg-brand-600 text-sand-50 shadow-sm' : 'text-sand-700 hover:text-ink'
                 }`}
               >
-                <Icon size={16} strokeWidth={2.25} aria-hidden />
+                <Icon size={16} strokeWidth={2.25} className="max-sm:hidden" aria-hidden />
                 {t(`analytics.tabs.${id}`)}
               </button>
             )
           })}
         </div>
       </div>
-      {tab === 'sales' ? <SalesAnalytics /> : tab === 'plants' ? <PlantAnalytics /> : <PedigreesPage />}
+      {tab === 'sales' ? <SalesAnalytics /> : tab === 'levels' ? <LevelAnalytics /> : tab === 'plants' ? <PlantAnalytics /> : <PedigreesPage />}
     </div>
   )
 }

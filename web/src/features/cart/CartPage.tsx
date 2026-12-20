@@ -7,12 +7,12 @@ import { Link } from 'react-router'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
 import { PageTitle, ProductImage } from '../../shared/ui'
-import { useMyLevel } from '../account/level'
 import { LevelBadge } from '../account/LevelBadge'
+import { PromoMark } from '../orders/PromoMark'
 import { CartChanges } from './CartChanges'
 import { itemKinds, useCart } from './cartStore'
 import { CartOffers, FreeShipping } from './Offers'
-import { useCartPricing, usePromo } from './promo'
+import { useCartPricing, useOrderLevel, usePromo } from './promo'
 import { useCartSync } from './useCartSync'
 
 export function CartPage() {
@@ -23,6 +23,7 @@ export function CartPage() {
   const { total, saved, bonusOf, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
+  const { at } = useOrderLevel()
   const belowMin = total < usePromo().minOrder
 
   if (items.length === 0) {
@@ -69,7 +70,7 @@ export function CartPage() {
                   <p className="mt-0.5 text-sm text-sand-700">
                     {promo && <s className="mr-1.5">{formatPrice(item.price, lang)}</s>}
                     {t('cart.perItem', { price: formatPrice(price, lang) })}
-                    {promo && <span className="ml-1.5 font-bold text-sunset-600">{t(`promo.mark.${promo}`, { percent })}</span>}
+                    {promo && <PromoMark promo={promo} percent={percent} level={at} />}
                   </p>
                   {/* З набору прибрали рослину — знижка більше не діє, пояснюємо чому */}
                   {item.bundle && promo !== 'bundle' && <p className="text-xs text-sand-700">{t('promo.bundleBroken')}</p>}
@@ -188,23 +189,29 @@ function MinOrderProgress({ subtotal }: { subtotal: number }) {
   )
 }
 
-/** Рядок про рівень покупця: який є, скільки до наступного (докладно — у кабінеті); гостю — що рівні існують */
+/** Рядок про рівень покупця разом із цим кошиком: який є (чи якого щойно досягли), скільки до наступного (докладно — у кабінеті); гостю — що рівні існують */
 function LevelLine() {
   const { t } = useTranslation()
   const lang = useLang()
   const guest = useWho() === 'guest'
-  const { spent, levels, level, at, name, next } = useMyLevel()
+  const { levels, level, at, name, reached, guestLevel, next, left, part } = useOrderLevel()
   if (!levels.length) return null
   return (
-    <Link to={guest ? '/login?mode=signup' : '/account'} className="mt-3 flex items-center gap-3 text-sm text-sand-100 underline-offset-2 hover:underline">
+    <Link to={guest ? '/login?mode=signup' : '/account'} className={`metal-${at} group mt-3 flex items-center gap-3 rounded-2xl bg-brand-700 px-3 py-2.5 text-sm text-sand-100 ${guest ? '' : 'border border-(--metal-line)'}`}>
       {!guest && <LevelBadge i={at} className="h-10 w-10" />}
-      <span>
+      <span className="min-w-0 flex-1 underline-offset-2 group-hover:underline">
       {guest ? (
-        t('level.guest', { percent: Math.max(...levels.map((l) => l.percent)) })
+        guestLevel ? t('level.guestReached', { percent: guestLevel.percent }) : t('level.guest', { percent: Math.max(...levels.map((l) => l.percent)) })
       ) : (
         <>
-          <strong className="block text-sand-50">{level ? t('level.mine', { name, percent: level.percent }) : t('level.mineStart', { name })}</strong>
-          {next && t('level.left', { amount: formatPrice(next.from - spent, lang), name: next.name, percent: next.percent })}
+          <strong className="block text-sand-50">{level ? t(reached ? 'level.reached' : 'level.mine', { name, percent: level.percent }) : t('level.mineStart', { name })}</strong>
+          {next && t('level.left', { amount: formatPrice(left, lang), name: next.name, percent: next.percent })}
+          {/* Шлях до наступного рівня — лінією в колір теперішнього */}
+          {next && (
+            <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-sand-50/20" aria-hidden>
+              <span className="metal-line block h-full rounded-full" style={{ width: `${part}%` }} />
+            </span>
+          )}
         </>
       )}
       </span>

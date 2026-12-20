@@ -6,7 +6,7 @@
 export const ORDER_TABS = ['orders', 'chats'] as const
 export const PRODUCT_TABS = ['list', 'lists', 'disabled', 'categories'] as const
 export const CUSTOMER_TABS = ['customers', 'visits', 'reviews'] as const
-export const ANALYTICS_TABS = ['sales', 'plants', 'pedigrees'] as const
+export const ANALYTICS_TABS = ['sales', 'levels', 'plants', 'pedigrees'] as const
 export const TOOL_TABS = ['claude', 'fixes', 'import', 'deleted', 'settings'] as const
 
 /** Кнопки розділу на огляді: адреса й назва кожної вкладки */

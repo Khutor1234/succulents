@@ -6,6 +6,7 @@ import { MessagesSkeleton, ChatsSkeleton } from '../../shared/Skeleton'
 import type { Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { markChatRead, orderChat, useChatMessages, useChatOrders, useChats, type ChatMessage, type ChatSummary } from './chats'
+import { LevelTag, useCustomerLevels } from './customerLevels'
 import { uploadOrderPhoto } from './imageUpload'
 import { TtnField } from './OrderTelegram'
 
@@ -64,6 +65,7 @@ export function ChatsPage() {
 
 function ChatList({ chats, activeId, onSelect }: { chats: ChatSummary[]; activeId: string | null; onSelect: (id: string) => void }) {
   const { t } = useTranslation()
+  const { ofChat } = useCustomerLevels()
   if (!chats.length) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-sand-300 px-6 py-12 text-center text-sand-700 md:col-span-2">
@@ -87,7 +89,8 @@ function ChatList({ chats, activeId, onSelect }: { chats: ChatSummary[]; activeI
             >
               <Avatar name={c.name} />
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2">
+                <span className="flex items-center gap-2">
+                  <LevelTag level={ofChat(c.id)} coin />
                   <span className={`truncate ${unread ? 'font-extrabold' : 'font-bold'}`}>{c.name}</span>
                   <span className="ml-auto shrink-0 text-xs text-sand-700">{shortTime(c.lastAt?.toDate())}</span>
                 </span>
@@ -134,6 +137,7 @@ function shortTime(d: Date | undefined) {
 
 function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: string | null; onBack: () => void }) {
   const { t } = useTranslation()
+  const { ofChat } = useCustomerLevels()
   const orders = useChatOrders(chat.id)
   const messages = useChatMessages(chat.id, orders)
   const name = chat.name || orders[0]?.delivery.fullName || ''
@@ -187,7 +191,10 @@ function Conversation({ chat, about, onBack }: { chat: ChatSummary; about: strin
         </button>
         <Avatar name={name} />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-bold">{name}</p>
+          <p className="flex items-center gap-2.5">
+            <span className="truncate font-bold">{name}</span>
+            <LevelTag level={ofChat(chat.id)} />
+          </p>
           <a href={`tel:${phone}`} className="inline-flex items-center gap-1 text-xs font-bold text-brand-600">
             <Phone size={12} strokeWidth={2.5} aria-hidden />
             {phone}

@@ -4,7 +4,7 @@ import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus, bonusAccountRef } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { levelOf, orderBonus, parsePromo, promoPrices } from './promo.js'
+import { levelOf, orderBonus, orderValue, parsePromo, promoPrices } from './promo.js'
 import { spentByUser } from './levels.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -84,8 +84,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     const bonusSnap = useBonuses && uid ? await tx.get(bonusAccountRef(db, uid)) : null
     // Акаунт уже підписаний на Telegram-бота — нове замовлення прив'язується саме
     const linkSnap = uid ? await tx.get(db.collection('telegramLinks').doc(uid)) : null
-    // Рівень — за виконаними замовленнями; гість рівня не має
-    const level = uid ? levelOf(await spentByUser(tx, db, uid), promo) : undefined
+    const spent = uid ? await spentByUser(tx, db, uid) : 0
     const linkedChat = linkSnap?.data()?.chatId as number | undefined
 
     // Товари зі схованих в адмінці категорій замовити не можна.
@@ -115,6 +114,9 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       const kinds = itemKinds(product.tags)
       return { productId: snap.id, name: product.name, price: product.price, qty, ...(image ? { image } : {}), ...(kinds.length ? { kinds } : {}) }
     })
+
+    // Рівень — виконані замовлення разом із цим (за повною ціною): досягли суми — знижка вже тут. Гість рівня не має
+    const level = uid ? levelOf(spent + orderValue({ items }), promo) : undefined
 
     // Знижки: набір — лише 3 рослини справді одного роду
     const genusByBundle = new Map<string, Set<string>>()

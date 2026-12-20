@@ -31,6 +31,7 @@ import { OrderItems } from '../orders/OrderItems'
 import { OrderTotals } from '../orders/OrderTotals'
 import { ORDER_TABS } from './adminTabs'
 import { useDeleteOrder, useOrders, useUpdateOrder } from './api'
+import { LevelTag, useCustomerLevels } from './customerLevels'
 import { OrderItemsEditor } from './OrderItemsEditor'
 import { ChatsPage } from './ChatsPage'
 import { useChats } from './chats'
@@ -93,6 +94,7 @@ function OrdersList() {
     requestAnimationFrame(() => document.getElementById(`order-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
   }, [params, orders])
 
+  const { of: levelOf } = useCustomerLevels()
   const visible = orders?.filter((o) => filter === 'all' || o.status === filter) ?? []
   const countBy = (s: OrderStatus) => orders?.filter((o) => o.status === s).length ?? 0
 
@@ -141,6 +143,7 @@ function OrdersList() {
           <OrderRow
             key={order.id}
             order={order}
+            level={levelOf(order.userId)}
             open={openId === order.id}
             onToggle={() => setOpenId(openId === order.id ? null : order.id)}
             // Змінили статус — переходимо на вкладку цього статусу, замовлення лишається розгорнутим
@@ -168,11 +171,14 @@ function StatusBadge({ status }: { status: OrderStatus }) {
 
 function OrderRow({
   order,
+  level,
   open,
   onToggle,
   onStatusChanged,
 }: {
   order: Order
+  /** Теперішній рівень покупця (гість — null) */
+  level: ReturnType<ReturnType<typeof useCustomerLevels>['of']>
   open: boolean
   onToggle: () => void
   onStatusChanged: (status: OrderStatus) => void
@@ -246,6 +252,7 @@ function OrderRow({
           <p className="flex items-center gap-1.5 font-bold">
             <User size={15} strokeWidth={2.25} className="shrink-0 text-sand-700" aria-hidden />
             <span className="truncate">{d.fullName}</span>
+            <LevelTag level={level} className="ml-1.5" />
             {!order.userId && <span className="shrink-0 font-normal text-sand-700">· {t('admin.order.guest')}</span>}
           </p>
           <p className="flex items-center gap-1.5 text-sand-700">
@@ -363,7 +370,10 @@ function OrderRow({
                 <Truck size={18} strokeWidth={2.25} aria-hidden />
                 {t('admin.order.delivery')}
               </h3>
-              <ContactLine icon={User}>{d.fullName}</ContactLine>
+              <ContactLine icon={User}>
+                {d.fullName}
+                {order.level && <span className="block text-sand-700">{t('admin.order.level', { name: order.level.name, percent: order.level.percent })}</span>}
+              </ContactLine>
               <ContactLine icon={Phone}>
                 <a href={`tel:${d.phone}`} className="font-bold text-brand-600 hover:underline" aria-label={`${t('admin.order.call')}: ${d.phone}`}>
                   {d.phone}

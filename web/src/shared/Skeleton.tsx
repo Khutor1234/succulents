@@ -368,6 +368,26 @@ function RankBones({ rows }: { rows: number }) {
 }
 
 /** Аналітика продажів: цифри, графік, найпопулярніші товари, роди й міста */
+export function LevelAnalyticsSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className="space-y-6">
+      <TilesSkeleton count={5} className="grid-cols-2 gap-3 lg:grid-cols-5 max-lg:[&>*:first-child]:col-span-2" />
+      <Skeleton>
+        <ChartCard>
+          <div className="space-y-3">
+            {times(rows).map((i) => (
+              <div key={i} className="flex items-center gap-3">
+                <Bone className="h-10 w-10 shrink-0 rounded-full" />
+                <Bone className="h-10 flex-1 rounded-xl max-sm:h-21" />
+              </div>
+            ))}
+          </div>
+        </ChartCard>
+      </Skeleton>
+    </div>
+  )
+}
+
 export function AnalyticsSkeleton() {
   return (
     <div className="space-y-6">

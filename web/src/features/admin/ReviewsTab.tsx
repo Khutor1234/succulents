@@ -7,6 +7,7 @@ import { Link } from 'react-router'
 import { RowsSkeleton } from '../../shared/Skeleton'
 import { db } from '../../firebase/config'
 import { Attachment } from './ChatsPage'
+import { LevelTag, useCustomerLevels } from './customerLevels'
 import { chatHref, type ChatMessage } from './chats'
 
 /** Відгук покупця з Telegram (бот просить після «Виконане»; functions/src/telegramBot.ts) — reviews/{orderId} */
@@ -41,6 +42,7 @@ function useReviews() {
 export function ReviewsTab() {
   const { t } = useTranslation()
   const reviews = useReviews()
+  const { ofChat } = useCustomerLevels()
   const count = useRemembered('reviews', reviews?.length)
   const [failed, setFailed] = useState(false)
   // Список оновиться сам (onSnapshot). Сам текст покупця лишається в листуванні («Чати»)
@@ -66,6 +68,7 @@ export function ReviewsTab() {
               <span className="opacity-25">{'⭐'.repeat(5 - r.rating)}</span>
             </span>
             <span className="font-bold">{r.name}</span>
+            <LevelTag level={ofChat(r.chatId)} />
             <Link to={`/admin/orders?order=${r.orderId}`} className="text-sm font-bold text-brand-600 underline">
               {r.orderNumber}
             </Link>
