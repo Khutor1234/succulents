@@ -146,13 +146,13 @@ export function Layout() {
             <LayoutGrid {...ICON} />
             <span>{t('nav.catalog')}</span>
           </Link>
-          {/* Гра «Теплиця» — вгорі для всіх, і на телефоні (прохання власниці 20.12.2026); на найвужчому екрані — лише значок */}
-          <Link to="/game" aria-label={t('game.title')} title={t('game.title')} className={NAV_BTN + ' ml-auto inline-flex bg-brand-100 text-sm font-bold text-brand-700 hover:brightness-95 md:-ml-2 lg:-ml-5'}>
+          {/* Гра «Теплиця» — вгорі, і на телефоні; поки лише продавцю (прохання власниці 20.12.2026); на найвужчому екрані — лише значок */}
+          {who === 'seller' && <Link to="/game" aria-label={t('game.title')} title={t('game.title')} className={NAV_BTN + ' ml-auto inline-flex bg-brand-100 text-sm font-bold text-brand-700 hover:brightness-95 md:-ml-2 lg:-ml-5'}>
             <Gamepad2 {...ICON} />
             <span className="max-[374px]:hidden">{t('game.short')}</span>
-          </Link>
+          </Link>}
           {/* На телефоні в шапці — лише гра, пошук і тема; решта — в одному нижньому меню (прохання власниці 20.12.2026). На комп’ютері — усі кнопки в шапці. */}
-          <div className="flex items-center gap-1.5 text-sm max-[374px]:gap-0 sm:gap-2 md:ml-auto">
+          <div className={'flex items-center gap-1.5 text-sm max-[374px]:gap-0 sm:gap-2 md:ml-auto' + (who === 'seller' ? '' : ' ml-auto')}>
             <Link to={searchHref()} onClick={openSearchKeyboard} aria-label={t('search.open')} title={t('search.open')} className={NAV_BTN + ' inline-flex hover:bg-sand-200'}>
               <Search {...ICON} />
             </Link>

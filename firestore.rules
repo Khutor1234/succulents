@@ -233,7 +233,8 @@ service cloud.firestore {
     // Монети в ній несправжні й з бонусами магазину не пов'язані.
     match /games/{uid} {
       allow read: if (isSignedIn() && request.auth.uid == uid) || isSeller();
-      allow create, update: if isSignedIn() && request.auth.uid == uid
+      // Поки гра лише для продавця (прохання власниці 20.12.2026)
+      allow create, update: if isSeller() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['data', 'day', 'level', 'plants', 'updatedAt'])
         && request.resource.data.data is string && request.resource.data.data.size() <= 400000
         && request.resource.data.day is int && request.resource.data.level is int && request.resource.data.plants is int
@@ -245,7 +246,7 @@ service cloud.firestore {
     // «Прибрати з рейтингу» (blocked) ставить продавець — гравець цього не змінить.
     match /gameRanking/{uid} {
       allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && request.auth.uid == uid
+      allow create, update: if isSeller() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['nick', 'score', 'level', 'album', 'bred', 'seller', 'blocked', 'updatedAt'])
         && request.resource.data.nick is string && request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 20
         && request.resource.data.score is int && request.resource.data.score >= 0

@@ -1,7 +1,7 @@
 import type React from 'react'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { AdminRoute } from '../features/admin/AdminRoute'
-import { RequireSignIn } from '../features/auth/RequireRole'
+import { RequireRole, RequireSignIn } from '../features/auth/RequireRole'
 import { CartPage } from '../features/cart/CartPage'
 import { CategoryPage, HomePage, ProductPage } from '../features/catalog/pages'
 import { PageSkeleton } from '../shared/PageSkeleton'
@@ -92,15 +92,15 @@ export const router = createBrowserRouter([
       },
       { path: 'collections', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionsPage }))) },
       { path: 'collections/:uid', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionPage }))) },
-      // Гра «Теплиця» — окремим шматком, лише для тих, хто увійшов
+      // Гра «Теплиця» — окремим шматком; поки лише для продавця (прохання власниці 20.12.2026)
       {
         path: 'game',
         HydrateFallback: PageSkeleton, lazy: lazyPage(() =>
           import('../features/game/GamePage').then(({ GamePage }) => ({
             default: () => (
-              <RequireSignIn>
+              <RequireRole role="seller">
                 <GamePage />
-              </RequireSignIn>
+              </RequireRole>
             ),
           })),
         ),

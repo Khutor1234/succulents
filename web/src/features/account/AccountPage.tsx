@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useShopTexts } from '../cart/promo'
+import { useIsSeller } from '../auth/authStore'
 import { ICON } from '../../shared/icon'
 import { LogoutButton } from '../../app/LogoutButton'
 import { useRemembered } from '../../app/remember'
@@ -100,6 +101,8 @@ export function AccountPage() {
   const orders = useMyOrders()
   const orderCount = useRemembered('myOrders', orders.data?.length)
   const favorites = useFavorites((s) => s.ids.length)
+  // Гра поки лише для продавця
+  const seller = useIsSeller()
   const plants = useRemembered('myPlants', useMyPlantCount().data)
   // Що зараз із замовленням — видно одразу, без переходу
   const active = orders.data?.find((o) => o.status !== 'done' && o.status !== 'cancelled')
@@ -129,7 +132,7 @@ export function AccountPage() {
           title={t('collection.mine')}
           hint={plants === undefined ? '\u00a0' : plants ? t('collection.count', { count: plants }) : t('collection.tileEmpty')}
         />
-        <Tile to="/game" icon={<Gamepad2 {...ICON} />} title={t('game.title')} hint={t('game.hint')} />
+        {seller && <Tile to="/game" icon={<Gamepad2 {...ICON} />} title={t('game.title')} hint={t('game.hint')} />}
       </nav>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

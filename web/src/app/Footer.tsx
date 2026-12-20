@@ -1,6 +1,7 @@
 import { ArrowUpRight, ShoppingBag, Truck, Wallet } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { useIsSeller } from '../features/auth/authStore'
 import { Aloe, BloomingBarrel, BloomingCactus, Palm, SunMoon } from '../shared/desert'
 import { useShopTexts } from '../features/cart/promo'
 import { ICON } from '../shared/icon'
@@ -40,6 +41,8 @@ function Dunes() {
 export function Footer() {
   const { t } = useTranslation()
   const { footerMin } = useShopTexts()
+  // Гра поки лише для продавця
+  const seller = useIsSeller()
   const link = 'inline-flex min-h-11 min-w-11 items-center font-bold text-sand-50 underline-offset-4 hover:underline dark:text-ink'
   return (
     <footer>
@@ -80,7 +83,7 @@ export function Footer() {
               <Link to="/c/plants" className={link}>{t('nav.catalog')}</Link>
               <Link to="/blog" className={link}>{t('blog.title')}</Link>
               <Link to="/collections" className={link}>{t('collection.all')}</Link>
-              <Link to="/game" className={link}>{t('game.short')}</Link>
+              {seller && <Link to="/game" className={link}>{t('game.short')}</Link>}
               <span className="ml-auto">© {YEAR}</span>
             </div>
           </div>
