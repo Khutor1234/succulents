@@ -32,6 +32,7 @@ import { OrderTotals } from '../orders/OrderTotals'
 import { ORDER_TABS } from './adminTabs'
 import { useDeleteOrder, useOrders, useUpdateOrder } from './api'
 import { LevelTag, useCustomerLevels } from './customerLevels'
+import { OrderBenefit } from './OrderBenefit'
 import { OrderItemsEditor } from './OrderItemsEditor'
 import { ChatsPage } from './ChatsPage'
 import { useChats } from './chats'
@@ -365,6 +366,7 @@ function OrderRow({
               {!editing && <OrderTotals order={order} />}
             </section>
 
+            <div className="space-y-4">
             <section className="space-y-2.5 rounded-2xl border-2 border-sand-200 p-4">
               <h3 className="mb-1 flex items-center gap-2 font-display font-extrabold text-brand-600">
                 <Truck size={18} strokeWidth={2.25} aria-hidden />
@@ -372,7 +374,6 @@ function OrderRow({
               </h3>
               <ContactLine icon={User}>
                 {d.fullName}
-                {order.level && <span className="block text-sand-700">{t('admin.order.level', { name: order.level.name, percent: order.level.percent })}</span>}
               </ContactLine>
               <ContactLine icon={Phone}>
                 <a href={`tel:${d.phone}`} className="font-bold text-brand-600 hover:underline" aria-label={`${t('admin.order.call')}: ${d.phone}`}>
@@ -397,6 +398,8 @@ function OrderRow({
                 {order.payment.method === 'cod' ? t('checkout.cod') : t('checkout.cardTransfer')}
               </ContactLine>
             </section>
+            {!editing && <OrderBenefit order={order} />}
+            </div>
           </div>
         </div>
       )}

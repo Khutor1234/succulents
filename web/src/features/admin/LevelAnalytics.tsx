@@ -5,8 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { useRemembered } from '../../app/remember'
 import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
+import type { Order } from '../../lib/types'
 import { LevelAnalyticsSkeleton } from '../../shared/Skeleton'
 import { LevelBadge } from '../account/LevelBadge'
+import { BenefitForecast } from './BenefitForecast'
 import { Bar, Card, PeriodSwitch, type Period, Tile } from './analyticsUi'
 import { useOrders } from './api'
 import { listCustomers } from './customersApi'
@@ -17,7 +19,7 @@ const DAY = 86_400_000
 
 /**
  * «Аналітика» → «Рівні» (прохання власниці 20.12.2026): скільки віддано знижками (рівні, набори, бонуси, свої) за період
- * і скільки покупців на кожному рівні, що вони купили й скільки заощадили. Скасовані замовлення не рахуємо.
+ * і скільки покупців на кожному рівні, що вони купили й скільки заощадили; нижче — прогноз вигоди за «Налаштуваннями» (BenefitForecast). Скасовані замовлення не рахуємо.
  */
 export function LevelAnalytics() {
   const { t } = useTranslation()
@@ -38,8 +40,10 @@ export function LevelAnalytics() {
     const guests = empty()
     for (const uid of uids ?? []) rows[of(uid)?.at ?? 0].people++
     let paid = 0
+    const counted: Order[] = []
     for (const o of orders) {
       if (o.status === 'cancelled' || (period && (o.createdAt?.toMillis() ?? 0) < now - period * DAY)) continue
+      counted.push(o)
       const g = givenIn(o)
       for (const k of Object.keys(given) as (keyof Given)[]) given[k] += g[k]
       paid += o.total
@@ -49,7 +53,7 @@ export function LevelAnalytics() {
       row.given += sumGiven(g)
     }
     const total = sumGiven(given)
-    return { given, total, share: paid + total ? Math.round((total / (paid + total)) * 1000) / 10 : 0, rows, guests }
+    return { given, total, share: paid + total ? Math.round((total / (paid + total)) * 1000) / 10 : 0, rows, guests, counted }
   }, [orders, levels, uids, of, period, now])
 
   const money = (n: number) => formatPrice(n, lang)
@@ -122,6 +126,8 @@ export function LevelAnalytics() {
         </ul>
         <p className="mt-4 text-sm text-sand-700">{t('analytics.levels.hint')}</p>
       </Card>
+
+      <BenefitForecast orders={stats.counted} />
       {orders && orders.length >= 200 && <p className="text-xs text-sand-700">{t('analytics.limitNote')}</p>}
     </div>
   )

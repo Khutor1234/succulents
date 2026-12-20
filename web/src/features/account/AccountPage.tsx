@@ -35,16 +35,14 @@ export function BackToAccount() {
 
 /** Кнопка-плитка в кабінеті, що веде на окремий екран. */
 function Tile({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
-  // Кружечок іконки — у колір рівня; рівні вимкнено — зелений
+  // Іконка — як на монеті рівня: той самий метал і колір ліній (прохання власниці 20.12.2026); рівні вимкнено — зелена
   const { levels, at } = useMyLevel()
   return (
     <Link
       to={to}
       className="group flex items-center gap-4 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 transition-colors hover:border-brand-500 sm:px-5"
     >
-      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${levels.length ? LEVEL_PLANTS[at].soft : 'bg-brand-100'}`}>
-        <span className="text-brand-600">{icon}</span>
-      </span>
+      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${levels.length ? LEVEL_PLANTS[at].metal : 'bg-brand-100 text-brand-600'}`}>{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block font-display text-xl leading-snug font-extrabold text-brand-600">{title}</span>
         <span className="block text-sm text-sand-700">{hint}</span>

@@ -141,6 +141,8 @@ export interface Order {
   total: number
   /** Бонуси від сплаченого — нараховуються, коли замовлення «Виконане». */
   bonusEarned?: number
+  /** Спільна межа знижок і бонусів, %, що діяла під час замовлення (0 — без межі; старі замовлення — немає) */
+  maxBenefit?: number
   /** Рівень покупця на момент замовлення */
   level?: { name: string; percent: number }
   bonusCredited?: boolean

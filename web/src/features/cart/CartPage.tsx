@@ -20,7 +20,7 @@ export function CartPage() {
   const markName = useMarkName()
   const lang = useLang()
   const { items, setQty, remove } = useCart()
-  const { total, saved, bonusOf, priceOf } = useCartPricing()
+  const { total, saved, savedLevel, bonusOf, priceOf } = useCartPricing()
   // Звіряємо кошик із магазином: ціни, наявність, приховані товари
   useCartSync()
   const { at } = useOrderLevel()
@@ -76,7 +76,7 @@ export function CartPage() {
                   {item.bundle && promo !== 'bundle' && <p className="text-xs text-sand-700">{t('promo.bundleBroken')}</p>}
                 </div>
 
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <div className="flex items-center gap-1 rounded-xl border-2 border-sand-200 bg-sand-50 p-0.5" role="group" aria-label={t('cart.quantity')}>
                     {/* Мінус на одній штуці прибирає товар з кошика — тоді замість мінуса смітник */}
                     {item.qty > 1 ? (
@@ -105,7 +105,7 @@ export function CartPage() {
                       +
                     </button>
                   </div>
-                  <span className="font-display text-lg font-extrabold whitespace-nowrap text-sunset-600">
+                  <span className="ml-auto font-display text-lg font-extrabold whitespace-nowrap text-sunset-600">
                     {formatPrice(price * item.qty, lang)}
                   </span>
                 </div>
@@ -130,7 +130,7 @@ export function CartPage() {
             <p className="mt-5 flex items-baseline justify-between gap-4 text-lg">
               {t('cart.total')} <strong className="font-display text-3xl font-extrabold">{formatPrice(total, lang)}</strong>
             </p>
-            <Benefits earned={bonusOf(total)} saved={saved} />
+            <Benefits earned={bonusOf(total)} saved={saved - savedLevel} savedLevel={savedLevel} level={at} />
             <LevelLine />
             {belowMin ? (
               // Нижче мінімуму оформити не можна — кнопка неактивна, пояснення над нею
@@ -220,20 +220,25 @@ function LevelLine() {
 }
 
 /**
- * Поруч, під «Разом»: скільки заощаджено знижками і скільки повернеться бонусами (гостю — разом із бонусами за реєстрацію).
+ * Поруч, під «Разом»: скільки заощаджено рівнем (рамка — у його колір), наборами і скільки повернеться бонусами (гостю — разом із бонусами за реєстрацію).
  * «До» — бо якщо списати бонуси, відсоток рахується від суми, що лишилась до сплати. Нічого з цього немає — блоку немає.
  */
-function Benefits({ earned, saved }: { earned: number; saved: number }) {
+function Benefits({ earned, saved, savedLevel, level }: { earned: number; saved: number; savedLevel: number; level: number }) {
   const { t } = useTranslation()
   const lang = useLang()
   const guest = useWho() === 'guest'
   const { welcomeBonus } = usePromo()
   const bonuses = earned + (guest ? welcomeBonus : 0)
-  if (saved <= 0 && bonuses <= 0) return null
-  const tile = 'flex flex-1 flex-col rounded-2xl bg-brand-700 px-3 py-2.5 text-sm text-sand-100'
-  const value = 'font-display text-lg leading-snug font-extrabold text-sand-50'
+  if (saved <= 0 && savedLevel <= 0 && bonuses <= 0) return null
+  const tile = 'flex min-w-[calc(50%-4px)] flex-1 flex-col rounded-2xl bg-brand-700 px-3 py-2.5 text-sm text-sand-100'
+  const value = 'mt-auto font-display text-lg leading-snug font-extrabold text-sand-50'
   return (
-    <div className="mt-3 flex gap-2">
+    <div className="mt-3 flex flex-wrap gap-2">
+      {savedLevel > 0 && (
+        <p className={`metal-${level} border border-(--metal-line) ${tile}`}>
+          {t('cart.savedLevel')} <strong className={value}>{formatPrice(savedLevel, lang)}</strong>
+        </p>
+      )}
       {saved > 0 && (
         <p className={tile}>
           {t('cart.saved')} <strong className={value}>{formatPrice(saved, lang)}</strong>

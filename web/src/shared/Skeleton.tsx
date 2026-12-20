@@ -384,6 +384,21 @@ export function LevelAnalyticsSkeleton({ rows }: { rows: number }) {
           </div>
         </ChartCard>
       </Skeleton>
+      {/* Прогноз вигоди (BenefitForecast): з одного замовлення і шлях до рівнів */}
+      {[5, 3].map((n) => (
+        <Skeleton key={n}>
+          <ChartCard>
+            <div className="space-y-6">
+              {times(n).map((i) => (
+                <div key={i} className="flex items-center gap-3 max-lg:items-start">
+                  <Bone className="h-10 w-10 shrink-0 rounded-full" />
+                  <Bone className="h-32 flex-1 rounded-xl sm:h-22 lg:h-10" />
+                </div>
+              ))}
+            </div>
+          </ChartCard>
+        </Skeleton>
+      ))}
     </div>
   )
 }

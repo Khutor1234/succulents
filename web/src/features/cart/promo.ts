@@ -130,9 +130,11 @@ export function useCartPricing() {
     const total = items.reduce((sum, i) => sum + priceOf(i).price * i.qty, 0)
     // Скільки зекономлено всіма знижками разом (рівень і набори)
     const saved = items.reduce((sum, i) => sum + i.price * i.qty, 0) - total
+    // З них — знижкою рівня: у кошику окремою плашкою (прохання власниці 20.12.2026)
+    const savedLevel = items.reduce((sum, i) => (priceOf(i).promo === 'level' ? sum + (i.price - priceOf(i).price) * i.qty : sum), 0)
     /** Бонуси за цей кошик, якщо сплатити paid (після списання бонусів сума менша) */
     const bonusOf = (paid: number) => orderBonus({ full: total + saved, goods: total, paid }, promo)
-    return { total, saved, bonusOf, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
+    return { total, saved, savedLevel, bonusOf, priceOf, freeShipping: promo.freeShipFrom > 0 && total >= promo.freeShipFrom }
   }, [items, promo, levelPercent])
 }
 
