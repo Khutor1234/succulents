@@ -1,4 +1,4 @@
-import { BarChart3, ClipboardList, LayoutDashboard, LayoutGrid, Users, Wrench } from 'lucide-react'
+import { BarChart3, ClipboardList, LayoutDashboard, LayoutGrid, Settings, Users, Wrench } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, Outlet, useLocation } from 'react-router'
@@ -11,6 +11,7 @@ const TABS = [
   { to: '/admin/customers', label: 'admin.customers.title', Icon: Users },
   { to: '/admin/analytics', label: 'analytics.title', Icon: BarChart3 },
   { to: '/admin/tools', label: 'admin.home.tools', Icon: Wrench },
+  { to: '/admin/settings', label: 'admin.home.settings', Icon: Settings },
 ] as const
 
 const tab = ({ isActive }: { isActive: boolean }) =>
@@ -19,7 +20,7 @@ const tab = ({ isActive }: { isActive: boolean }) =>
   }`
 
 /**
- * Каркас адмінки. Комп'ютер: вкладки зліва (огляд, товари, покупці, аналітика, інструменти), «Замовлення» праворуч (у магазин — логотипом або кнопкою «Каталог» у шапці).
+ * Каркас адмінки. Комп'ютер: вкладки зліва (огляд, товари, покупці, аналітика, інструменти, налаштування), «Замовлення» праворуч (у магазин — логотипом або кнопкою «Каталог» у шапці).
  * Товари керуються й прямо в магазині (кнопки продавця на картках).
  * Телефон: верхніх вкладок немає — унизу «Замовлення» й «Адмінка» (app/BottomNav), решта розділів — з огляду /admin.
  */
@@ -33,7 +34,7 @@ export function AdminLayout() {
   return (
     <div>
       <nav className="mb-6 hidden flex-wrap items-center gap-3 md:flex">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {TABS.map(({ to, label, Icon }) => (
             <NavLink key={to} to={to} end={to === '/admin'} className={tab}>
               <Icon {...ICON} />

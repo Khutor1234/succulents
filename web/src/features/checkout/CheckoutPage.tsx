@@ -20,6 +20,7 @@ import { useAuth, useWho } from '../auth/authStore'
 import { CartChanges } from '../cart/CartChanges'
 import { itemKinds, useCart } from '../cart/cartStore'
 import { useCartPricing, usePromo, usePromoQuery, useShopTexts } from '../cart/promo'
+import { bonusLimit } from '../../lib/promo'
 import { useCartChanges, useCartSync } from '../cart/useCartSync'
 import { checkoutSchema, type CheckoutData, type CheckoutInput } from './schema'
 
@@ -82,7 +83,7 @@ export function CheckoutPage() {
   const signedIn = user ? !!user.email : who !== 'guest'
   const { balance } = useBonusBalance()
   const [applyBonuses, setApplyBonuses] = useState(true)
-  const [submitError, setSubmitError] = useState<'generic' | 'min' | 'changed' | null>(null)
+  const [submitError, setSubmitError] = useState<'generic' | 'min' | 'changed' | 'welcome' | null>(null)
   const [placed, setPlaced] = useState<CreateOrderResponse | null>(null)
   // Перед оформленням звіряємо кошик (ціни й наявність могли змінитися, поки людина вибирала)
   const { sync: syncCart } = useCartSync()
@@ -93,9 +94,10 @@ export function CheckoutPage() {
   const filledFromDevice = !!lastDelivery
 
   // Лише попередній розрахунок для показу — точну суму рахує сервер.
-  const bonusUsed = user && applyBonuses ? Math.min(balance, subtotal) : 0
-  const toPay = subtotal - bonusUsed
   const promo = usePromo()
+  const canSpend = Math.min(balance, bonusLimit(subtotal, promo))
+  const bonusUsed = user && applyBonuses ? canSpend : 0
+  const toPay = subtotal - bonusUsed
   const { isSuccess: promoKnown, isPlaceholderData: promoOld } = usePromoQuery()
   const texts = useShopTexts()
   const willEarn = bonusOf(toPay)
@@ -174,6 +176,11 @@ export function CheckoutPage() {
         void queryClient.invalidateQueries({ queryKey: ['settings', 'shop'] })
         return
       }
+      if (details?.reason === 'welcome-used') {
+        setSubmitError('welcome')
+        void queryClient.invalidateQueries({ queryKey: ['bonuses'] })
+        return
+      }
       // Товар розкупили, приховали чи змінили — це не збій: звіряємо кошик, пояснюємо, що змінилось.
       if (details?.productId) {
         track('checkout_cart_outdated', { productId: details.productId })
@@ -241,7 +248,9 @@ export function CheckoutPage() {
                 ? t('checkout.errorMinOrder', { amount: formatPrice(promo.minOrder, lang) })
                 : submitError === 'changed'
                   ? t('checkout.errorCartChanged')
-                  : t('checkout.error')}
+                  : submitError === 'welcome'
+                    ? t('checkout.errorWelcomeUsed')
+                    : t('checkout.error')}
             </p>
           )}
           <Button type="submit" variant="sand" disabled={isSubmitting} className="group/buy relative min-h-14 w-full overflow-hidden px-12 text-lg">
@@ -296,9 +305,12 @@ export function CheckoutPage() {
                 />
                 <span>
                   <span className="block font-bold text-sand-50">
-                    {t('bonus.useBalance', { amount: formatPrice(Math.min(balance, subtotal), lang) })}
+                    {t('bonus.useBalance', { amount: formatPrice(canSpend, lang) })}
                   </span>
-                  <span className="text-xs">{t('bonus.available', { amount: formatPrice(balance, lang) })}</span>
+                  <span className="text-xs">
+                    {t('bonus.available', { amount: formatPrice(balance, lang) })}
+                    {canSpend < balance && promo.maxBonusPay > 0 && `. ${t('bonus.payLimit', { percent: promo.maxBonusPay })}`}
+                  </span>
                 </span>
               </label>
             )}

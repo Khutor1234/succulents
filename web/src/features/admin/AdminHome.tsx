@@ -1,4 +1,4 @@
-import { BarChart3, ChevronRight, ClipboardList, LayoutGrid, Users, Wrench, type LucideIcon } from 'lucide-react'
+import { BarChart3, ChevronRight, ClipboardList, LayoutGrid, Settings, Users, Wrench, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { LogoutButton } from '../../app/LogoutButton'
@@ -16,11 +16,12 @@ const TONES = {
   lavender: { card: 'bg-lavender-100', icon: 'bg-lavender-700 text-sand-50', chip: 'bg-sand-50/70 text-lavender-700 hover:bg-sand-50', figure: 'text-lavender-700' },
   sand: { card: 'bg-sand-200', icon: 'bg-ink text-sand-50', chip: 'bg-sand-50/70 text-ink hover:bg-sand-50', figure: 'text-ink' },
   sunset: { card: 'bg-sunset-100', icon: 'bg-sunset-600 text-sand-50', chip: 'bg-sand-50/70 text-sunset-700 hover:bg-sand-50', figure: 'text-sunset-700' },
+  plain: { card: 'border-2 border-sand-200 bg-sand-50', icon: 'bg-sand-200 text-ink', chip: '', figure: 'text-ink' },
 } as const
 
 /**
  * Головна адмінки: зверху «Замовлення» (з них починається день) з кількістю нових і тих, що в роботі;
- * нижче чотири розділи — Товари, Аналітика, Покупці, Інструменти. У кожного — жива цифра (де вона є)
+ * нижче розділи — Товари, Аналітика, Покупці, Інструменти, Налаштування. У кожного — жива цифра (де вона є)
  * і кнопки ВСІХ його вкладок (adminTabs.ts), щоб одразу відкрити потрібне; нова вкладка з'являється тут сама.
  * Окремої плитки «Додати» немає (на прохання власниці) — кнопка «Додати» є в «Товарах».
  */
@@ -59,8 +60,8 @@ export function AdminHome() {
           </span>
           {/* Кнопки — під рядком про замовлення (прохання власниці 20.12.2026) */}
           <div className="relative z-10 mt-3 flex w-fit flex-wrap gap-1.5 sm:gap-2">
-            {tabLinks('/admin/orders', ORDER_TABS, (id) => t(id === 'chats' ? 'admin.chats.title' : 'admin.orders')).map((tab) => (
-              <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center rounded-full bg-sand-50/20 px-3 text-[13px] sm:px-3.5 sm:text-sm font-bold transition-colors hover:bg-sand-50/35">
+            {tabLinks('/admin/orders', ORDER_TABS, (id) => t(id === 'chats' ? 'admin.chats.title' : id === 'flow' ? 'flow.title' : 'admin.orders')).map((tab) => (
+              <Link key={tab.to} to={tab.to} className="inline-flex min-h-9 items-center whitespace-nowrap rounded-full bg-sand-50/20 px-3 text-[13px] sm:px-3.5 sm:text-sm font-bold transition-colors hover:bg-sand-50/35">
                 {tab.label}
                 {tab.to.endsWith('=chats') && unread > 0 && ` (${unread})`}
               </Link>
@@ -70,7 +71,7 @@ export function AdminHome() {
         <ChevronRight size={28} strokeWidth={2.4} className="relative shrink-0 transition-transform group-hover:translate-x-1" aria-hidden />
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Section
           to="/admin/products"
           tone="brand"
@@ -110,6 +111,8 @@ export function AdminHome() {
           text={t('admin.home.toolsText')}
           tabs={tabLinks('/admin/tools', TOOL_TABS, (id) => t(`admin.fixes.tabsShort.${id}`))}
         />
+        {/* Без вкладок — невисока картка на всю ширину */}
+        <Section to="/admin/settings" tone="plain" wide icon={Settings} title={t('admin.home.settings')} text={t('admin.home.settingsText')} />
       </div>
       <LogoutButton />
     </div>
@@ -129,6 +132,7 @@ function Section({
   note,
   text,
   tabs,
+  wide,
 }: {
   to: string
   tone: keyof typeof TONES
@@ -137,17 +141,18 @@ function Section({
   figure?: string
   note?: string
   text: string
-  tabs: { to: string; label: string }[]
+  tabs?: { to: string; label: string }[]
+  wide?: boolean
 }) {
   const c = TONES[tone]
   return (
-    <section className={`group relative flex flex-col gap-3 rounded-[1.75rem] p-4 transition-shadow hover:shadow-md sm:px-5 ${c.card}`}>
+    <section className={`group relative flex flex-col gap-3 rounded-[1.75rem] p-4 transition-shadow hover:shadow-md sm:px-5 ${wide ? 'sm:col-span-2' : ''} ${c.card}`}>
       <div className="flex items-start gap-3">
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${c.icon}`}>
           <Icon size={24} strokeWidth={2.2} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-2xl leading-tight font-extrabold text-ink">
+          <h2 className="font-display text-xl min-[360px]:text-2xl leading-tight font-extrabold text-ink">
             <Link to={to} className="after:absolute after:inset-0 after:rounded-[2rem]">
               {title}
             </Link>
@@ -164,13 +169,13 @@ function Section({
         <ChevronRight size={22} strokeWidth={2.4} className="mt-2 shrink-0 text-sand-700 transition-transform group-hover:translate-x-1" aria-hidden />
       </div>
       {/* Дрібніше — щоб п'ять кнопок «Інструментів» ставали в один рядок */}
-      <div className="relative mt-auto flex flex-wrap gap-1.5">
+      {tabs && <div className="relative mt-auto flex flex-wrap gap-1.5">
         {tabs.map((tab) => (
           <Link key={tab.to} to={tab.to} className={`inline-flex min-h-9 items-center rounded-full px-3 text-[13px] font-bold transition-colors ${c.chip}`}>
             {tab.label}
           </Link>
         ))}
-      </div>
+      </div>}
     </section>
   )
 }

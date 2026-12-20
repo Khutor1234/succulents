@@ -4,10 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { parsePromo, PROMO_DEFAULTS, type PromoSettings } from '../../lib/promo'
 import { ICON } from '../../shared/icon'
 import { LevelBadge } from '../account/LevelBadge'
-import { usePromoQuery, useSavePromo } from '../cart/promo'
+import { useAllProducts } from './api'
+import { bundlePlants, usePromoQuery, useSavePromo } from '../cart/promo'
 import { SETTINGS_CARD, SettingsField } from './SettingsField'
 
-/** Умови магазину: замовлення, бонуси, знижки, рівні покупців (settings/shop) — «Інструменти → Налаштування», під реквізитами */
+/** Умови магазину: замовлення, бонуси, знижки, рівні покупців (settings/shop) — розділ «Налаштування», під реквізитами */
 export function PromoEditor() {
   const { data, isPlaceholderData, isError } = usePromoQuery()
   const loading = (isPlaceholderData || !data) && !isError
@@ -23,11 +24,11 @@ export function PromoEditor() {
 const num = (s: string) => Number(s.replace(',', '.').replace(/\s/g, '')) || 0
 
 type Key = Exclude<keyof PromoSettings, 'levels' | 'startName'>
-/** Поля групами, по два в кожній — щоб картки стояли рівно; uah — сума в гривнях (у базі копійки) */
+/** Поля групами, по два-три в кожній — щоб картки стояли рівно; uah — сума в гривнях (у базі копійки) */
 const GROUPS: { id: string; fields: { key: Key; uah?: boolean }[] }[] = [
   { id: 'order', fields: [{ key: 'minOrder', uah: true }, { key: 'freeShipFrom', uah: true }] },
-  { id: 'bonus', fields: [{ key: 'bonusPercent' }, { key: 'welcomeBonus', uah: true }] },
-  { id: 'discounts', fields: [{ key: 'bundlePercent' }, { key: 'maxBenefit' }] },
+  { id: 'bonus', fields: [{ key: 'bonusPercent' }, { key: 'maxBonusPay' }, { key: 'welcomeBonus', uah: true }] },
+  { id: 'discounts', fields: [{ key: 'bundlePercent' }, { key: 'bundleShare' }, { key: 'maxBenefit' }] },
 ]
 const FIELDS = GROUPS.flatMap((g) => g.fields)
 
@@ -41,6 +42,7 @@ const toTexts = (s: PromoSettings): Texts => ({
 function Form({ saved }: { saved: PromoSettings }) {
   const { t } = useTranslation()
   const save = useSavePromo()
+  const { data: products } = useAllProducts()
   const [texts, setTexts] = useState(() => toTexts(saved))
   // Порожнє поле — лишаємо, як було (щоб випадково не вимкнути)
   const value = (key: string, old: number, uah?: boolean) => (texts[key].trim() ? num(texts[key]) * (uah ? 100 : 1) : old)
@@ -53,6 +55,8 @@ function Form({ saved }: { saved: PromoSettings }) {
   // Більша сума має давати більшу знижку — інакше покупець, піднявшись на рівень, втратить
   const on = next.levels.filter((l) => l.from > 0 && l.percent > 0)
   const mixed = on.some((l, i) => i > 0 && (l.from <= on[i - 1].from || l.percent < on[i - 1].percent))
+  // Скільки рослин справді матимуть набір: є не в кожного роду
+  const sets = products && bundlePlants(products.filter((p) => p.isActive && p.forSale !== false), next.bundleShare)
   const field = (key: string, label: string, unit?: string, hint?: ReactNode) => (
     <SettingsField
       label={label}
@@ -80,7 +84,7 @@ function Form({ saved }: { saved: PromoSettings }) {
               {t(`promoAdmin.groups.${g.id}`)}
             </p>
             {g.fields.map((f) => (
-              <div key={f.key}>{field(f.key, t(`promoAdmin.${f.key}`), f.uah ? t('promoAdmin.uah') : '%', t(`promoAdmin.${f.key}Hint`))}</div>
+              <div key={f.key}>{field(f.key, t(`promoAdmin.${f.key}`), f.uah ? t('promoAdmin.uah') : '%', f.key === 'bundleShare' && sets ? t('promoAdmin.bundleShareNow', { count: sets.ids.size, all: sets.plants }) : t(`promoAdmin.${f.key}Hint`))}</div>
             ))}
           </fieldset>
         ))}

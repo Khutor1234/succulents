@@ -41,7 +41,7 @@ export function useCustomerLevels() {
       const level = levelOf(known.spent[uid] ?? 0, promo)
       return { at: level ? levels.findIndex((l) => l.from === level.from) + 1 : 0, name: level?.name ?? promo.startName, percent: level?.percent ?? 0 }
     }
-    return { levels, startName: promo.startName, ready: !!known, of, ofChat: (chatId: string | number) => of(known?.chats[String(chatId)]) }
+    return { levels, startName: promo.startName, ready: !!known, of, spentOf: (uid: string) => known?.spent[uid] ?? 0, ofChat: (chatId: string | number) => of(known?.chats[String(chatId)]) }
   }, [known, promo])
 }
 

@@ -13,6 +13,8 @@ export interface Level {
 export interface PromoSettings {
   /** Знижка на набір із 3 рослин, %. 0 — вимкнено */
   bundlePercent: number
+  /** На скількох % рослин у наявності показувати набір (прохання власниці 20.12.2026). 100 — де лише можна зібрати */
+  bundleShare: number
   /** Від якої суми за товари доставка безкоштовна, копійки. 0 — вимкнено */
   freeShipFrom: number
   /** Мінімальна сума замовлення за товари (до знижки бонусами), копійки. 0 — без мінімуму */
@@ -23,6 +25,8 @@ export interface PromoSettings {
   welcomeBonus: number
   /** Знижки й бонуси з одного замовлення разом — не більше цього % від його повної ціни (без бонусів за реєстрацію). 0 — без межі */
   maxBenefit: number
+  /** Скільки % замовлення (товарів зі знижками) можна оплатити бонусами. 0 — без межі */
+  maxBonusPay: number
   /** Назва початкового рівня: у кожного покупця, поки не дійшов до першого; без знижки */
   startName: string
   /** Рівні покупців, завжди три. Сума або знижка 0 — рівень вимкнено */
@@ -32,11 +36,13 @@ type NumberKey = Exclude<keyof PromoSettings, 'levels' | 'startName'>
 
 export const PROMO_DEFAULTS: PromoSettings = {
   bundlePercent: 10,
+  bundleShare: 50,
   freeShipFrom: 0,
   minOrder: 500_00,
   bonusPercent: 10,
   welcomeBonus: 100_00,
   maxBenefit: 15,
+  maxBonusPay: 30,
   startName: 'Сукулятко',
   levels: [
     { name: 'Сукулюбчик', from: 10_000_00, percent: 5 },
@@ -58,7 +64,9 @@ export function parsePromo(data: Record<string, unknown> | undefined): PromoSett
   const most = maxBenefit || MAX_PERCENT
   return {
     maxBenefit,
+    maxBonusPay: num('maxBonusPay', 100),
     bundlePercent: num('bundlePercent', most),
+    bundleShare: num('bundleShare', 100),
     freeShipFrom: num('freeShipFrom', 100_000_000),
     // Запобіжники від зайвого нуля: мінімум — до 10 000 грн, вітальні бонуси — до 1000 грн
     minOrder: num('minOrder', 10_000_00),
@@ -83,6 +91,10 @@ export function orderBonus({ full, goods, paid }: { full: number; goods: number;
   if (!s.maxBenefit) return earned
   return Math.max(0, Math.min(earned, Math.floor((full * s.maxBenefit) / 100) - Math.max(0, full - goods)))
 }
+
+/** Скільки бонусів найбільше можна списати із замовлення на goods копійок (прохання власниці 20.12.2026: до 30%) */
+export const bonusLimit = (goods: number, s: Pick<PromoSettings, 'maxBonusPay'>): number =>
+  Math.max(0, s.maxBonusPay ? Math.floor((goods * s.maxBonusPay) / 100) : goods)
 
 /** Увімкнені рівні, від найменшої суми */
 export const activeLevels = (s: PromoSettings) => s.levels.filter((l) => l.from > 0 && l.percent > 0).sort((a, b) => a.from - b.from)
@@ -123,4 +135,44 @@ export function promoPrices(lines: PromoLine[], s: PromoSettings, levelPercent =
       return [l.productId, price < l.price ? { price, promo } : { price: l.price }]
     }),
   )
+}
+
+/** Позиція замовлення для перерахунку; genus — рід (набір — 3 рослини одного роду), custom — ціну вписав продавець, її не чіпаємо */
+export interface RepriceItem {
+  productId: string
+  price: number
+  basePrice?: number
+  qty: number
+  promo?: string
+  /** Куплена набором — навіть якщо знижка набору зараз не діє */
+  bundle?: boolean
+  genus: string
+  custom: boolean
+}
+
+/**
+ * Продавець прибрав чи додав рослини в замовленні — знижки перераховуються, ніби покупець замовив саме стільки
+ * (прохання власниці 20.12.2026): рівень — за новою сумою разом із попередніми покупками spent, набір — лише поки в ньому три рослини.
+ * spent: null — гість, рівня немає. was — відсоток рівня, що діяв досі. Змінилось лише те, для чого інша знижка.
+ */
+export function repriceOrder(items: RepriceItem[], spent: number | null, was: number, s: PromoSettings) {
+  const level = spent === null ? undefined : levelOf(spent + orderValue({ items }), s)
+  const percent = level?.percent ?? 0
+  // Набори, що лишились цілими: по три рослини одного роду
+  const keys = new Map<string, string>()
+  const bought = items.filter((i) => i.qty > 0 && (i.bundle || i.promo === 'bundle'))
+  for (const genus of new Set(bought.map((i) => i.genus))) {
+    const same = bought.filter((i) => i.genus === genus)
+    same.slice(0, Math.floor(same.length / BUNDLE_SIZE) * BUNDLE_SIZE).forEach((i, n) => keys.set(i.productId, `${genus}:${Math.floor(n / BUNDLE_SIZE)}`))
+  }
+  const auto = promoPrices(items.map((i) => ({ productId: i.productId, price: i.basePrice ?? i.price, bundle: keys.get(i.productId) })), s, percent)
+  const prices = new Map<string, { price: number; basePrice?: number; promo?: 'level' | 'bundle' | 'upsell' }>()
+  for (const i of items) {
+    const next = auto.get(i.productId)!
+    if (i.custom || i.promo === 'upsell') continue
+    // Та сама знижка — ціна лишається, як обіцяли (навіть якщо відсотки в «Налаштуваннях» відтоді змінились)
+    if (next.promo === i.promo && (next.promo !== 'level' || percent === was)) continue
+    prices.set(i.productId, next.promo ? { ...next, basePrice: i.basePrice ?? i.price } : next)
+  }
+  return { level, prices }
 }

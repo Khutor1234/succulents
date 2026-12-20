@@ -3,6 +3,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { getStorage } from 'firebase-admin/storage'
 import { logger } from 'firebase-functions'
 import { defineSecret } from 'firebase-functions/params'
+import { fillText, flowDef, parseFlow, type BotFlow, type FlowMessageId, type FlowVar } from './botFlow.js'
 import { itemLabel, type Order } from './schema.js'
 
 /**
@@ -21,7 +22,8 @@ import { itemLabel, type Order } from './schema.js'
  * - tgMessages/{id повідомлення в чаті продавця} → { orderId } — відповідь (Reply) продавця в Telegram теж іде покупцю;
  * - telegramChats/{chatId покупця} → { orderId } — останнє замовлення, до якого прив'язаний чат (куди йдуть його питання);
  * - telegramLinks/{uid} → { chatId } — наступні замовлення того ж акаунта прив'язуються самі;
- * - tgSettings/main → { requisites } — реквізити для оплати (адмінка → «Інструменти» → «Налаштування», або /rekvizyty у боті).
+ * - tgSettings/flow → тексти й кнопки покупцю на кожному етапі (адмінка → «Замовлення» → «Шлях покупця», botFlow.ts);
+ * - tgSettings/main → { requisites } — реквізити для оплати (адмінка → «Налаштування», або /rekvizyty у боті).
  */
 export const telegramBotToken = defineSecret('TELEGRAM_BOT_TOKEN')
 export const telegramChatId = defineSecret('TELEGRAM_CHAT_ID')
@@ -109,7 +111,8 @@ export const adminButton = (orderId: string): Keyboard => [[{ text: '📋 Від
  * нове — фото на підтвердження; підтверджене — оплату отримано / реквізити; оплачене — ТТН;
  * відправлене — виконано (відгук бот просить сам). Плюс «Написати покупцю» і «Скасувати замовлення» (окремим питанням).
  */
-export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
+export function sellerKeyboard(orderId: string, order: TgOrder, off: string[] = []): Keyboard {
+  const stage = order.status === 'confirmed' && order.payment.paid ? 'paid' : order.status
   const b = (text: string, action: string): Button => ({ text, callback_data: `s:${action}:${orderId}` })
   const subscribed = !!order.telegram?.chatId
   const rows: Keyboard = []
@@ -131,7 +134,8 @@ export function sellerKeyboard(orderId: string, order: TgOrder): Keyboard {
   }
   if (subscribed) rows.push([b('💬 Написати покупцю', 'msg')])
   if (order.status === 'new' || order.status === 'confirmed' || order.status === 'shipped') rows.push([b('❌ Скасувати замовлення', 'cancel')])
-  return rows
+  // Вимкнені власницею в «Шляху покупця»
+  return rows.filter(([x]) => !off.includes(`${stage}.${x.callback_data!.split(':')[1]}`))
 }
 
 /** Сповіщення продавцю про замовлення — відповіддю на повідомлення замовлення; extra — кнопки (напр. «Відповісти») */
@@ -403,14 +407,14 @@ export async function refreshSeller(orderId: string, order: TgOrder) {
       text: formatOrderMessage(order),
       parse_mode: 'HTML',
       link_preview_options: { is_disabled: true },
-      reply_markup: { inline_keyboard: sellerKeyboard(orderId, order) },
+      reply_markup: { inline_keyboard: sellerKeyboard(orderId, order, (await getFlow()).sellerOff) },
     }),
   )
 }
 
 /** Нове повідомлення продавцю про замовлення (з кнопками); надалі бот оновлює саме його */
 export async function postSellerOrder(orderId: string, order: TgOrder) {
-  const sent = await send(sellerChat(), formatOrderMessage(order), sellerKeyboard(orderId, order))
+  const sent = await send(sellerChat(), formatOrderMessage(order), sellerKeyboard(orderId, order, (await getFlow()).sellerOff))
   await remember(sent.message_id, orderId)
   await getFirestore().collection('orders').doc(orderId).update({ 'telegram.sellerMsgId': sent.message_id })
   return sent
@@ -427,18 +431,60 @@ export function parseTtn(text: string): string | null {
   return /^\d{14}$/.test(digits) ? digits : null
 }
 
-/** Кнопки покупцю під фото на підтвердження */
-export const CONFIRM_LABELS = ['✅ Так, підтверджую', '💬 Маю питання']
-export const confirmButtons = (orderId: string): Keyboard => [
-  [{ text: CONFIRM_LABELS[0], callback_data: `c:ok:${orderId}` }],
-  [{ text: CONFIRM_LABELS[1], callback_data: `c:q:${orderId}` }],
-]
+// ───────────────────────── Шлях покупця (tgSettings/flow) ─────────────────────────
 
-/** withPhotos: false — просимо підтвердити без фото (покупець рослин ще не бачив) */
-export const confirmText = (order: TgOrder, withPhotos = true) =>
-  !withPhotos
-    ? `🌿 Будь ласка, підтвердіть замовлення ${order.number}: натисніть «Так, підтверджую», і я надішлю реквізити для оплати. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
-    : `Як вам рослинки? 🌿 Якщо все до душі — натисніть «Так, підтверджую», і я надішлю реквізити для оплати замовлення ${order.number}. А якщо є питання чи побажання — пишіть, із радістю відповім 💚`
+export async function getFlow(): Promise<BotFlow> {
+  return parseFlow((await getFirestore().collection('tgSettings').doc('flow').get()).data())
+}
+
+/** Текст власниці → HTML для Telegram; values — уже екрановані */
+export const flowHtml = (text: string, values: Partial<Record<FlowVar, string>>) => fillText(text, values, escapeHtml, (s) => `<b>${s}</b>`)
+
+/** Дані замовлення для {номер}, {сума}… */
+export function orderVars(order: TgOrder): Partial<Record<FlowVar, string>> {
+  return {
+    // «Прізвище Ім'я По батькові» чи «Ім'я Прізвище» не розрізнити — тож ім'я повністю, як у замовленні
+    імя: escapeHtml(order.delivery.fullName),
+    номер: escapeHtml(order.number),
+    сума: formatUah(order.total),
+    товари: order.items.filter((i) => i.qty > 0).map((i) => `• ${escapeHtml(itemLabel(i))} × ${i.qty}`).join('\n'),
+    доставка: order.freeShipping ? 'Доставка безкоштовна 🚚' : '',
+    ттн: order.ttn ? `<code>${escapeHtml(order.ttn)}</code>` : '',
+    бонуси: order.userId && order.bonusEarned > 0 ? formatUah(order.bonusEarned) : '',
+  }
+}
+
+/**
+ * Повідомлення етапу з кнопками — як його налаштовано в «Шляху покупця». Вимкнене — null.
+ * stars — перед кнопками ряд оцінок (прохання про відгук).
+ */
+export async function flowMessage(
+  id: FlowMessageId,
+  orderId: string,
+  order: TgOrder,
+  extra: Partial<Record<FlowVar, string>> = {},
+): Promise<{ text: string; keyboard?: Keyboard } | null> {
+  const m = (await getFlow()).messages[id]
+  if (!m.on) return null
+  const keyboard: Keyboard = []
+  if (id === 'review') keyboard.push([1, 2, 3, 4, 5].map((r) => ({ text: `${r}⭐`, callback_data: `c:r${r}:${orderId}` })))
+  for (const { id: b } of flowDef(id).buttons ?? []) {
+    const { on, label: text } = m.buttons[b]
+    if (!on) continue
+    // Посиланням з Telegram застосунок Нової Пошти не відкривається (вбудований браузер) — тож номер копіюється кнопкою
+    if (b === 'copy') keyboard.push([{ text, copy_text: { text: order.ttn ?? '' } }])
+    else if (b === 'track') keyboard.push([{ text, url: trackingUrl(order.ttn ?? '') }])
+    else keyboard.push([{ text, callback_data: `c:${b}:${orderId}` }])
+  }
+  for (const b of m.own) keyboard.push([b.kind === 'link' ? { text: b.label, url: b.value } : { text: b.label, callback_data: `c:x${b.id}:${orderId}` }])
+  return { text: flowHtml(m.text, { ...orderVars(order), ...extra }), ...(keyboard.length ? { keyboard } : {}) }
+}
+
+/** Повідомлення етапу покупцю (і в листування); вимкнене чи покупець не в Telegram — false */
+export async function sendFlow(id: FlowMessageId, orderId: string, order: TgOrder, extra?: Partial<Record<FlowVar, string>>): Promise<boolean> {
+  const m = await flowMessage(id, orderId, order, extra)
+  return !!m && toCustomer(orderId, order, m.text, m.keyboard)
+}
 
 /**
  * Повідомлення продавця покупцю — спільне для адмінки (orderChat) і бота (режими «Фото на підтвердження» / «Написати»).
@@ -452,7 +498,8 @@ export async function deliverToCustomer(
 ) {
   const chatId = order.telegram?.chatId
   if (!chatId) throw new Error('not-subscribed')
-  const confirm = askConfirm ? confirmText(order, photos.length > 0) : ''
+  // Просимо підтвердити: з фото і без них — різні тексти
+  const confirm = askConfirm ? await flowMessage(photos.length ? 'askPhoto' : 'askNoPhoto', orderId, order) : null
   if (photos.length) {
     // Підпис під фото (до 1024 символів); довший текст — окремим повідомленням
     const caption = text.length <= 1000 ? text : ''
@@ -463,9 +510,9 @@ export async function deliverToCustomer(
   }
   if (confirm) {
     // Без фото текст іде разом із питанням — одним повідомленням
-    const body = !photos.length && text ? `${escapeHtml(text)}\n\n${confirm}` : confirm
-    await send(chatId, body, confirmButtons(orderId))
+    const body = !photos.length && text ? `${escapeHtml(text)}\n\n${confirm.text}` : confirm.text
+    await send(chatId, body, confirm.keyboard)
   }
   if (text || logPhotos.length) await logMessage(orderId, order, 'seller', text, logPhotos)
-  if (confirm) await logMessage(orderId, order, 'bot', confirm, [], CONFIRM_LABELS)
+  if (confirm) await logMessage(orderId, order, 'bot', plain(confirm.text), [], confirm.keyboard?.flat().map((b) => b.text) ?? [])
 }

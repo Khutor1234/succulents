@@ -4,7 +4,8 @@ import { useMemo } from 'react'
 import { db } from '../../firebase/config'
 import { useTranslation } from 'react-i18next'
 import { formatPrice } from '../../lib/format'
-import { activeLevels, levelOf, orderBonus, orderValue, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
+import { activeLevels, BUNDLE_SIZE, levelOf, orderBonus, orderValue, parsePromo, PROMO_DEFAULTS, promoPrices, type PromoSettings } from '../../lib/promo'
+import { PLANT_CATEGORY } from '../../lib/plants'
 import type { Product } from '../../lib/types'
 import { cartPhoto } from '../../shared/kinds'
 import { useWho } from '../auth/authStore'
@@ -73,7 +74,12 @@ export function useShopTexts() {
       return both ? t('bonus.guestHint', { welcome, amount }) : bonusPercent > 0 ? t('bonus.guestHintPercent', { amount }) : welcomeBonus > 0 ? t('bonus.guestHintWelcome', { welcome }) : null
     },
     login: both ? t('auth.bonusHint', { welcome, percent }) : bonusPercent > 0 ? t('auth.bonusHintPercent', { percent: Percent }) : welcomeBonus > 0 ? t('auth.bonusHintWelcome', { welcome }) : null,
-    balance: bonusPercent > 0 ? t('account.balanceHint', { percent: Percent }) : t('account.balanceHintNoPercent'),
+    balance: [
+      bonusPercent > 0 ? t('account.balanceHint', { percent: Percent }) : t('account.balanceHintNoPercent'),
+      promo.maxBonusPay > 0 && promo.maxBonusPay < 100 ? `${t('bonus.payLimit', { percent: promo.maxBonusPay })}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
     verify: (email: string | null) => (welcomeBonus > 0 ? t('welcome.verify', { email, welcome }) : t('welcome.verifyNoBonus', { email })),
   }
 }
@@ -149,5 +155,20 @@ export const toCartItem = (p: Product): Omit<CartItem, 'qty'> => ({
   cutting: p.tags?.includes('cutting') ?? false,
   baby: p.tags?.includes('baby') ?? false,
 })
+
+/** Число з id — щоб вибір рослин був ніби випадковий, але щоразу той самий */
+const hash = (id: string) => [...id].reduce((h, c) => Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0, 2166136261)
+
+/**
+ * На сторінках яких рослин показувати «Разом дешевше»: share % усіх рослин у наявності, вибраних раз і назавжди за id.
+ * Лише ті, для кого набір можна зібрати (є ще дві того ж роду), тож може вийти й менше.
+ */
+export function bundlePlants(products: Product[], share: number) {
+  const plants = products.filter((p) => p.category === PLANT_CATEGORY && p.stock > 0)
+  const sizes = new Map<string, number>()
+  for (const p of plants) sizes.set(genusOf(p), (sizes.get(genusOf(p)) ?? 0) + 1)
+  const able = plants.filter((p) => sizes.get(genusOf(p))! >= BUNDLE_SIZE).sort((a, b) => hash(a.id) - hash(b.id) || a.id.localeCompare(b.id))
+  return { ids: new Set(able.slice(0, Math.round((plants.length * share) / 100)).map((p) => p.id)), plants: plants.length }
+}
 
 export const genusOf = (p: Product) => p.genus || p.name.uk.split(/\s+/)[0] || ''

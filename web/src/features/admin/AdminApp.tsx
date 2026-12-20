@@ -5,6 +5,7 @@ import { FormFixesPage } from './FormFixesPage'
 import { OrdersPage } from './OrdersPage'
 import { ProductFormPage } from './ProductFormPage'
 import { ProductListPage } from './ProductListPage'
+import { SettingsPage } from './SettingsPage'
 
 /**
  * Колишня окрема сторінка стала вкладкою іншого розділу — стара адреса (закладка, історія браузера) веде туди.
@@ -19,7 +20,7 @@ function Moved({ to, keep, fallback }: { to: string; keep?: string; fallback?: s
 }
 
 // Цей модуль вантажиться ліниво (AdminRoute.tsx) — покупці не завантажують код адмінки. Меню й огляд адмінки — там само, одразу.
-// Розділи: Замовлення, Товари (з вкладкою «Категорії»), Покупці, Аналітика (з «Родоводами»), Інструменти (імпорт і виправлення).
+// Розділи: Замовлення, Товари (з вкладкою «Категорії»), Покупці, Аналітика (з «Родоводами»), Інструменти (імпорт і виправлення), Налаштування.
 // Товари керуються і прямо в магазині (кнопки продавця на картках, «Вибрати» для масових дій, «Додати» в каталозі).
 export default function AdminApp() {
   return (
@@ -27,6 +28,7 @@ export default function AdminApp() {
         <Route path="products" element={<ProductListPage />} />
         <Route path="products/:id" element={<ProductFormPage />} />
         <Route path="tools" element={<FormFixesPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="orders" element={<OrdersPage />} />
         <Route path="customers" element={<CustomersPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />

@@ -15,6 +15,7 @@ import {
   MessageSquare,
   Package,
   Phone,
+  Route,
   Send,
   Trash2,
   Truck,
@@ -35,6 +36,7 @@ import { LevelTag, useCustomerLevels } from './customerLevels'
 import { OrderBenefit } from './OrderBenefit'
 import { OrderItemsEditor } from './OrderItemsEditor'
 import { ChatsPage } from './ChatsPage'
+import { FlowPage } from './FlowPage'
 import { useChats } from './chats'
 import { OrderTelegram, TtnField } from './OrderTelegram'
 import { TabBar, useTab } from './TabBar'
@@ -54,7 +56,7 @@ const STATUS_STYLE: Record<OrderStatus, { badge: string; stripe: string; icon: L
 /** Наступний крок для великої кнопки: Нове → Підтверджене → Відправлене → Виконане. */
 const NEXT: Partial<Record<OrderStatus, OrderStatus>> = { new: 'confirmed', confirmed: 'shipped', shipped: 'done' }
 
-/** «Замовлення»: вкладки «Замовлення» (список) і «Чати» (листування з покупцями в Telegram, ?tab=chats) */
+/** «Замовлення»: вкладки «Замовлення» (список) «Чати» (листування з покупцями в Telegram, ?tab=chats) і «Шлях покупця» (тексти й кнопки бота, ?tab=flow) */
 export function OrdersPage() {
   const { t } = useTranslation()
   const [tab, setTab] = useTab(ORDER_TABS)
@@ -71,10 +73,11 @@ export function OrdersPage() {
           tabs={[
             { id: 'orders', label: t('admin.orders'), Icon: Inbox },
             { id: 'chats', label: t('admin.chats.title'), Icon: MessageCircle, ...(unread ? { count: unread } : {}) },
+            { id: 'flow', label: t('flow.title'), short: t('flow.short'), Icon: Route },
           ]}
         />
       </div>
-      {tab === 'chats' ? <ChatsPage /> : <OrdersList />}
+      {tab === 'chats' ? <ChatsPage /> : tab === 'flow' ? <FlowPage /> : <OrdersList />}
     </div>
   )
 }

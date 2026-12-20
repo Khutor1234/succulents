@@ -119,6 +119,8 @@ export interface OrderItem {
   /** Звичайна ціна, якщо куплено зі знижкою: 'level' — рівень покупця, 'bundle' — набір (lib/promo.ts); 'upsell' — лише старі замовлення */
   basePrice?: number
   promo?: 'upsell' | 'bundle' | 'level'
+  /** Куплена набором, але знижка набору зараз не діє (продавець прибрав одну з трьох) */
+  bundle?: boolean
   /** Товар додав продавець після оформлення. */
   added?: boolean
 }
@@ -143,6 +145,8 @@ export interface Order {
   bonusEarned?: number
   /** Спільна межа знижок і бонусів, %, що діяла під час замовлення (0 — без межі; старі замовлення — немає) */
   maxBenefit?: number
+  /** Скільки % замовлення можна було оплатити бонусами (0 — без межі; старі замовлення — немає) */
+  maxBonusPay?: number
   /** Рівень покупця на момент замовлення */
   level?: { name: string; percent: number }
   bonusCredited?: boolean

@@ -1,4 +1,4 @@
-import { activeLevels, levelOf, orderBonus, type PromoSettings } from '../../lib/promo'
+import { activeLevels, bonusLimit, levelOf, orderBonus, type PromoSettings } from '../../lib/promo'
 
 /**
  * Прогноз вигоди покупця за поточними «Налаштуваннями» (прохання власниці 20.12.2026): скільки він заощадить з одного замовлення
@@ -20,7 +20,7 @@ export interface Benefit {
 export function benefitOf(full: number, percent: number, used: number, promo: PromoSettings): Benefit {
   const discount = Math.round((full * percent) / 100)
   const goods = full - discount
-  const spent = Math.min(used, goods)
+  const spent = Math.min(used, bonusLimit(goods, promo))
   const back = orderBonus({ full, goods, paid: goods - spent }, promo)
   const total = discount + spent + back
   return { discount, used: spent, back, total, percent: full ? (total / full) * 100 : 0 }

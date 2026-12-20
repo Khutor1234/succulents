@@ -60,7 +60,7 @@ export function BenefitForecast({ orders }: { orders: Order[] }) {
       <Card title={t(`${f}order`)} icon={Calculator}>
         <p className="-mt-2 mb-4 text-sm text-sand-700">
           {t(real ? `${f}check` : `${f}checkNone`, { amount: money(check), count: orders.length })}{' '}
-          <Link to="/admin/tools?tab=settings" className="font-bold text-brand-600 hover:underline">
+          <Link to="/admin/settings" className="font-bold text-brand-600 hover:underline">
             {t(`${f}settings`)}
           </Link>
         </p>
@@ -90,7 +90,7 @@ export function BenefitForecast({ orders }: { orders: Order[] }) {
             ]}
           />
         </List>
-        <p className="mt-4 text-sm text-sand-700">{t(`${f}spendNote`)}</p>
+        <p className="mt-4 text-sm text-sand-700">{t(`${f}spendNote`)} {promo.maxBonusPay > 0 ? `${t('bonus.payLimit', { percent: promo.maxBonusPay })}.` : t(`${f}spendAll`)}</p>
       </Card>
 
       {levels.length > 0 && (

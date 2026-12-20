@@ -7,7 +7,7 @@ import { useAuth } from '../auth/authStore'
 
 export interface BonusEntry {
   id: string
-  type: 'spend' | 'earn' | 'refund' | 'revoke' | 'welcome'
+  type: 'spend' | 'earn' | 'refund' | 'revoke' | 'welcome' | 'welcomeRevoke'
   amount: number
   orderNumber: string
   createdAt?: Timestamp

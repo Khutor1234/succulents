@@ -1,5 +1,5 @@
 import { Check, Plus } from 'lucide-react'
-import { Fragment } from 'react'
+import { Fragment, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { useLang } from '../../i18n'
@@ -13,31 +13,36 @@ import { ProductImage } from '../../shared/ui'
 import { useAllProducts } from '../catalog/api'
 import { useFavorites } from '../favorites/favoritesStore'
 import { useCart } from './cartStore'
-import { genusOf, toCartItem, useOrderLevel, usePromo } from './promo'
+import { bundlePlants, genusOf, toCartItem, useOrderLevel, usePromo } from './promo'
 
 /**
  * «Разом дешевше» на сторінці рослини: вона й ще дві того самого роду зі знижкою, одна кнопка.
  * Дві інші — спершу з «Улюбленого», далі найближчі за ціною. Рослини, що вже в іншому наборі кошика, не беремо
  * (інакше той набір розпався б). Немає трьох рослин роду в наявності — блоку немає.
+ * На скількох рослинах показувати — bundleShare у «Налаштуваннях» (bundlePlants).
  */
 export function BundleOffer({ product }: { product: Product }) {
   const { t } = useTranslation()
   const lang = useLang()
   const markName = useMarkName()
-  const { bundlePercent } = usePromo()
+  const { bundlePercent, bundleShare } = usePromo()
   const { level } = useOrderLevel()
   const { data } = useAllProducts()
   const favorites = useFavorites((s) => s.ids)
   const items = useCart((s) => s.items)
   const addBundle = useCart((s) => s.addBundle)
-  // Рівень покупця вже дає не меншу знижку — набір нічого не додає
-  if (bundlePercent <= (level?.percent ?? 0) || product.category !== PLANT_CATEGORY || product.stock <= 0 || !data) return null
+  const offered = useMemo(() => bundlePlants(data ?? [], bundleShare).ids, [data, bundleShare])
+  // Знижки не додаються, діє більша. Набір видно й тоді, коли рівень дає не менше (прохання власниці 20.12.2026: схований виглядав як поломка)
+  const byLevel = (level?.percent ?? 0) >= bundlePercent
+  const percent = byLevel ? level!.percent : bundlePercent
+  if (bundlePercent <= 0 || product.category !== PLANT_CATEGORY || product.stock <= 0 || !data) return null
 
   const bundleOf = (id: string) => items.find((i) => i.productId === id)?.bundle
   // Набір діє, поки в кошику всі три; розпався — його рослини знову можна брати в новий
   const whole = (key?: string) => !!key && items.filter((i) => i.bundle === key).length === BUNDLE_SIZE
   const current = bundleOf(product.id)
   const added = whole(current)
+  if (!added && !offered.has(product.id)) return null
   const genus = genusOf(product)
   const others = added
     ? data.filter((p) => p.id !== product.id && bundleOf(p.id) === current)
@@ -54,13 +59,14 @@ export function BundleOffer({ product }: { product: Product }) {
   if (set.length < BUNDLE_SIZE) return null
 
   const full = set.reduce((sum, p) => sum + p.price, 0)
-  const price = set.reduce((sum, p) => sum + discounted(p.price, bundlePercent), 0)
+  const price = set.reduce((sum, p) => sum + discounted(p.price, percent), 0)
   return (
     <section className="mt-6 max-w-lg rounded-3xl border-2 border-sand-200 bg-sand-50 p-4" aria-labelledby="bundle-title">
       <h2 id="bundle-title" className="flex items-center gap-2.5 font-display text-xl font-extrabold text-brand-600">
-        {t('promo.bundleTitle')}
-        <span className="rounded-full bg-sunset-100 px-2.5 py-0.5 text-base text-sunset-700">{t('promo.mark.upsell', { percent: bundlePercent })}</span>
+        {t(byLevel ? 'promo.bundleTitleLevel' : 'promo.bundleTitle')}
+        <span className="rounded-full bg-sunset-100 px-2.5 py-0.5 text-base text-sunset-700">{t('promo.mark.upsell', { percent })}</span>
       </h2>
+      {byLevel && <p className="mt-1 text-sm text-sand-700">{t('promo.bundleByLevel', { name: level!.name })}</p>}
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto_minmax(0,1fr)] gap-x-1.5">
         {set.map((p, i) => {
           const name = markName(pick(p.name, lang), p.tags)

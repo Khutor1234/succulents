@@ -6,9 +6,13 @@ import {
   deliverToCustomer,
   configured,
   escapeHtml,
+  flowHtml,
+  flowMessage,
   formatUah,
+  getFlow,
   logMessage,
   notifySeller,
+  orderVars,
   parseTtn,
   postSellerOrder,
   quietly,
@@ -20,12 +24,14 @@ import {
   send,
   sellerChat,
   tg,
+  toCustomer,
   TELEGRAM_SECRETS,
   webhookSecret,
   type Keyboard,
   type OrderTelegram,
   type TgOrder,
 } from './telegram.js'
+import type { FlowMessageId } from './botFlow.js'
 
 /**
  * Вебхук бота: сюди Telegram надсилає все, що пишуть боту, і натискання кнопок.
@@ -69,6 +75,7 @@ interface TgMessage {
   video_note?: TgFile
   document?: TgFile
   sticker?: { emoji?: string }
+  reply_markup?: { inline_keyboard?: Keyboard }
 }
 interface TgFile {
   file_id: string
@@ -163,8 +170,17 @@ async function attachmentsOf(msg: TgMessage, orderId: string): Promise<{ attachm
   return { attachments, rejected }
 }
 
-const UNSUPPORTED =
-  'На жаль, такий файл я не можу прийняти 🙏 Надішліть, будь ласка, фото, відео, голосове повідомлення чи PDF (до 20 МБ) — або напишіть текстом.'
+/** Відповідь покупцю без замовлення (привітання, незрозумілий файл) — текст зі «Шляху покупця»; вимкнена — мовчимо */
+async function reply(chatId: number, id: FlowMessageId) {
+  const m = (await getFlow()).messages[id]
+  if (m.on) await send(chatId, flowHtml(m.text, {}))
+}
+
+/** Відповідь на кнопку покупця; вимкнена — мовчимо */
+async function replyFlow(chatId: number, id: FlowMessageId, orderId: string, order: TgOrder) {
+  const m = await flowMessage(id, orderId, order)
+  if (m) await send(chatId, m.text, m.keyboard)
+}
 
 const hasMedia = (msg: TgMessage) => !!(msg.photo?.length || msg.voice || msg.audio || msg.video || msg.video_note || msg.document)
 
@@ -420,7 +436,7 @@ async function onCustomerMessage(msg: TgMessage) {
     const key = start[1]
     const found = key ? (await orders().where('telegram.key', '==', key).limit(1).get()).docs[0] : undefined
     if (!found) {
-      await send(chatId, '🌵 Вітаю! Тут приходять оновлення про замовлення в магазині «сукуленти.». Після оформлення замовлення на сайті натисніть «Стежити за замовленням».')
+      await reply(chatId, 'hello')
       return
     }
     const order = found.data() as TgOrder
@@ -445,7 +461,7 @@ async function onCustomerMessage(msg: TgMessage) {
   const orderId = chat.data()?.orderId as string | undefined
   const order = orderId ? await loadOrder(orderId) : null
   if (!orderId || !order) {
-    await send(chatId, 'Щоб я знав, про яке замовлення мова, натисніть «Стежити за замовленням» на сайті після оформлення.')
+    await reply(chatId, 'noOrder')
     return
   }
   // Стікер — як його емодзі
@@ -453,10 +469,10 @@ async function onCustomerMessage(msg: TgMessage) {
   const photos = await photosOf(msg, orderId)
   const { attachments, rejected } = await attachmentsOf(msg, orderId)
   const badPhoto = !!msg.photo?.length && !photos.length
-  if (rejected || badPhoto) await send(chatId, UNSUPPORTED)
+  if (rejected || badPhoto) await reply(chatId, 'unsupported')
   // Нічого, що можна показати (геолокація, контакт, опитування чи лише відхилений файл), — продавця не турбуємо
   if (!body && !photos.length && !attachments.length) {
-    if (!rejected && !badPhoto) await send(chatId, UNSUPPORTED)
+    if (!rejected && !badPhoto) await reply(chatId, 'unsupported')
     return
   }
   await logMessage(orderId, order, 'customer', body, photos, [], attachments)
@@ -475,7 +491,7 @@ async function onCustomerMessage(msg: TgMessage) {
         updatedAt: FieldValue.serverTimestamp(),
       })
       await chat.ref.update({ reviewFor: FieldValue.delete(), reviewAt: FieldValue.delete() })
-      await send(chatId, 'Дякуємо за відгук! 💚 Нам дуже приємно.')
+      await replyFlow(chatId, 'reviewThanks', reviewFor, order)
       const preview = body ? `\n\n«${escapeHtml(body.length > 700 ? body.slice(0, 700) + '…' : body)}»` : ''
       await notifySeller(reviewFor, order, `📝 <b>Відгук</b> · ${saved.orderNumber} · ${escapeHtml(order.delivery.fullName)} · ${STARS(saved.rating)}${photos.length ? ' (📷 фото)' : ''}${preview}`)
       if (photos.length || attachments.length) await quietly(tg('copyMessage', { chat_id: sellerChat(), from_chat_id: chatId, message_id: msg.message_id }))
@@ -511,6 +527,18 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
   if (who !== 'c' || !chatId || chatId !== order.telegram?.chatId) return answer()
 
   const ref = orders().doc(orderId)
+  // Підпис натиснутої кнопки — у листування (власниця могла її перейменувати)
+  const pressed = (old: string) => cb.message?.reply_markup?.inline_keyboard?.flat().find((b) => b.callback_data === cb.data)?.text ?? old
+
+  // Власна кнопка зі «Шляху покупця» — бот відповідає її текстом; решта кнопок під повідомленням лишається
+  if (action.startsWith('x')) {
+    const own = Object.values((await getFlow()).messages).flatMap((m) => m.own).find((b) => b.kind === 'reply' && `x${b.id}` === action)
+    if (!own) return answer('Ця кнопка вже не діє — просто напишіть сюди')
+    await logMessage(orderId, order, 'customer', pressed(own.label))
+    await toCustomer(orderId, order, flowHtml(own.value, orderVars(order)))
+    return answer()
+  }
+
   // Кнопки під цим повідомленням більше не потрібні
   if (cb.message) await quietly(tg('editMessageReplyMarkup', { chat_id: chatId, message_id: cb.message.message_id, reply_markup: { inline_keyboard: [] } }))
   // Оцінка зірочками (відгук)
@@ -534,13 +562,7 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
       { merge: true },
     )
     await db().collection('telegramChats').doc(String(chatId)).set({ reviewFor: orderId, reviewAt: Date.now() }, { merge: true })
-    await send(
-      chatId,
-      rating >= 4
-        ? 'Дякуємо! 🌿 Напишіть, будь ласка, кілька слів — що сподобалось? Можна й фото рослин на новому місці.'
-        : 'Дякуємо за чесну оцінку. Напишіть, будь ласка, що було не так — ми обовʼязково врахуємо 🙏',
-      [[{ text: 'Без коментаря', callback_data: `c:rskip:${orderId}` }]],
-    )
+    await replyFlow(chatId, rating >= 4 ? 'reviewGood' : 'reviewBad', orderId, order)
     await notifySeller(orderId, order, `${STARS(rating)} <b>${order.number}</b> · ${escapeHtml(order.delivery.fullName)} оцінив(ла) замовлення.`)
     return answer('Дякуємо!')
   }
@@ -556,13 +578,13 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
         return answer()
       }
       if (order.status !== 'new') return answer('Замовлення вже підтверджене 👍')
-      await logMessage(orderId, order, 'customer', '✅ Так, підтверджую')
+      await logMessage(orderId, order, 'customer', pressed('✅ Так, підтверджую'))
       await ref.update({ status: 'confirmed', updatedAt: FieldValue.serverTimestamp() })
       await notifySeller(orderId, order, `✅ Покупець підтвердив замовлення ${order.number}.${order.payment.paid ? '' : ' Надсилаю йому реквізити.'}`)
       return answer('Дякуємо! Замовлення підтверджене')
     case 'q':
-      await logMessage(orderId, order, 'customer', '💬 Маю питання')
-      await send(chatId, 'Напишіть ваше питання сюди — я відповім якнайшвидше.')
+      await logMessage(orderId, order, 'customer', pressed('💬 Маю питання'))
+      await replyFlow(chatId, 'question', orderId, order)
       await notifySeller(orderId, order, `💬 Покупець ${order.number} має питання щодо фото — зараз напише.`, [[{ text: '💬 Відповісти', callback_data: `s:msg:${orderId}` }]])
       return answer()
     case 'paid':
@@ -573,9 +595,9 @@ async function onCallback(cb: NonNullable<TgUpdate['callback_query']>) {
       }
       // Повторне натискання — продавця вдруге не сповіщаємо
       if (order.paymentClaimed) return answer('Дякуємо! Ми вже перевіряємо оплату')
-      await logMessage(orderId, order, 'customer', '✅ Я оплатив(ла)')
+      await logMessage(orderId, order, 'customer', pressed('✅ Я оплатив(ла)'))
       await ref.update({ paymentClaimed: true, updatedAt: FieldValue.serverTimestamp() })
-      await send(chatId, 'Дякуємо! Перевірю оплату й напишу, щойно вона надійде. Якщо маєте квитанцію — можете надіслати її фото сюди.')
+      await replyFlow(chatId, 'claimed', orderId, order)
       await notifySeller(orderId, order, `💳 Покупець ${order.number} каже, що оплатив ${formatUah(order.total)}. Перевірте надходження й натисніть «Оплату отримано».`, [
         [{ text: '💰 Оплату отримано', callback_data: `s:paid:${orderId}` }],
       ])

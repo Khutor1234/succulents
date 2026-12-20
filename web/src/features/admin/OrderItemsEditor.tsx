@@ -7,15 +7,17 @@ import { RowsSkeleton } from '../../shared/Skeleton'
 import { functions } from '../../firebase/config'
 import { useLang } from '../../i18n'
 import { formatPrice, pick } from '../../lib/format'
-import { discounted } from '../../lib/promo'
+import { bonusLimit, repriceOrder } from '../../lib/promo'
 import type { Localized, Order } from '../../lib/types'
 import { ICON } from '../../shared/icon'
 import { Button, ProductImage } from '../../shared/ui'
+import { usePromo } from '../cart/promo'
 import { useAllProducts } from './api'
+import { useCustomerLevels } from './customerLevels'
 
 interface AdjustRequest {
   orderId: string
-  items: { productId: string; qty: number; price: number }[]
+  items: { productId: string; qty: number; price?: number }[]
   adjustment: number
   adjustmentNote: string
 }
@@ -31,6 +33,11 @@ interface Row {
   /** Скільки замовив покупець (0 — товар додав продавець). */
   ordered: number
   added: boolean
+  /** Ціну вписав продавець — знижки її не змінюють */
+  custom: boolean
+  basePrice?: number
+  promo?: string
+  bundle?: boolean
 }
 
 const toUah = (kopecks: number) => String(kopecks / 100)
@@ -53,12 +60,17 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
       qty: i.qty,
       ordered: i.added ? 0 : (i.originalQty ?? i.qty),
       added: !!i.added,
+      custom: i.originalPrice !== undefined && i.originalPrice !== i.price,
+      basePrice: i.basePrice,
+      promo: i.promo,
+      bundle: i.bundle,
     })),
   )
   // Ціни редагуємо як текст у гривнях — щоб можна було стерти й ввести нову.
-  const [prices, setPrices] = useState<Record<string, string>>(() =>
-    Object.fromEntries(order.items.map((i) => [i.productId, toUah(i.price)])),
-  )
+  const [prices, setPrices] = useState<Record<string, string>>({})
+  const promo = usePromo()
+  const { spentOf } = useCustomerLevels()
+  const { data: products } = useAllProducts(true)
   const initialAdjustment = order.adjustment ?? 0
   const [sign, setSign] = useState<-1 | 1>(initialAdjustment > 0 ? 1 : -1)
   const [adjustmentText, setAdjustmentText] = useState(initialAdjustment ? toUah(Math.abs(initialAdjustment)) : '')
@@ -71,7 +83,7 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
     mutationFn: () =>
       adjustOrder({
         orderId: order.id,
-        items: rows.map((r) => ({ productId: r.productId, qty: r.qty, price: r.price })),
+        items: rows.map((r) => ({ productId: r.productId, qty: r.qty, ...(prices[r.productId] !== undefined ? { price: r.price } : {}) })),
         adjustment,
         adjustmentNote: adjustment ? note.trim() : '',
       }),
@@ -85,7 +97,7 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
   const update = (id: string, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.productId === id ? { ...r, ...patch } : r)))
   const setPrice = (id: string, text: string) => {
     setPrices((p) => ({ ...p, [id]: text }))
-    update(id, { price: toKopecks(text) })
+    update(id, { price: toKopecks(text), custom: true })
   }
   const remove = (row: Row) =>
     // Щойно доданий товар просто зникає; замовлений покупцем лишається закресленим, щоб його можна було повернути.
@@ -94,17 +106,21 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
       : update(row.productId, { qty: 0 })
 
   function addProduct(p: { id: string; name: Localized; price: number; images: string[] }) {
-    // Знижка рівня покупця — і на додане; ціну можна виправити
-    const price = discounted(p.price, order.level?.percent ?? 0)
-    setRows((rs) => [...rs, { productId: p.id, name: p.name, image: p.images[0], price, qty: 1, ordered: 0, added: true }])
-    setPrices((pr) => ({ ...pr, [p.id]: toUah(price) }))
+    // Знижка рівня покупця — і на додане (repriceOrder); ціну можна виправити
+    setRows((rs) => [...rs, { productId: p.id, name: p.name, image: p.images[0], price: p.price, qty: 1, ordered: 0, added: true, custom: false }])
     setPicking(false)
   }
 
   // Попередній розрахунок — так само, як у adjustOrder на сервері.
-  const subtotal = rows.reduce((sum, r) => sum + r.price * r.qty, 0)
+  const recount = rows.length !== order.items.length || rows.some((r) => order.items.find((i) => i.productId === r.productId)?.qty !== r.qty)
+  const genusOf = (r: Row) => products?.find((p) => p.id === r.productId)?.genus || r.name.uk.split(/\s+/)[0]
+  const next = recount ? repriceOrder(rows.map((r) => ({ ...r, genus: genusOf(r) })), order.userId ? spentOf(order.userId) : null, order.level?.percent ?? 0, promo) : null
+  const priceOf = (r: Row) => next?.prices.get(r.productId)?.price ?? r.price
+  const levelChanged = !!next && (next.level?.percent ?? 0) !== (order.level?.percent ?? 0)
+  const subtotal = rows.reduce((sum, r) => sum + priceOf(r) * r.qty, 0)
   const gross = subtotal + adjustment
-  const bonusUsed = Math.min(order.bonusUsed ?? 0, Math.max(0, gross))
+  const bonusUsed = Math.min(order.bonusUsed ?? 0, bonusLimit(Math.max(0, gross), { maxBonusPay: order.maxBonusPay ?? 0 }))
+  const bonusBack = (order.bonusUsed ?? 0) - bonusUsed
   const nothingLeft = rows.every((r) => r.qty === 0)
   const negative = gross < 0
   const changed =
@@ -177,13 +193,13 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
                     <span className="sr-only">{t('orders.price')}</span>
                     <input
                       inputMode="decimal"
-                      value={prices[row.productId] ?? ''}
+                      value={prices[row.productId] ?? toUah(priceOf(row))}
                       onChange={(e) => setPrice(row.productId, e.target.value)}
                       className="w-16 bg-transparent text-right font-bold outline-none"
                     />
                     <span className="text-sand-700">грн</span>
                   </label>
-                  <span className="ml-auto font-display font-extrabold whitespace-nowrap">{formatPrice(row.price * row.qty, lang)}</span>
+                  <span className="ml-auto font-display font-extrabold whitespace-nowrap">{formatPrice(priceOf(row) * row.qty, lang)}</span>
                 </div>
               )}
               {errorDetails?.reason === 'stock' && errorDetails.productId === row.productId && (
@@ -279,6 +295,14 @@ export function OrderItemsEditor({ order, onDone }: { order: Order; onDone: () =
         </p>
       </div>
 
+      {levelChanged && !nothingLeft && (
+        <p className="rounded-xl bg-sand-200 px-3 py-2 text-sm">
+          {next.level ? t('orders.levelNow', { name: next.level.name, percent: next.level.percent }) : t('orders.levelLost')}
+        </p>
+      )}
+      {bonusBack > 0 && !nothingLeft && !!order.maxBonusPay && (
+        <p className="rounded-xl bg-sand-200 px-3 py-2 text-sm">{t('orders.bonusReturned', { amount: formatPrice(bonusBack, lang), percent: order.maxBonusPay })}</p>
+      )}
       {nothingLeft && <p className="text-red-700">{t('orders.nothingLeft')}</p>}
       {negative && <p className="text-red-700">{t('orders.negativeTotal')}</p>}
       {save.isError && errorDetails?.reason !== 'stock' && <p className="text-red-700">{t('admin.saveError')}</p>}

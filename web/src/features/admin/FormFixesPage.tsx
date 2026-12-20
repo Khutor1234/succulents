@@ -1,4 +1,4 @@
-import { ArchiveRestore, FileSpreadsheet, MessagesSquare, Settings, Sparkles, Wand2 } from 'lucide-react'
+import { ArchiveRestore, FileSpreadsheet, MessagesSquare, Sparkles, Wand2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useSearchParams } from 'react-router'
@@ -12,13 +12,11 @@ import { ImportPage } from './ImportPage'
 import { TabBar, useTab } from './TabBar'
 import { ClaudePage } from './ClaudePage'
 import { useClaudePlan } from './claudeTask'
-import { RequisitesEditor } from './OrderTelegram'
-import { PromoEditor } from './PromoEditor'
 
 /** Колишні вкладки, тепер — одна «Виправлення» */
 const OLD_TABS = ['forms', 'names', 'cultivars']
 type Tab = (typeof TABS)[number]
-const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadsheet, deleted: ArchiveRestore, settings: Settings }
+const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadsheet, deleted: ArchiveRestore }
 
 /**
  * /admin/tools — «Інструменти»: зміни одразу в багатьох товарах, вкладки (?tab=…):
@@ -26,8 +24,7 @@ const TAB_ICONS = { claude: MessagesSquare, fixes: Wand2, import: FileSpreadshee
  * - «Виправлення» (fixes, FixesTab.tsx): усі правила разом — форми, селекціонер, інші назви, назви батьків, походження,
  *   культивари й лапки (колишні вкладки forms / names / cultivars ведуть сюди);
  * - «Імпорт з таблиці» (import, ImportPage.tsx);
- * - «Видалені» (deleted, DeletedTab.tsx) — видалені за тиждень товари, кнопка «Відновити»;
- * - «Налаштування» (settings) — реквізити для оплати, знижки й безкоштовна доставка (із «Замовлень» перенесено 19.12.2026 на прохання власниці).
+ * - «Видалені» (deleted, DeletedTab.tsx) — видалені за тиждень товари, кнопка «Відновити».
  * Спершу список «було → стане», кожен рядок можна зняти галочкою; записується лише після «Застосувати».
  */
 export function FormFixesPage() {
@@ -45,6 +42,9 @@ export function FormFixesPage() {
 
   // Стара адреса (?tab=forms / names / cultivars) — на нову спільну вкладку
   if (OLD_TABS.includes(params.get('tab') ?? '')) return <Navigate to="/admin/tools?tab=fixes" replace />
+
+  // «Налаштування» — тепер окремий розділ
+  if (params.get('tab') === 'settings') return <Navigate to="/admin/settings" replace />
 
   // Колишня «Перевірка походження» — тепер перша вкладка, одразу з відповідями
   if (params.get('tab') === 'origins') return <Navigate to="/admin/tools?view=answer" replace />
@@ -66,11 +66,6 @@ export function FormFixesPage() {
         <ImportPage key="import" />
       ) : tab === 'deleted' ? (
         <DeletedTab key="deleted" />
-      ) : tab === 'settings' ? (
-        <>
-          <RequisitesEditor />
-          <PromoEditor />
-        </>
       ) : tab === 'claude' ? (
         <ClaudePage key="claude" />
       ) : (

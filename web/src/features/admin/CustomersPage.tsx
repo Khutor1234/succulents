@@ -107,7 +107,8 @@ export function CustomersPage() {
           v?.toLowerCase().includes(q),
         ),
     )
-    .sort(COMPARE[sort]);
+    // Продавець — завжди перший, за будь-якого сортування (прохання власниці 20.12.2026)
+    .sort((a, b) => Number(b.isSeller) - Number(a.isSeller) || COMPARE[sort](a, b));
   const { of: levelOf } = useCustomerLevels();
   const visitors = useVisitors(tab === "visits");
   const fetching = tab === "visits" ? visitors.isFetching : isFetching;

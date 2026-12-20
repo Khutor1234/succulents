@@ -65,6 +65,8 @@ export interface OrderItem {
   /** Звичайна ціна, якщо позиція зі знижкою: 'level' — рівень покупця, 'bundle' — набір (promo.ts); 'upsell' — лише старі замовлення */
   basePrice?: number
   promo?: 'upsell' | 'bundle' | 'level'
+  /** Куплена набором, але знижка набору зараз не діє (продавець прибрав одну з трьох) */
+  bundle?: boolean
   /** Позицію додав продавець після оформлення (покупець її не замовляв). */
   added?: boolean
 }
@@ -110,6 +112,8 @@ export interface Order {
   bonusPercent?: number
   /** Спільна межа знижок і бонусів, % на момент замовлення (немає — межі не було) */
   maxBenefit?: number
+  /** Скільки % замовлення можна було оплатити бонусами (0 — без межі; старі замовлення — немає) */
+  maxBonusPay?: number
   /** Рівень покупця на момент замовлення (promo.ts) */
   level?: { name: string; percent: number }
   // Службові позначки тригера onOrderStatusChanged — щоб кожна дія виконалась рівно один раз.

@@ -2,7 +2,8 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
 import { applyBonus } from './bonuses.js'
-import { discounted, orderBonus } from './promo.js'
+import { spentByUser } from './levels.js'
+import { bonusLimit, orderBonus, parsePromo, repriceOrder } from './promo.js'
 import { withLogging } from './observability.js'
 import { adjustOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -10,6 +11,7 @@ import { adjustOrderSchema, itemKinds, itemPhoto, type Localized, type Order, ty
 const EDITABLE: Order['status'][] = ['new', 'confirmed', 'shipped']
 
 interface ProductDoc {
+  genus?: string
   name: Localized
   price: number
   stock: number
@@ -25,8 +27,10 @@ interface ProductDoc {
  *
  * Що відбувається в одній транзакції:
  * - різниця кількості повертається на склад або списується з нього (якщо товару не вистачає — помилка);
+ * - змінилась кількість — знижки рівня й набору і безкоштовна доставка перераховуються за новим складом (repriceOrder);
+ *   ціни, які вписав продавець, не чіпаємо;
  * - перераховуються сума, «до сплати» і майбутні бонуси (відсоток — той, що був, коли замовляли);
- * - якщо покупець списав бонусів більше, ніж тепер коштує замовлення, — надлишок повертається йому на рахунок.
+ * - якщо покупець списав бонусів більше, ніж тепер можна, — надлишок повертається йому на рахунок.
  */
 export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => {
   if (request.auth?.token.role !== 'seller') throw new HttpsError('permission-denied', 'Sellers only')
@@ -50,10 +54,14 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
     const newIds = [...requested.values()].filter((r) => !existingIds.has(r.productId) && r.qty > 0).map((r) => r.productId)
     const ids = [...existingIds, ...newIds]
     const productSnaps = await tx.getAll(...ids.map((id) => db.collection('products').doc(id)))
+    const promo = parsePromo((await tx.get(db.collection('settings').doc('shop'))).data())
+    const spent = order.userId ? await spentByUser(tx, db, order.userId) : null
     const productById = new Map(productSnaps.map((s) => [s.id, s]))
 
     // Позиції, що вже були в замовленні.
     const kept: OrderItem[] = []
+    // Ціну вписав продавець — знижки її не змінюють
+    const custom = new Set<string>()
     const before = new Map<string, number>()
     for (const item of order.items) {
       before.set(item.productId, item.qty)
@@ -64,6 +72,7 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       const price = req?.price ?? item.price
       // Ціна з моменту замовлення — щоб покупець бачив, що її змінили (повернули стару — позначка зникає).
       const { originalPrice: firstPrice = item.price, ...rest } = item
+      if (firstPrice !== price) custom.add(item.productId)
       kept.push({
         ...rest,
         qty,
@@ -80,14 +89,12 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
       const req = requested.get(id)!
       const image = itemPhoto(product)
       const kinds = itemKinds(product.tags)
-      // Знижка рівня діє й на те, що додав продавець (свою ціну, якщо вписав іншу, не чіпаємо)
-      const levelPrice = discounted(product.price, order.level?.percent ?? 0)
-      const price = req.price ?? levelPrice
+      const price = req.price ?? product.price
+      if (price !== product.price) custom.add(id)
       kept.push({
         productId: id,
         name: product.name,
         price,
-        ...(price === levelPrice && price < product.price ? { basePrice: product.price, promo: 'level' as const } : {}),
         qty: req.qty,
         originalQty: 0,
         added: true,
@@ -98,6 +105,30 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
 
     if (kept.every((i) => i.qty === 0)) {
       throw new HttpsError('failed-precondition', 'Nothing left in the order — cancel it instead')
+    }
+
+    // Склад замовлення змінився — знижки рахуються за новим (рівень міг уже не досягатись, набір — розпастись)
+    const recount = kept.length !== order.items.length || kept.some((i) => before.get(i.productId) !== i.qty)
+    let level = order.level
+    if (recount) {
+      const genusOf = (id: string) => {
+        const p = productById.get(id)?.data() as ProductDoc | undefined
+        return p?.genus || p?.name.uk.split(/\s+/)[0] || ''
+      }
+      const next = repriceOrder(
+        kept.map((i) => ({ ...i, genus: genusOf(i.productId), custom: custom.has(i.productId) })),
+        spent,
+        order.level?.percent ?? 0,
+        promo,
+      )
+      level = next.level && { name: next.level.name, percent: next.level.percent }
+      for (const [i, item] of kept.entries()) {
+        const p = next.prices.get(item.productId)
+        if (!p) continue
+        const { promo: oldPromo, basePrice: _, ...rest } = item
+        kept[i] = { ...rest, ...p, ...((oldPromo === 'bundle' || item.bundle) && p.promo !== 'bundle' ? { bundle: true } : { bundle: undefined }) }
+        if (kept[i].bundle === undefined) delete kept[i].bundle
+      }
     }
 
     // Склад: повертаємо або списуємо різницю з попереднім станом.
@@ -133,7 +164,7 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
     if (gross < 0) throw new HttpsError('invalid-argument', 'Discount is larger than the order', { reason: 'negative' })
 
     const bonusUsedBefore = order.bonusUsed ?? 0
-    const bonusUsed = Math.min(bonusUsedBefore, gross)
+    const bonusUsed = Math.min(bonusUsedBefore, bonusLimit(gross, { maxBonusPay: order.maxBonusPay ?? 0 }))
     const entry = { orderId: orderRef.id, orderNumber: order.number }
     if (order.userId && bonusUsed < bonusUsedBefore) {
       applyBonus(tx, db, order.userId, bonusUsedBefore - bonusUsed, { type: 'refund', ...entry })
@@ -143,9 +174,14 @@ export const adjustOrder = onCall(withLogging('adjustOrder', async (request) => 
     // Повна ціна — без знижок магазину (набір, блок у кошику)
     const full = kept.reduce((sum, i) => sum + Math.max(i.price, i.basePrice ?? 0) * i.qty, 0)
 
+    // Безкоштовна доставка — теж за новою сумою
+    const freeShipping = recount ? promo.freeShipFrom > 0 && subtotal >= promo.freeShipFrom : !!order.freeShipping
+
     tx.update(orderRef, {
       items: kept,
       subtotal,
+      level: level ?? FieldValue.delete(),
+      freeShipping: freeShipping || FieldValue.delete(),
       // Нульову знижку не зберігаємо, щоб у замовленні не висів порожній рядок.
       adjustment: adjustment ? adjustment : FieldValue.delete(),
       adjustmentNote: adjustment && adjustmentNote ? adjustmentNote : FieldValue.delete(),

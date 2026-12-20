@@ -2,9 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall } from 'firebase-functions/https'
-import { applyBonus, bonusAccountRef } from './bonuses.js'
+import { applyBonus, bonusAccountRef, welcomeToRevoke } from './bonuses.js'
 import { withLogging } from './observability.js'
-import { levelOf, orderBonus, orderValue, parsePromo, promoPrices } from './promo.js'
+import { bonusLimit, levelOf, orderBonus, orderValue, parsePromo, promoPrices } from './promo.js'
 import { spentByUser } from './levels.js'
 import { createOrderSchema, itemKinds, itemPhoto, type Localized, type Order, type OrderItem } from './schema.js'
 
@@ -85,6 +85,12 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     // Акаунт уже підписаний на Telegram-бота — нове замовлення прив'язується саме
     const linkSnap = uid ? await tx.get(db.collection('telegramLinks').doc(uid)) : null
     const spent = uid ? await spentByUser(tx, db, uid) : 0
+    // За цим номером вітальні бонуси вже отримував інший акаунт — знімаємо. Хотів ними платити — спершу кажемо: сума інша, ніж він бачив
+    const revoke = uid ? await welcomeToRevoke(tx, db, uid, customer.phone) : 0
+    if (uid && revoke > 0 && useBonuses) {
+      applyBonus(tx, db, uid, -revoke, { type: 'welcomeRevoke', orderId: '', orderNumber: '' }, { welcomeRevoked: true })
+      return null
+    }
     const linkedChat = linkSnap?.data()?.chatId as number | undefined
 
     // Товари зі схованих в адмінці категорій замовити не можна.
@@ -140,6 +146,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       if (p?.promo) Object.assign(item, { basePrice: item.price, price: p.price, promo: p.promo })
     }
 
+    if (uid && revoke > 0) applyBonus(tx, db, uid, -revoke, { type: 'welcomeRevoke', orderId: '', orderNumber: '' }, { welcomeRevoked: true })
     for (const item of items) {
       tx.update(db.collection('products').doc(item.productId), { stock: FieldValue.increment(-item.qty) })
     }
@@ -155,7 +162,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     }
     const freeShipping = promo.freeShipFrom > 0 && subtotal >= promo.freeShipFrom
     const balance = Math.max(0, (bonusSnap?.data()?.balance as number | undefined) ?? 0)
-    const bonusUsed = Math.min(balance, subtotal)
+    const bonusUsed = Math.min(balance, bonusLimit(subtotal, promo))
     const total = subtotal - bonusUsed
     if (uid && bonusUsed > 0) {
       applyBonus(tx, db, uid, -bonusUsed, { type: 'spend', orderId: orderRef.id, orderNumber: number })
@@ -178,6 +185,7 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
       // Відсоток на момент замовлення — якщо його змінять пізніше, виправлення замовлення рахує за обіцяним покупцю
       bonusPercent: promo.bonusPercent,
       maxBenefit: promo.maxBenefit,
+      maxBonusPay: promo.maxBonusPay,
       ...(level ? { level: { name: level.name, percent: level.percent } } : {}),
       status: 'new',
       delivery: {
@@ -199,6 +207,10 @@ export const createOrder = onCall(withLogging('createOrder', async (request) => 
     return { orderId: orderRef.id, ...result, repeated: false }
   })
 
+  if (!outcome) {
+    logger.info('Welcome bonus revoked: phone already used', { uid })
+    throw new HttpsError('failed-precondition', 'Welcome bonus already used with this phone', { reason: 'welcome-used' })
+  }
   const { repeated, ...response } = outcome
   if (repeated) logger.info('Order request repeated', { orderId: response.orderId, uid })
   else logger.info('Order created', { uid, items: qtyById.size, ...response })
