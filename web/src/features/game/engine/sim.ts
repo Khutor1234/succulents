@@ -1,0 +1,265 @@
+import {
+  ACCLIMATE, BLOOM_DAYS, COLD, DAYLIGHT, DRYING, FAN_COOLING, HEATER_MIN, HOT, LAMP_LIGHT, LEAF_VARIEGATED, LIGHT_BURN, LIGHT_GOOD,
+  LIGHT_LOW, PEST_INFO, POT_DRYING, SEASON_DAYS, SOGGY_LIMIT, SPORT, STAGE_DAYS, TEMPERATURE, WET, leafOdds, shelfLight,
+} from './biology'
+import { colourOf } from './colour'
+import { isVariegated, plain } from './genetics'
+import { SHOP_PLANTS } from './plants'
+import { chance, clamp, pick, roll } from './rng'
+import { PESTS, SEASONS, type GameState, type Lot, type Order, type PestId, type Plant, type Season, type Tone, type Wish } from './types'
+import { baseValue } from './value'
+
+export const SLOTS = 4
+export const seasonOf = (day: number): Season => SEASONS[Math.floor(day / SEASON_DAYS) % 4]
+export const levelOf = (xp: number) => Math.floor(Math.sqrt(xp / 40)) + 1
+export const xpFor = (level: number) => (level - 1) ** 2 * 40
+
+/** Температура й вітер зараз */
+export function climate(s: GameState) {
+  const season = seasonOf(s.day)
+  const fan = s.devices.includes('fan')
+  let temp = TEMPERATURE[season]
+  if (s.devices.includes('heater')) temp = Math.max(temp, HEATER_MIN)
+  if (fan && temp > 24) temp -= FAN_COOLING
+  return { season, temp, fan }
+}
+type Climate = ReturnType<typeof climate>
+
+/** Скільки світла дістається полиці */
+export function lightAt(s: GameState, shelf: number) {
+  let sun = DAYLIGHT[seasonOf(s.day)] * shelfLight(shelf)
+  // Сітка притіняє лише тоді, коли сонця забагато
+  if (s.devices.includes('shade')) sun = Math.min(sun, 0.86)
+  return Math.min(1.1, sun + LAMP_LIGHT[s.shelves[shelf]?.lamp ?? 0] * (1.15 - sun))
+}
+
+/** Запис у щоденник: ключ тексту й дані через «:» (тексти — texts.ts) */
+export function note(s: GameState, tone: Tone, text: string) {
+  s.log.unshift({ day: s.day, tone, text })
+  if (s.log.length > 40) s.log.length = 40
+}
+export const meet = (s: GameState, what: string) => {
+  if (!s.met.includes(what)) s.met.push(what)
+}
+
+function wishPool(s: GameState): Wish[] {
+  const p = pick(s, SHOP_PLANTS)
+  const level = levelOf(s.xp)
+  const list: Wish[] = [
+    { kind: 'genus', value: pick(s, ['Echeveria', 'Echeveria', 'Graptoveria', 'Graptopetalum', 'Sedum', 'Crassula', 'Pachyphytum']) },
+    { kind: 'leaf', value: p.look.leaf },
+    { kind: 'colour', value: colourOf(p.look.color) },
+    { kind: 'edge' },
+    { kind: 'farina' },
+    { kind: 'stress' },
+  ]
+  if (level >= 2) list.push({ kind: 'ruffle' }, { kind: 'fuzz' }, { kind: 'own' })
+  if (level >= 3) list.push({ kind: 'bumps' }, { kind: 'variegated' })
+  return list
+}
+const HARD: Partial<Record<Wish['kind'], number>> = { variegated: 110, bumps: 60, own: 60, ruffle: 50, fuzz: 45 }
+
+export function newOrder(s: GameState): Order {
+  const wish = pick(s, wishPool(s))
+  const reward = Math.round((HARD[wish.kind] ?? 34) * (1.1 + roll(s) * 0.5))
+  return { id: `o${s.nextId++}`, who: Math.floor(roll(s) * 1000), wish, reward, until: s.day + 45 }
+}
+
+const shopValue = (p: (typeof SHOP_PLANTS)[number]) => baseValue({ shopId: p.id, name: p.name, genus: p.genus, look: p.look })
+
+/** Що привезли на ринок цього тижня: рідкісніші — з вищим рівнем */
+export function newLots(s: GameState): Lot[] {
+  const top = 24 + levelOf(s.xp) * 14
+  const pool = SHOP_PLANTS.filter((p) => shopValue(p) <= top)
+  const lots: Lot[] = []
+  while (lots.length < 6) {
+    const p = pick(s, pool)
+    if (lots.some((l) => l.shopId === p.id)) continue
+    const risky = lots.length >= 4
+    lots.push({ shopId: p.id, risky, price: Math.round(shopValue(p) * (risky ? 0.7 : 1.15)) })
+  }
+  return lots
+}
+
+export const infest = (p: Plant, id: PestId, level = 0.12) => {
+  p.pest = { id, level, seen: false }
+}
+
+/** Один день теплиці. calm — поки гравця не було: нічого не гине й нові шкідники не з'являються. */
+export function nextDay(prev: GameState, calm = false): GameState {
+  const s = structuredClone(prev)
+  const before = seasonOf(s.day)
+  s.day++
+  const c = climate(s)
+  if (before !== c.season) note(s, 'info', `season:${c.season}`)
+  for (const p of s.plants) if (!p.dead) live(s, p, c, calm)
+  if (!calm) spread(s, c)
+  if (s.day % 7 === 0) {
+    s.lots = newLots(s)
+    s.trend = pick(s, wishPool(s))
+  }
+  s.orders = s.orders.filter((o) => o.until > s.day)
+  if (s.orders.length < 3 && chance(s, 0.12)) s.orders.push(newOrder(s))
+  return s
+}
+
+function live(s: GameState, p: Plant, c: Climate, calm: boolean) {
+  const light = lightAt(s, p.shelf)
+  const variegated = isVariegated(p.breed)
+  const rooted = p.stage !== 'cutting' && p.stage !== 'leaf'
+
+  // Вода: крапельний полив сам поливає, коли ґрунт висох і листя вже не повне
+  if (s.devices.includes('drip') && p.soil < 0.04 && p.hydration < 0.75 && p.callusUntil <= s.day) p.soil = 0.8
+  p.soil = Math.max(0, p.soil - DRYING[p.soilType] * POT_DRYING[p.pot] * (0.35 + c.temp / 30) * (c.fan ? 1.2 : 1))
+  const wet = p.soil > WET
+  p.soggyDays = wet ? p.soggyDays + 1 : Math.max(0, p.soggyDays - 2)
+  const drink = p.soil > 0.06 && rooted && p.rot < 0.6
+  p.hydration = clamp(p.hydration + (drink ? 0.14 : p.stage === 'leaf' ? -0.004 : p.stage === 'cutting' ? -0.012 : -0.045))
+
+  // Гниль: мокро довше, ніж терплять корені; у холоді — ще швидше
+  if (p.soggyDays > SOGGY_LIMIT * (c.temp < 12 ? 0.75 : 1)) p.rot = clamp(p.rot + 0.035 + (c.temp > 25 ? 0.02 : 0))
+  else if (p.rot > 0.35) p.rot = clamp(p.rot + 0.025) // запущена гниль сама не зупиниться
+  else if (p.rot > 0) p.rot = clamp(p.rot - 0.01)
+  if (p.rot > 0.12) meet(s, 'rot')
+
+  // Світло: замало — витягується (назад не стиснеться), забагато без звикання — опік
+  if (p.stage !== 'leaf') {
+    if (light < LIGHT_LOW && c.temp > 8) {
+      p.stretch = clamp(p.stretch + (LIGHT_LOW - light) * 0.07)
+      if (p.stretch > 0.2) meet(s, 'stretch')
+    }
+    const burnAt = LIGHT_BURN - (variegated ? 0.07 : 0) + p.breed.look.farina * 0.015
+    if (light > burnAt && (s.day - p.placedDay < ACCLIMATE || c.temp >= HOT) && chance(s, 0.25)) {
+      p.burn = clamp(p.burn + 0.07)
+      if (p.burn > 0.1) meet(s, 'burn')
+    } else if (p.burn > 0) p.burn = clamp(p.burn - 0.004) // обпечене листя поступово змінюється новим
+  }
+  // Яскраві кольори: світло, прохолода, легка спрага
+  const colourful = clamp((light - LIGHT_GOOD) * 2.2 + (c.temp < 16 ? 0.35 : 0) + (p.hydration < 0.7 ? 0.2 : 0) - (p.fed ? 0.1 : 0))
+  p.stress = clamp(p.stress + (colourful - p.stress) * 0.06)
+
+  if (p.fed > 0) p.fed--
+  if (p.overfed > 0) p.overfed--
+  if (p.pest) pestDay(s, p, c, wet)
+
+  let h = 0.9
+  if (p.hydration < 0.15) h -= 2.2
+  h -= p.rot * 5
+  if (p.pest) h -= p.pest.level * PEST_INFO[p.pest.id].harm
+  if (c.temp < COLD) h -= 1.2
+  if (p.overfed > 0) h -= 1.2
+  if (p.breed.albino) h -= 3.4
+  p.health = clamp(p.health + h, 0, 100)
+  if (p.health <= 0 || p.rot >= 1) {
+    if (!calm) {
+      p.dead = true
+      s.stats.died++
+      const why = p.breed.albino ? 'albino' : p.rot >= 0.6 ? 'rot' : p.hydration < 0.15 ? 'dry' : p.pest ? p.pest.id : c.temp < COLD ? 'cold' : 'weak'
+      note(s, 'bad', `dead:${why}:${p.breed.name}`)
+      return
+    }
+    p.health = Math.max(p.health, 4)
+    p.rot = Math.min(p.rot, 0.95)
+  }
+  grow(s, p, c, light)
+}
+
+function pestDay(s: GameState, p: Plant, c: Climate, wet: boolean) {
+  const pest = p.pest!
+  const info = PEST_INFO[pest.id]
+  const happy = info.likes({ ...c, wet, bloom: p.bloomUntil > s.day }) > 0.3
+  pest.level = clamp(pest.level + info.speed * (0.4 + pest.level) * (happy ? 1 : 0.4))
+  const showAt = info.hidden === 'roots' ? 0.75 : s.devices.includes('loupe') ? 0.1 : info.hidden === 'tiny' ? 0.5 : 0.28
+  if (pest.seen || pest.level < showAt) return
+  pest.seen = true
+  meet(s, pest.id)
+  note(s, 'bad', `pest:${pest.id}:${p.breed.name}`)
+}
+
+function grow(s: GameState, p: Plant, c: Climate, light: number) {
+  const warm = c.temp < 8 ? 0.15 : c.temp < 14 ? 0.6 : c.temp >= HOT ? 0.55 : 1
+  let speed = warm * clamp(0.25 + light, 0.2, 1.1) * (p.hydration > 0.3 ? 1 : 0.2) * (p.health > 50 ? 1 : 0.5)
+  if (p.fed) speed *= 1.35
+  if (isVariegated(p.breed)) speed *= 0.75
+  if (p.stage === 'cutting' && s.day < p.callusUntil) speed = 0
+  // Листок і зріз пускають корені лише в ледь вологому ґрунті
+  if ((p.stage === 'leaf' || p.stage === 'cutting') && p.soil < 0.02) speed *= 0.4
+  p.growth = clamp(p.growth + speed / STAGE_DAYS[p.stage])
+
+  // Лоток чекає, поки гравець вибере сіянці
+  if (p.growth >= 1 && p.stage !== 'adult' && p.stage !== 'seedling') ripen(s, p)
+  if (p.stage !== 'adult' || p.dead) return
+
+  if (p.breed.look.clumping && p.growth > 0.4 && p.pups < 3 && chance(s, 0.018 * warm)) p.pups++
+  const when = { spring: 0.05, summer: 0.02, autumn: 0.012, winter: 0.008 }[c.season]
+  const rested = s.day - p.lastBloom > 80 && p.bloomUntil <= s.day && !p.pods
+  if (rested && p.growth > 0.35 && light > LIGHT_LOW && p.health > 60 && chance(s, when)) {
+    p.bloomUntil = s.day + BLOOM_DAYS
+    p.lastBloom = p.bloomUntil
+    note(s, 'good', `bloom:${p.breed.name}`)
+  }
+  // Мутація: на звичайній рослині сама з'явилась світла смуга
+  if (!isVariegated(p.breed) && !p.breed.look.crest && chance(s, SPORT / 60)) {
+    p.breed = { ...p.breed, shopId: undefined, name: `${p.breed.name} variegata`, look: { ...p.breed.look, variegation: 'streaks' } }
+    note(s, 'wow', `sport:${p.breed.name}`)
+  }
+}
+
+/** Стадія закінчилась: листок дав рослинку (чи ні), зріз вкоренився, молода підросла */
+function ripen(s: GameState, p: Plant) {
+  if (p.stage === 'young') {
+    p.stage = 'adult'
+    p.growth = 0.15
+    s.xp += 4
+    return
+  }
+  if (p.stage === 'leaf' && !leafResult(s, p)) return
+  if (p.stage === 'cutting') note(s, 'good', `rooted:${p.breed.name}`)
+  p.stage = 'young'
+  p.growth = 0
+  p.hydration = Math.max(p.hydration, 0.6)
+}
+
+function leafResult(s: GameState, p: Plant): boolean {
+  s.stats.leaves++
+  const source = p.breed
+  if (!chance(s, leafOdds(source.genus, source.look.ruffle))) {
+    p.dead = true
+    note(s, 'info', `leafFail:${source.name}`)
+    return false
+  }
+  if (!isVariegated(source)) note(s, 'good', `leafOk:${source.name}`)
+  else {
+    const r = roll(s)
+    if (r < LEAF_VARIEGATED.variegated) note(s, 'wow', `leafVariegated:${source.name}`)
+    else if (r < LEAF_VARIEGATED.variegated + LEAF_VARIEGATED.albino) {
+      p.breed = { ...source, shopId: undefined, albino: true, look: { ...source.look, color: source.look.variegationColor, variegation: 'none' } }
+      note(s, 'info', `leafAlbino:${source.name}`)
+    } else {
+      p.breed = plain(source)
+      note(s, 'info', `leafGreen:${source.name}`)
+    }
+  }
+  // Гребінчастість листком зазвичай не передається
+  if (p.breed.look.crest) p.breed = { ...p.breed, shopId: undefined, name: p.breed.name.replace(/ cristata/, ''), look: { ...p.breed.look, crest: false } }
+  return true
+}
+
+/** Нові шкідники й перехід на сусідів по полиці */
+function spread(s: GameState, c: Climate) {
+  const alive = s.plants.filter((p) => !p.dead && p.stage !== 'leaf')
+  for (const p of alive) {
+    if (!p.pest) continue
+    const { id, level } = p.pest
+    for (const other of alive)
+      if (!other.pest && other.shelf === p.shelf && Math.abs(other.slot - p.slot) === 1 && chance(s, PEST_INFO[id].spreads * level)) infest(other, id)
+  }
+  // Перші три тижні — спокійні, щоб звикнути
+  if (s.day < 21 || !alive.length || !chance(s, 0.012 + alive.length * 0.0022)) return
+  const p = pick(s, alive)
+  if (p.pest) return
+  const chances = PESTS.map((id) => PEST_INFO[id].likes({ ...c, wet: p.soil > WET, bloom: p.bloomUntil > s.day }))
+  let r = roll(s) * chances.reduce((a, b) => a + b, 0)
+  const at = chances.findIndex((n) => (r -= n) <= 0)
+  infest(p, PESTS[Math.max(0, at)])
+}

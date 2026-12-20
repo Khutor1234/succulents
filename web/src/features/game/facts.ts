@@ -1,0 +1,20 @@
+/** Цікаві факти для довідника гри. Кожен — зі сторінки, яку прочитали: docs/game/research-*.md */
+export const FACTS: { text: string; source: string; url: string }[] = [
+  { text: 'Ехеверії вміють «дихати» навпаки: вбирають вуглекислий газ уночі, а вдень ховаються від спеки за закритими продихами.', source: 'Ботанічна колекція Мюнхена', url: 'https://botmuc.snsb.de/forschung-am-crassulaceen-saeurestoffwechsel/?lang=en' },
+  { text: 'У 1815 році Бенджамін Гейне помітив, що листя каланхое вранці кисліше, ніж після обіду. Він просто куштував його!', source: 'Gilman та ін.', url: 'https://escholarship.org/content/qt0gj75254/qt0gj75254.pdf' },
+  { text: 'Листок ехеверії — майже сама вода: у 15 досліджених сортів її було понад 90%.', source: 'Horticulturae, 2024', url: 'https://mdpi.com/2311-7524/10/4/308/html' },
+  { text: 'Близько 85% ехеверій ростуть у природі лише в Мексиці.', source: 'Horticulturae, 2024', url: 'https://mdpi.com/2311-7524/10/4/308/html' },
+  { text: 'Рід Echeveria названо на честь ботанічного художника Атанасіо Ечеверрії-і-Годоя.', source: 'Університет Північної Кароліни', url: 'https://plants.ces.ncsu.edu/plants/all/echeveria/' },
+  { text: 'Рум’янець сукулента — його сонцезахисний крем: червоні пігменти прикривають листок від зайвого світла.', source: 'Майстри-садівники Каліфорнії', url: 'https://ucanr.edu/site/uc-master-gardener-program-contra-costa-county/article/why-some-stress-might-be-good-your' },
+  { text: 'Відбиток пальця на білому нальоті може лишитися назавжди, тож розетку краще брати за горщик.', source: 'Leaf & Clay', url: 'https://leafandclay.co/blogs/blog/what-is-farina' },
+  { text: 'Личинка жука криптолемуса сама схожа на борошнистого червеця, якого їсть: вкрита такими ж білими восковими нитками.', source: 'Каліфорнійський університет', url: 'https://ipm.ucanr.edu/PMG/NE/mealybug_destroyer.html' },
+  { text: 'Попелиці народжують живих малят без самців — до 12 на день.', source: 'Каліфорнійський університет', url: 'https://ipm.ucanr.edu/PMG/PESTNOTES/pn7404.html' },
+  { text: 'При 10 °C павутинний кліщ росте 55 днів, а при 21 °C — лише 12. Тому в спеку його так швидко стає багато.', source: 'Королівське садівниче товариство', url: 'https://www.rhs.org.uk/biodiversity/glasshouse-red-spider-mite' },
+  { text: 'Усі дорослі виноградні довгоносики — самиці, і літати вони не вміють.', source: 'Королівське садівниче товариство', url: 'https://www.rhs.org.uk/biodiversity/vine-weevil' },
+  { text: 'Борошниста роса — виняток серед грибкових хвороб: краплі води їй не потрібні, у воді її спори гинуть.', source: 'Каліфорнійський університет', url: 'https://ipm.ucanr.edu/agriculture/floriculture-and-ornamental-nurseries/powdery-mildew/' },
+  { text: 'Нова рослина виростає від основи листка, а не від верхівки. Тому листок треба відламувати цілим.', source: 'Cabahug та ін., 2016', url: 'https://db.koreascholar.com/Article/Detail/321712' },
+  { text: 'Дік Райт пускав у теплицю колібрі: вони схрещували ехеверії самі, а він вибирав найгарніші сіянці.', source: 'Huntington ISI', url: 'https://media.huntington.org/ISI/ISI2021/2021-19.html' },
+  { text: 'В одному плоді ехеверії близько 900 насінин: живі коричневі, порожні білі.', source: 'Rodríguez-Rojas та ін., 2015', url: 'https://www.redalyc.org/pdf/2631/263138085009.pdf' },
+  { text: 'Зелений пагін на варієгатній рослині сильніший за світлий і може його витіснити, тому його вирізають.', source: 'Королівське садівниче товариство', url: 'https://www.rhs.org.uk/advice/profile?PID=273' },
+  { text: 'Сіянці ехеверії ‘Etna’ однієї ночі розкидала по кухні кішка Кетрін — і все ж ‘Etna’ стала відомим сортом.', source: 'International Crassulaceae Network', url: 'https://www.crassulaceae.ch/de/artikel?akID=48&aaID=3&aiID=E&aID=531' },
+]

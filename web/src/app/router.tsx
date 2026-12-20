@@ -92,6 +92,19 @@ export const router = createBrowserRouter([
       },
       { path: 'collections', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionsPage }))) },
       { path: 'collections/:uid', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionPage }))) },
+      // Гра «Теплиця» — окремим шматком, лише для тих, хто увійшов
+      {
+        path: 'game',
+        HydrateFallback: PageSkeleton, lazy: lazyPage(() =>
+          import('../features/game/GamePage').then(({ GamePage }) => ({
+            default: () => (
+              <RequireSignIn>
+                <GamePage />
+              </RequireSignIn>
+            ),
+          })),
+        ),
+      },
       { path: 'admin/*', element: <AdminRoute /> },
       // Невідома адреса → та сама сторінка, але з текстом «не знайдено»
       { path: '*', loader: () => { throw new Response('Not found', { status: 404 }) } },

@@ -45,6 +45,17 @@ function PhotoBone({ className }: { className: string }) {
   )
 }
 
+/** Гра «Теплиця» (features/game): вкладки, рядок часу, сама теплиця */
+export function GameSkeleton() {
+  return (
+    <Skeleton className="space-y-3">
+      <Bone className="h-12 w-full rounded-2xl sm:w-120" />
+      <Bone className="h-11 w-full rounded-2xl" />
+      <Bone className="h-130 w-full rounded-3xl" />
+    </Skeleton>
+  )
+}
+
 /** Картка рослини (ProductCard); `seller` — з рядом «Кількість на складі» й кнопками продавця */
 function CardBone({ seller }: { seller: boolean }) {
   return (
@@ -320,10 +331,11 @@ export function TilesSkeleton({ count = 4, className = 'grid-cols-2 gap-3 lg:gri
 export function AccountSkeleton() {
   return (
     <Skeleton className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Bone className="h-21 rounded-[28px]" />
         <Bone className="h-21 rounded-[28px]" />
-        <Bone className="h-21 rounded-[28px] sm:max-lg:col-span-2" />
+        <Bone className="h-21 rounded-[28px]" />
+        <Bone className="h-21 rounded-[28px]" />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Bone className="h-60 rounded-[28px]" />

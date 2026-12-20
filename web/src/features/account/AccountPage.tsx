@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Heart, Package, Sprout, Wallet } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Flower2, Heart, Package, Sprout, Wallet } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -35,13 +35,13 @@ export function BackToAccount() {
 }
 
 /** Кнопка-плитка в кабінеті, що веде на окремий екран. */
-function Tile({ to, icon, title, hint, className = '' }: { to: string; icon: ReactNode; title: string; hint: string; className?: string }) {
+function Tile({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
   // Іконка — як на монеті рівня: той самий метал і колір ліній (прохання власниці 20.12.2026); рівні вимкнено — зелена
   const { levels, at } = useMyLevel()
   return (
     <Link
       to={to}
-      className={`group flex items-center gap-4 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 transition-colors hover:border-brand-500 sm:px-5 ${className}`}
+      className="group flex items-center gap-4 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 transition-colors hover:border-brand-500 sm:px-5"
     >
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${levels.length ? LEVEL_PLANTS[at].metal : 'bg-brand-100 text-brand-600'}`}>{icon}</span>
       <span className="min-w-0 flex-1">
@@ -115,7 +115,7 @@ export function AccountPage() {
     <div className="space-y-4">
       <PageTitle>{t('account.title')}</PageTitle>
 
-      <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('account.title')}>
+      <nav className="grid gap-4 sm:grid-cols-2" aria-label={t('account.title')}>
         <Tile to="/account/orders" icon={<Package {...ICON} />} title={t('account.orders')} hint={ordersHint} />
         <Tile
           to="/account/favorites"
@@ -128,8 +128,8 @@ export function AccountPage() {
           icon={<Sprout {...ICON} />}
           title={t('collection.mine')}
           hint={plants === undefined ? '\u00a0' : plants ? t('collection.count', { count: plants }) : t('collection.tileEmpty')}
-          className="sm:max-lg:col-span-2"
         />
+        <Tile to="/game" icon={<Flower2 {...ICON} />} title={t('game.title')} hint={t('game.hint')} />
       </nav>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

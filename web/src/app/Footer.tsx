@@ -76,10 +76,11 @@ export function Footer() {
               {footerMin && <li className="flex items-center gap-2"><ShoppingBag {...ICON} />{footerMin}</li>}
               <li className="flex items-center gap-2"><Wallet {...ICON} />{t('footer.payment')}</li>
             </ul>
-            <div className="flex items-center gap-x-6">
+            <div className="flex flex-wrap items-center gap-x-5">
               <Link to="/c/plants" className={link}>{t('nav.catalog')}</Link>
               <Link to="/blog" className={link}>{t('blog.title')}</Link>
               <Link to="/collections" className={link}>{t('collection.all')}</Link>
+              <Link to="/game" className={link}>{t('game.short')}</Link>
               <span className="ml-auto">© {YEAR}</span>
             </div>
           </div>

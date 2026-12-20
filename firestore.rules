@@ -229,6 +229,18 @@ service cloud.firestore {
       allow read, write: if isSeller();
     }
 
+    // Гра «Теплиця» (games/{uid}): збережена гра одним рядком. Гравець пише лише свою, продавець може читати.
+    // Монети в ній несправжні й з бонусами магазину не пов'язані.
+    match /games/{uid} {
+      allow read: if (isSignedIn() && request.auth.uid == uid) || isSeller();
+      allow create, update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['data', 'day', 'level', 'plants', 'updatedAt'])
+        && request.resource.data.data is string && request.resource.data.data.size() <= 400000
+        && request.resource.data.day is int && request.resource.data.level is int && request.resource.data.plants is int
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
+    }
+
     // Службові документи (лічильник номерів замовлень тощо) — тільки для Functions.
     match /counters/{id} {
       allow read, write: if false;
