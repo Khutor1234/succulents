@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
 import { ArrowLeft, Eye, EyeOff, Flag, Lock, ShoppingBag, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 import { db } from '../../firebase/config'
 import type { Product } from '../../lib/types'
-import { DesertScene } from '../../shared/desert'
+import { Aloe, BarrelCactus, Cactus, DesertScene, SunMoon } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
-import { CollectionSkeleton } from '../../shared/Skeleton'
-import { Button, PageTitle } from '../../shared/ui'
-import { useAuth, useIsSeller } from '../auth/authStore'
+import { Bone, CollectionSkeleton, CollectionsSkeleton } from '../../shared/Skeleton'
+import { Button } from '../../shared/ui'
+import { useAuth, useIsSeller, useWho } from '../auth/authStore'
 import { buyerStock } from '../catalog/api'
+import { CategoryPills } from '../catalog/pages'
 import { REPORT_REASONS, useBlockCollection, useCollection, useDeletePlant, usePublicCollections, useReport, type CollectionPlant } from './api'
+import { CollectionCard, OwnerAvatar } from './CollectionCard'
 import { Dialog } from './Dialog'
 import { PlantGrid, PlantPhoto } from './PlantGrid'
 import { TraitsList } from './TraitsEditor'
@@ -35,36 +37,51 @@ const Empty = ({ text }: { text: string }) => (
   </div>
 )
 
-/** /collections — відкриті колекції покупців */
+/** Пісочна картка з дюною вгорі сторінки; праворуч на ширшому екрані — кактуси й сонце */
+const DunePanel = ({ children }: { children: ReactNode }) => (
+  <section className="relative overflow-hidden rounded-[32px] bg-sand-200 px-5 pt-6 pb-10 sm:px-8 md:pr-72">
+    <div className="absolute inset-y-0 right-0 hidden w-72 md:block" aria-hidden>
+      <SunMoon className="absolute right-12 bottom-14 h-16 dark:bottom-24 dark:h-10" />
+      <Cactus className="absolute right-36 bottom-1 h-24" />
+      <BarrelCactus className="absolute right-20 bottom-1 h-12" />
+      <Aloe className="absolute right-52 bottom-1.5 h-9" />
+    </div>
+    <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden className="absolute inset-x-0 -bottom-px h-6 w-full fill-sand-300">
+      <path d="M0 12C30 2 70 4 100 11s70 8 100-3V20H0Z" />
+    </svg>
+    <div className="relative">{children}</div>
+  </section>
+)
+
+/** /collections — вкладка каталогу «Колекції людей»: відкриті колекції покупців */
 export function CollectionsPage() {
   const { t } = useTranslation()
-  const seller = useIsSeller()
+  const who = useWho()
   const { data, isPending, isError } = usePublicCollections()
   return (
-    <div>
-      <PageTitle>{t('collection.all')}</PageTitle>
-      <p className="-mt-3 mb-5 text-sand-700">{t('collection.allHint')}</p>
+    <div className="space-y-6">
+      <h1 className="sr-only">{t('collection.all')}</h1>
+      <CategoryPills people />
+      <DunePanel>
+        <p className="font-display text-2xl leading-tight font-extrabold text-brand-700 sm:text-3xl">{t('collection.allTitle')}</p>
+        <p className="mt-1.5 text-sand-700">{t('collection.allHint')}</p>
+        {who !== 'seller' && (
+          <Link to="/account/collection" className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-sunset-600 px-6 font-bold text-sand-50 hover:bg-sunset-700">
+            {who === 'customer' ? t('collection.mine') : t('collection.startOwn')}
+          </Link>
+        )}
+      </DunePanel>
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
-      {isPending && <CollectionSkeleton />}
+      {isPending && <CollectionsSkeleton />}
       {data?.length === 0 && <Empty text={t('collection.allEmpty')} />}
-      <ul className="grid grid-cols-2 gap-3 empty:hidden sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-        {data?.map((c) => (
-          <li key={c.uid}>
-            <Link
-              to={`/collections/${c.uid}`}
-              className="flex h-full flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-2 transition-colors hover:border-brand-500"
-            >
-              <Cover plants={c.plants} className="rounded-2xl" />
-              <span className="px-1.5 pt-2 leading-snug font-bold break-words">{c.name}</span>
-              <span className="px-1.5 pb-1 text-sm text-sand-700">{t('collection.count', { count: c.count })}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {!seller && (
-        <Link to="/account/collection" className="mt-6 inline-flex min-h-11 items-center font-bold text-brand-600 hover:underline">
-          {t('collection.startOwn')}
-        </Link>
+      {!!data?.length && (
+        <ul className="grid gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+          {data.map((c) => (
+            <li key={c.uid}>
+              <CollectionCard collection={c} />
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   )
@@ -82,31 +99,43 @@ export function CollectionPage() {
   const [open, setOpen] = useState<CollectionPlant | null>(null)
   const [reporting, setReporting] = useState(false)
   const profile = data?.profile
+  // Прийшли з «Покупців» — туди ж і повертаємось; з каталогу — у каталог
+  const fromAdmin = seller && customer !== undefined
 
   return (
     <div>
-      <Link to={seller ? '/admin/customers' : '/collections'} className="group mb-4 inline-flex min-h-11 items-center gap-1.5 font-bold text-brand-600 hover:underline">
+      <Link to={fromAdmin ? '/admin/customers' : '/collections'} className="group mb-4 inline-flex min-h-11 items-center gap-1.5 font-bold text-brand-600 hover:underline">
         <ArrowLeft {...ICON} className="transition-transform group-hover:-translate-x-1" />
-        {seller ? t('admin.customers.title') : t('collection.all')}
+        {fromAdmin ? t('admin.customers.title') : t('collection.all')}
       </Link>
       {isError && <p className="text-red-700">{t('errors.loading')}</p>}
       {isPending && (
-        <>
-          <PageTitle>{customer || '\u00a0'}</PageTitle>
+        <div className="space-y-6">
+          <DunePanel>
+            <div className="flex items-center gap-4">
+              <Bone className="h-20 w-20 shrink-0 rounded-full sm:h-24 sm:w-24" />
+              <Bone className="h-9 w-40 rounded-full" />
+            </div>
+          </DunePanel>
           <CollectionSkeleton />
-        </>
+        </div>
       )}
       {data === null && <Empty text={t('collection.notVisible')} />}
       {profile && (
-        <>
-          <PageTitle>{profile.name || customer || t('collection.noName')}</PageTitle>
-          <div className="-mt-4 mb-5 space-y-2">
-            {profile.about && <p className="max-w-2xl break-words whitespace-pre-line">{profile.about}</p>}
-            <p className="text-sand-700">{t('collection.count', { count: data.plants.length })}</p>
+        <div className="space-y-6">
+          <DunePanel>
+            <div className="flex items-center gap-4">
+              <OwnerAvatar uid={profile.uid} className="h-20 w-20 border-4 border-sand-50 sm:h-24 sm:w-24" />
+              <div className="min-w-0 flex-1">
+                <h1 className="font-display text-2xl leading-tight font-extrabold break-words text-brand-700 sm:text-4xl">{profile.name || customer || t('collection.noName')}</h1>
+                <p className="mt-1 font-bold text-sand-700">{t('collection.count', { count: data.plants.length })}</p>
+              </div>
+            </div>
+            {profile.about && <p className="mt-4 max-w-2xl break-words whitespace-pre-line">{profile.about}</p>}
             {seller && (
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-3">
                 {!profile.public && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-200 px-3 py-1 text-sm font-bold">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-50 px-3 py-1 text-sm font-bold">
                     <Lock size={15} strokeWidth={2.25} aria-hidden />
                     {t('collection.private')}
                   </span>
@@ -120,15 +149,15 @@ export function CollectionPage() {
                 {block.isError && <span className="text-sm font-bold text-red-700">{t('admin.saveError')}</span>}
               </div>
             )}
-          </div>
+          </DunePanel>
           {data.plants.length ? <PlantGrid plants={data.plants} onOpen={setOpen} /> : <p className="text-sand-700">{t('collection.emptyOther')}</p>}
           {me && me !== uid && !seller && (
-            <button type="button" onClick={() => setReporting(true)} className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-sand-700 hover:underline">
+            <button type="button" onClick={() => setReporting(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-sand-700 hover:underline">
               <Flag size={16} strokeWidth={2.25} aria-hidden />
               {t('collection.report')}
             </button>
           )}
-        </>
+        </div>
       )}
       {open && <PlantDialog uid={uid!} plant={open} seller={seller} onClose={() => setOpen(null)} />}
       {reporting && <ReportDialog uid={uid!} onClose={() => setReporting(false)} />}

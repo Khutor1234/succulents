@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router'
 import { useIsSeller } from '../features/auth/authStore'
-import { AccountSkeleton, AnalyticsSkeleton, ArticlesSkeleton, CardsSkeleton, CollectionSkeleton, FormSkeleton, GameSkeleton, OrdersSkeleton, ProductRowsSkeleton, RowsSkeleton, TabsSkeleton, TextSkeleton, TitleSkeleton } from './Skeleton'
+import { AccountSkeleton, AnalyticsSkeleton, ArticlesSkeleton, CardsSkeleton, Bone, CollectionSkeleton, CollectionsSkeleton, FormSkeleton, GameSkeleton, OrdersSkeleton, ProductRowsSkeleton, RowsSkeleton, TabsSkeleton, TextSkeleton, TitleSkeleton } from './Skeleton'
 
 /** Обриси цілої сторінки — на мить, поки вантажиться її код чи перевіряється вхід. Які саме — за адресою. */
 export function PageSkeleton() {
@@ -29,6 +29,16 @@ function skeletonFor(path: string, seller: boolean) {
   }
   if (path === '/game') return <GameSkeleton />
   if (path.startsWith('/blog/')) return <TextSkeleton lines={16} />
+  if (path.startsWith('/collections')) {
+    const list = path === '/collections'
+    return (
+      <div className="space-y-6">
+        <Bone className={list ? 'h-12 w-80 max-w-full rounded-full' : 'h-11 w-44 rounded-full'} />
+        <Bone className="h-44 w-full rounded-[32px]" />
+        {list ? <CollectionsSkeleton /> : <CollectionSkeleton />}
+      </div>
+    )
+  }
   return (
     <>
       <TitleSkeleton />
@@ -36,7 +46,7 @@ function skeletonFor(path: string, seller: boolean) {
         <ArticlesSkeleton count={6} />
       ) : path === '/search' || path === '/account/favorites' ? (
         <CardsSkeleton seller={seller} />
-      ) : path === '/account/collection' || path.startsWith('/collections') ? (
+      ) : path === '/account/collection' ? (
         <CollectionSkeleton />
       ) : path === '/account/orders' ? (
         <OrdersSkeleton />

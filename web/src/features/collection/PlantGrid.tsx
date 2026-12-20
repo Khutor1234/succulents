@@ -30,13 +30,13 @@ export function PlantGrid({ plants, onOpen }: { plants: CollectionPlant[]; onOpe
           <button
             type="button"
             onClick={() => onOpen(p)}
-            className="flex h-full w-full flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-2 text-left transition-colors hover:border-brand-500"
+            className="relative flex h-full w-full flex-col overflow-hidden rounded-3xl border-2 border-sand-200 bg-sand-50 text-left transition-colors hover:border-brand-500"
           >
-            <PlantPhoto plant={p} className="aspect-square w-full rounded-2xl" />
-            <span className="w-full px-1.5 pt-2 pb-1 text-sm leading-snug font-bold break-words sm:text-base">
-              {p.name}
-              {p.qty > 1 && <span className="font-medium text-sand-700"> · {t('collection.pcs', { count: p.qty })}</span>}
-            </span>
+            <PlantPhoto plant={p} className="aspect-square w-full" />
+            <span className="w-full px-3 py-2.5 text-sm leading-snug font-bold break-words sm:px-4 sm:text-base">{p.name}</span>
+            {p.qty > 1 && (
+              <span className="absolute top-2.5 right-2.5 rounded-full bg-sand-50 px-2.5 py-0.5 text-sm font-bold">{t('collection.pcs', { count: p.qty })}</span>
+            )}
           </button>
         </li>
       ))}

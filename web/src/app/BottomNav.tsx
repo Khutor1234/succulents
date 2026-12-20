@@ -121,6 +121,9 @@ function Item({
   )
 }
 
+/** «Каталог» — категорії й колекції людей */
+const inCatalog = (path: string) => path.startsWith('/c/') || path.startsWith('/collections')
+
 function BuyerNav() {
   const { t } = useTranslation()
   const count = useCart(selectCount)
@@ -128,7 +131,7 @@ function BuyerNav() {
   return (
     <Bar cols={5} label={t('nav.bottom')}>
       <Item to="/" end icon={<Home {...ICON} />} label={t('nav.home')} />
-      <Item to="/c/plants" match={(p) => p.startsWith('/c/')} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
+      <Item to="/c/plants" match={inCatalog} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
       <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/cart" icon={<ShoppingBag {...ICON} />} label={t('nav.cart')} badge={count} />
       {user ? (
@@ -147,8 +150,8 @@ function SellerNav() {
   return (
     <Bar cols={5} label={t('admin.menu')}>
       {/* «Магазин» — швидкий перехід із адмінки на вітрину; підсвічений на будь-якій сторінці магазину */}
-      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !p.startsWith('/c/') && !p.startsWith('/blog')} />
-      <Item to="/c/plants" match={(p) => p.startsWith('/c/')} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
+      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !inCatalog(p) && !p.startsWith('/blog')} />
+      <Item to="/c/plants" match={inCatalog} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
       <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/admin/orders" icon={<ClipboardList {...ICON} />} label={t('admin.orders')} badge={newCount} />
       {/* Адмінка — огляд з усіма розділами; підсвічена в кожному з них (крім «Замовлень» — вони поруч) */}
