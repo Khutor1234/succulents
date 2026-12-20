@@ -41,7 +41,7 @@ export const PROMO_DEFAULTS: PromoSettings = {
   levels: [
     { name: 'Сукулюбчик', from: 10_000_00, percent: 5 },
     { name: 'Сукулентоман', from: 20_000_00, percent: 10 },
-    { name: 'Сукулентій Великий', from: 30_000_00, percent: 15 },
+    { name: 'Сукулентозавр', from: 30_000_00, percent: 15 },
   ],
 }
 export const BUNDLE_SIZE = 3
