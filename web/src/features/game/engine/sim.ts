@@ -9,12 +9,13 @@ import { SHOP_PLANTS } from './plants'
 import { lotOdds, rank, RARITY_POLLEN, rarityOfPrice, rollRarity } from './rarity'
 import { chance, clamp, pick, roll } from './rng'
 import { PESTS, SEASONS, type GameState, type Lot, type Order, type PestId, type Plant, type Season, type Tone, type Wish } from './types'
+import { isOpen, unlockLevel } from './unlock'
 import { baseValue } from './value'
 
 export const SLOTS = 4
 export const seasonOf = (day: number): Season => SEASONS[Math.floor(day / SEASON_DAYS) % 4]
-export const levelOf = (xp: number) => Math.floor(Math.sqrt(xp / 40)) + 1
-export const xpFor = (level: number) => (level - 1) ** 2 * 40
+export const levelOf = (xp: number) => Math.floor(Math.sqrt(xp / 25)) + 1
+export const xpFor = (level: number) => (level - 1) ** 2 * 25
 
 /** Температура й вітер зараз */
 export function climate(s: GameState) {
@@ -75,24 +76,27 @@ export function newOrder(s: GameState): Order {
 
 const shopValue = (p: (typeof SHOP_PLANTS)[number]) => baseValue({ shopId: p.id, name: p.name, genus: p.genus, look: p.look })
 
-/** Що привезли на ринок цього тижня: рідкісніші — з вищим рівнем */
+/** Що привезли на ринок цього тижня: лише вже відкриті рослини, рідкісніші — з вищим рівнем, одна — зі щойно відкритих */
 export function newLots(s: GameState): Lot[] {
-  const odds = lotOdds(levelOf(s.xp))
+  const level = levelOf(s.xp)
+  const odds = lotOdds(level)
+  const open = SHOP_PLANTS.filter((x) => isOpen(s, level, x.id))
+  const fresh = open.filter((x) => unlockLevel(x.id) === level && !s.album.includes(x.id))
   const lots: Lot[] = []
   while (lots.length < 6) {
     const rarity = rollRarity(s, odds)
-    const p = pick(s, SHOP_PLANTS.filter((x) => rarityOfPrice(x.price) === rarity))
-    if (lots.some((l) => l.shopId === p.id)) continue
+    const p = pick(s, !lots.length && fresh.length ? fresh : open.filter((x) => rarityOfPrice(x.price) === rarity))
+    if (!p || lots.some((l) => l.shopId === p.id)) continue
     const risky = lots.length >= 4
     lots.push({ shopId: p.id, risky, price: Math.round(shopValue(p) * (risky ? 0.7 : 1.15)) })
   }
   return lots
 }
-/** Рослина на обмін за пилок: завжди рідкісна, з рівнем — рідкісніша */
+/** Рослина на обмін за пилок: завжди рідкісна, з рівнем — рідкісніша; може бути на рівень попереду */
 export function newSwap(s: GameState): GameState['swap'] {
   const level = levelOf(s.xp)
   const top = level < 3 ? 2 : level < 6 ? 3 : 4
-  const p = pick(s, SHOP_PLANTS.filter((x) => rank(rarityOfPrice(x.price)) >= 2 && rank(rarityOfPrice(x.price)) <= top && !s.album.includes(x.id))) ?? pick(s, SHOP_PLANTS)
+  const p = pick(s, SHOP_PLANTS.filter((x) => rank(rarityOfPrice(x.price)) >= 2 && rank(rarityOfPrice(x.price)) <= top && unlockLevel(x.id) <= level + 1 && !s.album.includes(x.id))) ?? pick(s, SHOP_PLANTS)
   return { shopId: p.id, pollen: RARITY_POLLEN[rarityOfPrice(p.price)] }
 }
 
@@ -145,7 +149,7 @@ function live(s: GameState, p: Plant, c: Climate, calm: boolean) {
       if (p.stretch > 0.2) meet(s, 'stretch')
     }
     const burnAt = LIGHT_BURN - (variegated ? 0.07 : 0) + p.breed.look.farina * 0.015
-    if (light > burnAt && (s.day - p.placedDay < ACCLIMATE || c.temp >= HOT) && chance(s, 0.25)) {
+    if (light > burnAt && (s.day - p.placedDay < ACCLIMATE || c.temp >= HOT) && chance(s, 0.1)) {
       p.burn = clamp(p.burn + 0.07)
       if (p.burn > 0.1) meet(s, 'burn')
     } else if (p.burn > 0) p.burn = clamp(p.burn - 0.004) // обпечене листя поступово змінюється новим
@@ -262,21 +266,28 @@ function leafResult(s: GameState, p: Plant): boolean {
   return true
 }
 
-/** Нові шкідники й перехід на сусідів по полиці */
+/**
+ * Нові шкідники й перехід на сусідів по полиці. Навмисно рідко (прохання власниці 20.12.2026): хвороба — подія,
+ * а не щоденна робота. Поки хтось уже хворіє чи щойно видужав, нова біда не приходить.
+ */
+const PEST_PAUSE = 30
+const SPREAD = 0.4
 function spread(s: GameState, c: Climate) {
   const alive = s.plants.filter((p) => !p.dead && p.stage !== 'leaf')
   for (const p of alive) {
     if (!p.pest) continue
     const { id, level } = p.pest
     for (const other of alive)
-      if (!other.pest && other.shelf === p.shelf && Math.abs(other.slot - p.slot) === 1 && chance(s, PEST_INFO[id].spreads * level)) infest(other, id)
+      if (!other.pest && other.shelf === p.shelf && Math.abs(other.slot - p.slot) === 1 && chance(s, PEST_INFO[id].spreads * level * SPREAD)) infest(other, id)
   }
   // Перші три тижні — спокійні, щоб звикнути
-  if (s.day < 21 || !alive.length || !chance(s, 0.012 + alive.length * 0.0022)) return
+  if (s.day < 21 || !alive.length || alive.some((p) => p.pest)) return
+  if (s.day - (s.pestDay ?? 0) < PEST_PAUSE || !chance(s, 0.008 + alive.length * 0.0005)) return
   const p = pick(s, alive)
   if (p.pest) return
   const chances = PESTS.map((id) => PEST_INFO[id].likes({ ...c, wet: p.soil > WET, bloom: p.bloomUntil > s.day }))
   let r = roll(s) * chances.reduce((a, b) => a + b, 0)
   const at = chances.findIndex((n) => (r -= n) <= 0)
   infest(p, PESTS[Math.max(0, at)])
+  s.pestDay = s.day
 }

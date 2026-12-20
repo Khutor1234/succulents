@@ -3,7 +3,9 @@ import type { Ctx } from './ink'
 import { alpha, blob, castShadow, fill, line, mix, oval, random, shade } from './ink'
 import { at, bush, crate, decorPlant, moving, nightfall, snowCap, sprite, still } from './props'
 import type { DecorKind } from './props'
-import { birdBath, gardenBench, gardenCorner, doorLight, greenhouseFacade, mailbox, rainBarrel, shopFacade, streetLamp, well, wellRoof, wheelbarrow } from './yardHouses'
+import { birdBath, gardenBench, gardenCorner, doorLight, mailbox, rainBarrel, shopFacade, streetLamp, well, wellRoof, wheelbarrow } from './yardHouses'
+import { foreground, paintLight, yardStories } from './yardDecor'
+import { greenhouseFacade } from './yardGreenhouse'
 import { LAND, MOON, YARD_H, YARD_W, agave, bed, groundRosette, lavender, paintYardBack, pumpkin, smallFir, snowman, sunflower, treeCrown, treeTrunk, tulip } from './yardNature'
 
 const HOUSE = { greenhouse: 40, shop: 914, base: 440 }
@@ -121,7 +123,7 @@ function air(c: Ctx, time: number, { season, night }: SceneLook) {
 }
 
 /** Подвір'я між теплицею й крамницею. Двері: теплиця — x 344, крамниця — x 994; виходять на y 474. */
-export function yardScene(o: SceneLook & { level: number }): Scene {
+export function yardScene(o: SceneLook & { level: number; size?: 1 | 2 | 3 | 4 }): Scene {
   const { season, night } = o
   const snow = season === 'winter'
   const green = LAND[season].bush
@@ -130,7 +132,7 @@ export function yardScene(o: SceneLook & { level: number }): Scene {
     still(y, [x - w * 0.75, y - h * 1.2, w * 1.5, h * 1.5], (c) => bush(c, x, y, w, h, green, seed, { accents: petals, accentEvery: 9, snow }))
   const crown = sprite([-150, -290, 300, 200], (c) => treeCrown(c, season))
   const props: Prop[] = [
-    still(HOUSE.base, [10, 66, 470, 430], (c) => {
+    still(HOUSE.base, [0, 10, 490, 486], (c) => {
       if (night) doorLight(c, 344, 438, 100)
       at(c, HOUSE.greenhouse, HOUSE.base, () => greenhouseFacade(c, o))
     }),
@@ -160,6 +162,8 @@ export function yardScene(o: SceneLook & { level: number }): Scene {
     still(RIGHT_BED.y + 32, [970, 530, 390, 250], (c) => rightBed(c, o)),
     still(724, [430, 610, 250, 140], (c) => at(c, 528, 722, () => wheelbarrow(c, season))),
     still(712, [745, 600, 110, 130], (c) => at(c, 800, 710, () => birdBath(c, season))),
+    ...yardStories(o),
+    foreground(o),
     bushAt(22, 470, 76, 62, 4),
     bushAt(1336, 474, 78, 70, 5),
     bushAt(700, 284, 92, 44, 8),
@@ -188,7 +192,10 @@ export function yardScene(o: SceneLook & { level: number }): Scene {
     w: YARD_W,
     h: YARD_H,
     around: night ? mix(land, '#2b3168', 0.72) : land,
-    back: (c) => paintYardBack(c, o),
+    back: (c) => {
+      paintYardBack(c, o)
+      paintLight(c, o)
+    },
     props,
     walls: [
       [0, 0, YARD_W, 258],

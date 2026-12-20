@@ -1,10 +1,11 @@
 import { Check, HeartPulse, TrendingUp } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Button } from '../../shared/ui'
-import { BOX_ODDS, BOX_PRICE, COMPOST_SOIL, compostToSoil, buyDevice, buyLamp, buyLot, buyShelf, buySupply, canSell, DEVICE_SHOP, fits, fulfil, ill, LAMP_PRICE, MAX_SHELVES, openBox, sell, shelfPrice, SUPPLY_SHOP, swapPollen } from './engine/actions'
+import { BOX_ODDS, BOX_PRICE, COMPOST_SOIL, compostToSoil, buyDevice, buyLamp, buyLot, buyShelf, buySupply, canSell, DEVICE_SHOP, expand, fits, fulfil, ill, LAMP_PRICE, nextSize, openBox, roomOf, sell, shelfPrice, SUPPLY_SHOP, swapPollen } from './engine/actions'
 import { shopPlant } from './engine/plants'
 import { lotOdds, RARITIES, rarityOf, rarityOfPrice, type Rarity } from './engine/rarity'
 import { levelOf } from './engine/sim'
+import { unlockLevel } from './engine/unlock'
 import { sellPrice } from './engine/value'
 import { DEVICES, type GameState, type Outcome, type Plant, type SupplyId } from './engine/types'
 import { Coin } from './Coin'
@@ -15,7 +16,7 @@ import { PlantArt } from './PlantArt'
 import { Portrait } from './Portrait'
 import { RARITY_COLOR, RarityBadge, rarityTint } from './Rarity'
 import { Stock } from './Hud'
-import { DEVICE_NAME, LAMP_NAME, personFace, personName, SUPPLY_NAME, T, wishText } from './texts'
+import { buyName, DEVICE_NAME, LAMP_NAME, personFace, personName, SUPPLY_NAME, T, wishText } from './texts'
 import { conditionOf, seedOf } from './view'
 
 const M = T.market
@@ -211,6 +212,7 @@ interface MarketProps {
 }
 export function MarketWindow({ section, game, act, carried, focus, onHeal }: MarketProps) {
   const level = levelOf(game.xp)
+  const next = nextSize(game)
   const lock = (need: number) => (level < need ? need : undefined)
   const list = 'grid gap-2 md:grid-cols-2'
   const supplies = (ids: SupplyId[]) => (
@@ -267,6 +269,7 @@ export function MarketWindow({ section, game, act, carried, focus, onHeal }: Mar
               <li key={l.shopId} className="flex flex-col rounded-2xl border-2 p-2.5" style={{ borderColor: RARITY_COLOR[rarityOfPrice(p.price)], background: rarityTint(rarityOfPrice(p.price), 10) }}>
                 <PlantArt look={p.look} className="mx-auto w-24" title={p.name} />
                 <RarityBadge rarity={rarityOfPrice(p.price)} className="mt-1 self-center" />
+                {unlockLevel(p.id) === level && !game.album.includes(p.id) && <p className="mt-1 text-center text-xs font-bold text-sunset-600">{M.isNew}</p>}
                 <p className="my-1.5 text-center text-sm leading-tight font-bold">{p.name}</p>
                 {l.risky && <p className="mt-1 text-xs leading-tight text-sunset-600">{M.risky}</p>}
                 <Button variant={l.sold ? 'secondary' : 'sand'} className="mt-auto w-full translate-y-0.5 px-2!" disabled={l.sold || game.coins < l.price} onClick={() => act((s) => buyLot(s, l.shopId))}>
@@ -299,7 +302,8 @@ export function MarketWindow({ section, game, act, carried, focus, onHeal }: Mar
   return (
     <div className="space-y-6">
         <ul className={list}>
-          {game.shelves.length < MAX_SHELVES && <Row art="shelf" focus={focus.includes('shelf')} name={M.newShelf} hint={M.newShelfHint} price={shelfPrice(game)} coins={game.coins} onBuy={() => act(buyShelf)} />}
+          {game.shelves.length < roomOf(game) && <Row art="shelf" focus={focus.includes('shelf')} name={M.newShelf} hint={M.newShelfHint} price={shelfPrice(game)} coins={game.coins} onBuy={() => act(buyShelf)} />}
+          {next && <Row art="shelf" focus={focus.includes('grow')} name={buyName('grow')} hint={game.shelves.length < roomOf(game) ? `${M.growHint}: ${roomOf(game)} → ${next.room}` : `${M.noRoomHint}. ${roomOf(game)} → ${next.room}`} price={next.price} locked={lock(next.level)} coins={game.coins} onBuy={() => act(expand)} />}
           {game.shelves.map((shelf, i) =>
             shelf.lamp < 2 ? (
               <Row key={i} art={shelf.lamp ? 'lamp2' : 'lamp1'} focus={focus.includes(`lamp:${i}`)} name={`${M.lampFor} ${i + 1}`} hint={`${LAMP_NAME[shelf.lamp]} → ${LAMP_NAME[shelf.lamp + 1].toLowerCase()}`} price={LAMP_PRICE[shelf.lamp + 1]} coins={game.coins} onBuy={() => act((s) => buyLamp(s, i))} />

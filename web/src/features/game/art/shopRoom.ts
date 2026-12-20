@@ -3,6 +3,7 @@ import type { SceneLook } from './scene'
 import type { Ctx, P2 } from './ink'
 import { INK, PAL, across, alpha, blob, box, castShadow, down, fill, glow, inside, line, mix, oval, planks, poly, random, shade, solid, tint } from './ink'
 import { TAU, at, decorPlant, dots, foliage, label, leaf, nightfall, pendantLamp, slab, snowCap, stringLights, wood } from './props'
+import { ceilingHerbs, floorShine } from './shopDecor'
 
 export const SHOP_W = 1000
 export const SHOP_H = 760
@@ -221,8 +222,10 @@ function front(c: Ctx, o: SceneLook) {
 
 export function paintShopBack(c: Ctx, o: SceneLook) {
   floor(c, o)
+  floorShine(c, o, SHOP_W, WALL, SHOP_H)
   wall(c, o)
   front(c, o)
+  ceilingHerbs(c)
   const pegs: P2[] = [[12, 12], [200, 14], [388, 12], [612, 12], [790, 14], [988, 12]]
   stringLights(c, pegs, 9, o.night)
   for (const x of [448, 606]) pendantLamp(c, x, 43, 10, 0.78, o.night)

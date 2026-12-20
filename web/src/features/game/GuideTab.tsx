@@ -1,23 +1,27 @@
 import { Check } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router'
 import type { ItemId } from './art/items'
 import type { PestArtId } from './art/pests'
 import { SHOP_PLANTS } from './engine/plants'
 import { RARITIES, rank, rarityOfPrice } from './engine/rarity'
 import { DEVICES, PESTS, SUPPLIES, type GameState } from './engine/types'
+import { levelOf } from './engine/sim'
+import { isOpen, LAST_UNLOCK, opensAt } from './engine/unlock'
 import { FACTS } from './facts'
 import { ItemArt, PestArt } from './Picture'
+import { PlantArt } from './PlantArt'
 import { RARITY_COLOR, RarityBadge } from './Rarity'
 import { DEVICE_NAME, PEST_TEXT, say, SUPPLY_NAME, T, TROUBLE_TEXT, type ProblemText } from './texts'
 
+const EcheveriaGuide = lazy(() => import('./EcheveriaGuide'))
 const G = T.guide
 const PROBLEMS: [string, ProblemText][] = [...Object.entries(TROUBLE_TEXT), ...PESTS.map((id): [string, ProblemText] => [id, PEST_TEXT[id]])]
 type Tab = keyof typeof G.tabs
 
 /** Довідник: хвороби й шкідники, товари, альбом, цікаве з джерелами й щоденник — усе з малюнками */
 export function GuideTab({ game }: { game: GameState }) {
-  const [tab, setTab] = useState<Tab>('problems')
+  const [tab, setTab] = useState<Tab>('echeverias')
   return (
     <>
       <nav aria-label={T.tabs.guide} className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
@@ -27,6 +31,11 @@ export function GuideTab({ game }: { game: GameState }) {
           </button>
         ))}
       </nav>
+      {tab === 'echeverias' && (
+        <Suspense fallback={<div className="min-h-96" />}>
+          <EcheveriaGuide game={game} />
+        </Suspense>
+      )}
       {tab === 'problems' && <Illnesses met={game.met} />}
       {tab === 'items' && <Items />}
       {tab === 'album' && <Album game={game} />}
@@ -92,11 +101,16 @@ const Items = () => (
 )
 
 function Album({ game }: { game: GameState }) {
+  const level = levelOf(game.xp)
+  const next = opensAt(level + 1).filter((p) => !game.album.includes(p.id))
   const album = SHOP_PLANTS.filter((p) => game.album.includes(p.id)).sort((a, b) => rank(rarityOfPrice(b.price)) - rank(rarityOfPrice(a.price)))
   return (
     <>
       <p className="mb-3 font-bold">
         {album.length} / {SHOP_PLANTS.length}. <span className="font-medium text-sand-700">{G.albumHint}</span>
+      </p>
+      <p className="mb-3 text-sm">
+        {G.open}: <strong>{SHOP_PLANTS.filter((p) => isOpen(game, level, p.id)).length}</strong> / {SHOP_PLANTS.length}
       </p>
       <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
         {RARITIES.map((r) => (
@@ -118,6 +132,21 @@ function Album({ game }: { game: GameState }) {
           </li>
         ))}
       </ul>
+      {level < LAST_UNLOCK && next.length > 0 && (
+        <section className="mt-6">
+          <h3 className="mb-2 font-bold">
+            {G.nextLevel} {level + 1}: {next.length}
+          </h3>
+          {/* Лише тіні: хто саме — побачите на новому рівні */}
+          <div className="flex flex-wrap gap-2" aria-hidden>
+            {next.slice(0, 12).map((p) => (
+              <span key={p.id} className="rounded-2xl bg-sand-200 p-2">
+                <PlantArt look={p.look} pot="plastic" className="w-16 opacity-35 brightness-0 dark:invert" />
+              </span>
+            ))}
+          </div>
+        </section>
+      )}
     </>
   )
 }

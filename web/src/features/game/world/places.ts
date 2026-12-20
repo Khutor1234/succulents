@@ -1,4 +1,4 @@
-import { blooming, broodReady, MAX_SHELVES, podsReady, shelfPrice, thirsty } from '../engine/actions'
+import { blooming, broodReady, podsReady, roomOf, shelfPrice, thirsty } from '../engine/actions'
 import { shopPlant } from '../engine/plants'
 import { levelOf, seasonOf, SLOTS } from '../engine/sim'
 import type { GameState, Plant } from '../engine/types'
@@ -37,8 +37,8 @@ export function markOf(s: GameState, p: Plant): MarkKind | null {
 
 export function sceneOf(place: Place, s: GameState, night: boolean): Scene {
   const look = { season: seasonOf(s.day), night }
-  if (place === 'greenhouse') return greenhouseScene({ ...look, shelves: s.shelves, devices: s.devices }, MAX_SHELVES)
-  if (place === 'yard') return yardScene({ ...look, level: levelOf(s.xp) })
+  if (place === 'greenhouse') return greenhouseScene({ ...look, shelves: s.shelves, devices: s.devices, size: s.size }, roomOf(s))
+  if (place === 'yard') return yardScene({ ...look, level: levelOf(s.xp), size: s.size })
   const plants = s.lots.map((l) => {
     const p = shopPlant(l.shopId)
     if (!p || l.sold) return null
@@ -51,7 +51,7 @@ export function sceneOf(place: Place, s: GameState, night: boolean): Scene {
 export const sceneKey = (place: Place, s: GameState, night: boolean) =>
   JSON.stringify([
     place, night, seasonOf(s.day),
-    place === 'greenhouse' ? [s.shelves, s.devices] : place === 'yard' ? levelOf(s.xp) : [s.lots.map((l) => [l.shopId, l.sold]), s.orders.length, s.shelves.length],
+    place === 'greenhouse' ? [s.shelves, s.devices, s.size] : place === 'yard' ? [levelOf(s.xp), s.size] : [s.lots.map((l) => [l.shopId, l.sold]), s.orders.length, s.shelves.length],
   ])
 
 export const plantSpot = (p: Plant): Spot => {

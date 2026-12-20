@@ -16,7 +16,7 @@ const QUESTS: { kind: Counted; need: [number, number]; level: number; reward: Re
   { kind: 'grown', need: [1, 3], level: 1, reward: { coins: 25 } },
   { kind: 'planted', need: [1, 2], level: 1, reward: { coins: 22 } },
   { kind: 'orders', need: [1, 2], level: 1, reward: { coins: 30, pollen: 1 } },
-  { kind: 'cured', need: [1, 2], level: 2, reward: { coins: 28, pollen: 1 } },
+  { kind: 'cured', need: [1, 1], level: 2, reward: { coins: 28, pollen: 1 } },
   { kind: 'pollen', need: [3, 6], level: 2, reward: { coins: 24, pollen: 2 } },
   { kind: 'crossed', need: [1, 1], level: 2, reward: { coins: 30, pollen: 3 } },
 ]
@@ -25,6 +25,8 @@ export const QUEST_SLOTS = 3
 export function newQuest(s: GameState): Quest {
   const level = levelOf(s.xp)
   const busy = new Set(s.quests.map((q) => q.kind))
+  // Лікувати просимо, лише коли є кого: хворіють рідко
+  if (!s.plants.some((p) => p.pest?.seen && !p.dead)) busy.add('cured')
   const q = pick(s, QUESTS.filter((x) => x.level <= level && !busy.has(x.kind)))
   const need = q.need[0] + Math.floor(roll(s) * (q.need[1] - q.need[0] + 1))
   // Більше роботи й вищий рівень — більша нагорода
@@ -55,7 +57,7 @@ export const GOALS: Goal[] = [
   ...steps('cultivars', (s) => s.cultivars.length, [[1, { coins: 60, pollen: 3 }], [10, { coins: 350, pollen: 20 }]]),
   ...steps('orders', (s) => s.stats.orders, [[5, { coins: 60 }], [25, { coins: 250, pollen: 8 }]]),
   ...steps('trim', (s) => s.done.trim ?? 0, [[20, { coins: 50, compost: 10 }]]),
-  ...steps('shelves', (s) => s.shelves.length, [[4, { coins: 60 }], [10, { coins: 500, pollen: 15 }]]),
+  ...steps('shelves', (s) => s.shelves.length, [[4, { coins: 60 }], [10, { coins: 500, pollen: 15 }], [16, { coins: 900, pollen: 25 }]]),
 ]
 export const goalReady = (s: GameState, g: Goal) => !s.goals.includes(g.id) && g.have(s) >= g.need
 /** Показуємо з кожного ряду лише найближче досягнення — довгого списку ніхто не читає */

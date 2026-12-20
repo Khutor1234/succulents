@@ -11,20 +11,20 @@ export const SOIL = 96
 /** Шлях стебла, що нахиляється до світла (ліворуч) */
 const bend = (x: number, y: number, h: number, lean: number) => [0, 0.25, 0.5, 0.75, 1].map((t): P2 => [x - lean * t * t, y - h * t])
 
-export function rosette(p: Plant, k: number, o: { pups?: boolean; m?: number; rings?: number; lift?: number } = {}) {
+export function rosette(p: Plant, k: number, o: { pups?: boolean; n?: number; lift?: number } = {}) {
   const { look, s, r } = p
-  const R = 49 * k
+  const R = 53 * k
   const h = s.stretch * 34 * k + (o.lift ?? 0) + s.rot * 3 + 20 * k
   const path = bend(CX, SOIL, h, s.stretch * 13 + s.rot * 5)
   const top = path[4]
   const pups = o.pups ? [[-36, -2, 0.36], [36, 0, 0.38], [-25, 9, 0.32], [27, 10, 0.3]] : []
-  const pup = ([dx, dy, z]: number[]) => p.rosette(CX + dx * k, SOIL + dy * k - 3, R * z * 1.1, { m: 6, rings: 3, tilt: dx * 0.008, old: 0.8 })
+  const pup = ([dx, dy, z]: number[]) => p.rosette(CX + dx * k, SOIL + dy * k - 3, R * z * 1.1, { n: 16, tilt: dx * 0.008, old: 0.8 })
   pups.slice(0, 2).forEach(pup)
   p.stem(path, 5.4 * k)
   if (look.monstrose)
     // Кілька точок росту, листя різного розміру
-    for (const [dx, dy, z] of [[-17, -1, 0.66], [17, -5, 0.7], [-2, -13, 0.58], [3, 8, 0.6]]) p.rosette(top[0] + dx * k, top[1] + dy * k, R * z * (0.9 + r() * 0.25), { m: 6, rings: 3, wild: 0.5, tilt: dx * 0.018 })
-  else p.rosette(top[0], top[1], R * (1 - s.stretch * 0.2), { m: o.m, rings: o.rings, tilt: -s.stretch * 0.3, path: s.stretch > 0.15 ? path.slice(1) : undefined })
+    for (const [dx, dy, z] of [[-17, -1, 0.66], [17, -5, 0.7], [-2, -13, 0.58], [3, 8, 0.6]]) p.rosette(top[0] + dx * k, top[1] + dy * k, R * z * (0.9 + r() * 0.25), { n: 18, wild: 0.5, tilt: dx * 0.018 })
+  else p.rosette(top[0], top[1], R * (1 - s.stretch * 0.2), { n: o.n, tilt: -s.stretch * 0.3, path: s.stretch > 0.15 ? path.slice(1) : undefined })
   pups.slice(2).forEach(pup)
 }
 
@@ -59,7 +59,7 @@ export function crest(p: Plant, k: number) {
       const t = ((q + 0.5) / n) * 2 - 1
       const [x, y] = ridge(t * 0.97)
       const e = up * RAD - s.dry * 0.15 - (s.dead ? 0.4 : 0)
-      p.leaf({ x, y: y + down * k, th: side * (90 - t * 66) * RAD, e0: e, e1: e + 0.35, len: len * size * k * (1 - 0.3 * t * t) * (0.86 + ((q * 7 + row * 3) % 5) * 0.045), wide: 1.1, cam: 40 * RAD, age: age * (0.7 + r() * 0.35), lit: -t * 0.5 + (row - 3) * 0.2 })
+      p.leaf({ x, y: y + down * k, th: side * (90 - t * 66) * RAD, e0: e, e1: e + 0.35, len: len * size * k * (1 - 0.3 * t * t) * (0.86 + ((q * 7 + row * 3) % 5) * 0.045), wide: 1.1, cam: 40 * RAD, age: age * (0.7 + r() * 0.35) })
     }
   })
 }
@@ -77,8 +77,8 @@ export function bush(p: Plant, k: number) {
   for (const a of at.slice(0, 5)) p.stem([fork, [lerp(fork[0], a[0], 0.6), lerp(fork[1], a[1], 0.35)], a], 3.2 * k)
   p.stem([[CX + 1, SOIL + 1], [CX + 0.5, SOIL - 6 * k], fork], 7 * k)
   const R = (look.leaf === 'narrow' ? 29 : broad ? 32 : look.leaf === 'finger' || look.leaf === 'tube' ? 27 : 25.5) * k
-  const m = [5, 5, 6, 7][look.density]
-  at.forEach((a, i) => p.rosette(a[0], a[1], R * heads[i][2] * (1 - s.stretch * 0.15), { m, rings: look.density > 1 && !broad ? 3 : 2, cam: 42 * RAD, tilt: (heads[i][0] / 34) * 0.42 - s.stretch * 0.3, old: heads[i][1] < 20 ? 1 : 0.78, low: look.density > 1 ? 4 : 12, wild: look.monstrose ? 0.5 : 0 }))
+  const n = [9, 11, 14, 18][look.density] - (broad ? 3 : 0)
+  at.forEach((a, i) => p.rosette(a[0], a[1], R * heads[i][2] * (1 - s.stretch * 0.15), { n, cam: 42 * RAD, tilt: (heads[i][0] / 34) * 0.42 - s.stretch * 0.3, old: heads[i][1] < 20 ? 1 : 0.78, low: look.density > 1 ? 4 : 12, wild: look.monstrose ? 0.5 : 0 }))
 }
 
 /** Стовпчики: листя ярусами вздовж стебла */
@@ -101,9 +101,9 @@ export function column(p: Plant, k: number) {
       const ring = Array.from({ length: m }, (_, j) => ((j + (i % 2) / 2) / m) * 360 + 90 + r() * 8 + (look.monstrose ? r() * 50 : 0)).sort((c, d) => Math.sin(c * RAD) - Math.sin(d * RAD))
       for (const th of ring) {
         const e = lerp(16, 44, t) + (slim ? 0 : 16) + (top ? 14 : 0) - s.dry * 10 - (s.dead ? 30 : 0)
-        p.leaf({ x, y, th: th * RAD, e0: e * RAD, e1: (e + 30) * RAD, len: len * lerp(1.12, 0.82, t), wide: slim ? 1.5 : 1.15, cam: 34 * RAD, age: 1 - t, lit: -Math.cos(th * RAD) * 0.5 - dx * 0.008 + t * 0.4 - 0.2 })
+        p.leaf({ x, y, th: th * RAD, e0: e * RAD, e1: (e + 30) * RAD, len: len * lerp(1.12, 0.82, t), wide: slim ? 1.5 : 1.15, cam: 34 * RAD, age: 1 - t })
       }
-      if (top) p.leaf({ x, y: y - 1, th: 90 * RAD, e0: 70 * RAD, e1: 88 * RAD, len: len * 0.75, wide: 1.3, cam: 34 * RAD, age: 0, lit: 0.4 })
+      if (top) p.leaf({ x, y: y - 1, th: 90 * RAD, e0: 70 * RAD, e1: 88 * RAD, len: len * 0.75, wide: 1.3, cam: 34 * RAD, age: 0 })
     }
   }
 }
@@ -130,7 +130,7 @@ export function mat(p: Plant, k: number) {
         p.bead(x + Math.cos(a) * 4.9 * R, y + Math.sin(a) * 3.6 * R, 2.9 * R, old)
       }
       for (const [dx, dy, q] of [[-1.9, -1.8, 2.4], [2, -1.6, 2.3], [0, 0.4, 2.3], [0, -3, 1.6]]) p.bead(x + dx * R, y + dy * R, q * R, 0.1)
-    } else p.rosette(x, y, 17.5 * k * z, { m: look.density > 1 ? 7 : 6, rings: 3, cam: 46 * RAD, tilt: (x - CX) * 0.013, old, wild: look.monstrose ? 0.4 : 0 })
+    } else p.rosette(x, y, 17.5 * k * z, { n: look.density > 1 ? 18 : 14, cam: 46 * RAD, tilt: (x - CX) * 0.013, old, wild: look.monstrose ? 0.4 : 0 })
   }
 }
 
@@ -166,7 +166,7 @@ export function trailing(p: Plant, k: number) {
     else
       for (const [[x, y], a, t] of where.reverse()) {
         const z = size * (t > 0.85 ? 0.8 : 1) * (0.92 + r() * 0.16)
-        for (const side of look.density > 1 ? [-1, 1, 0] : [-1, 1]) p.leaf({ x, y, th: 0, e0: -a - side * 0.85, e1: -a - side * 0.35, len: z * (side ? 1 : 0.85), wide: 1.1, cam: 0, flat: true, age: 1 - t, lit: side * Math.sign(dx) * -0.2 - dx * 0.008 })
+        for (const side of look.density > 1 ? [-1, 1, 0] : [-1, 1]) p.leaf({ x, y, th: 0, e0: -a - side * 0.85, e1: -a - side * 0.35, len: z * (side ? 1 : 0.85), wide: 1.1, cam: 0, flat: true, age: 1 - t })
       }
   }
   // Пишна верхівка в горщику
@@ -176,7 +176,7 @@ export function trailing(p: Plant, k: number) {
       const d = Math.sqrt((38 - i) / 38)
       p.bead(CX + Math.cos(i * GOLDEN) * d * 31 * kt, SOIL - 8 + Math.sin(i * GOLDEN) * d * 8 - (1 - d) * 15 * kt, size * (0.85 + r() * 0.42), d * 0.6, i % 2 === 0)
     }
-  } else for (const [dx, dy] of [[-12, -23], [13, -22], [-25, -12], [25, -12], [0, -14], [-11, -3], [12, -3]]) p.rosette(CX + dx * kt, SOIL + dy * kt, size * 1.35, { m: 6, rings: 3, cam: 50 * RAD, tilt: dx * 0.02, old: 0.7 })
+  } else for (const [dx, dy] of [[-12, -23], [13, -22], [-25, -12], [25, -12], [0, -14], [-11, -3], [12, -3]]) p.rosette(CX + dx * kt, SOIL + dy * kt, size * 1.35, { n: 14, cam: 50 * RAD, tilt: dx * 0.02, old: 0.7 })
 }
 
 /** Листок, що вкорінюється: лежить на ґрунті, з рожевими корінцями й маленькою розеткою */
@@ -192,8 +192,8 @@ export function leafCutting(p: Plant, size: number) {
   const { look } = p
   const len = look.leaf === 'bead' ? 24 : look.leaf === 'narrow' ? 50 : 44
   const wide = look.leaf === 'narrow' ? 1.5 : look.leaf === 'round' ? 0.95 : 1.2
-  p.leaf({ x, y, th: 0, e0: 4 * RAD, e1: 34 * RAD, len, wide, cam: 0, flat: true, age: 0.5, lit: 0.2 })
-  p.rosette(x - 1, y - 2 - size * 3, 8 + size * 13, { m: 6, rings: size > 0.5 ? 3 : 2, old: 0.5 })
+  p.leaf({ x, y, th: 0, e0: 4 * RAD, e1: 34 * RAD, len, wide, cam: 0, flat: true, age: 0.5 })
+  p.rosette(x - 1, y - 2 - size * 3, 8 + size * 13, { n: size > 0.5 ? 15 : 9, old: 0.5 })
 }
 
 /** Живець кущика чи звислої рослини: гілочка з голим низом */
@@ -201,8 +201,8 @@ export function branch(p: Plant, k: number) {
   const path = bend(CX + 2, SOIL, 42 * k, 3)
   p.stem(path, 5.4 * k)
   const len = 29 * k * (p.look.leaf === 'bead' ? 0.6 : 1)
-  for (const [i, th] of [[2, 180], [2, 0], [3, 150], [3, 30]]) p.leaf({ x: path[i][0], y: path[i][1], th: th * RAD, e0: 20 * RAD, e1: 45 * RAD, len, cam: 30 * RAD, age: 0.7, lit: th > 90 ? 0.3 : -0.3 })
-  p.rosette(path[4][0], path[4][1], len * 1.25, { m: 6, rings: 3, cam: 38 * RAD, old: 0.6, low: 8 })
+  for (const [i, th] of [[2, 180], [2, 0], [3, 150], [3, 30]]) p.leaf({ x: path[i][0], y: path[i][1], th: th * RAD, e0: 20 * RAD, e1: 45 * RAD, len, cam: 30 * RAD, age: 0.7 })
+  p.rosette(path[4][0], path[4][1], len * 1.25, { n: 13, cam: 38 * RAD, old: 0.6, low: 8 })
 }
 
 /** Сіянці: багато крихіток, кожна зі своїм листям; більший size — більше листочків */
@@ -216,11 +216,12 @@ export function seedlings(p: Plant, size: number, y0: number, wide: number) {
     const stalk = curve([[x, y + 0.5], [x - s.stretch, y - h * 0.5], [x - s.stretch * 2, y - h]])
     p.stroke(stalk, 2.4, p.ink(p.body))
     p.stroke(stalk, 1.4, mix(p.body, '#f7c9b0', 0.5))
-    p.rosette(x - s.stretch * 2, y - h, z, { m: s.dead ? 3 : size < 0.35 ? 4 : 5, rings: size > 0.4 ? 3 : 2, cam: 44 * RAD, low: 10, old: 0.2 + r() * 0.8 })
+    p.rosette(x - s.stretch * 2, y - h, z, { n: s.dead ? 5 : size < 0.35 ? 7 : 12, cam: 44 * RAD, low: 10, old: 0.2 + r() * 0.8 })
   }
 }
 
 /** Опале листя на ґрунті */
 export function fallen(p: Plant) {
+  p.flush()
   for (const [x, y, e] of [[35, 99, 170], [85, 100, 12], [52, 101, 190]]) p.leaf({ x, y, th: 0, e0: e * RAD, e1: (e + (e > 90 ? -18 : 18)) * RAD, len: p.look.leaf === 'bead' ? 9 : 14, wide: 0.95, cam: 0, flat: true, age: 1 })
 }

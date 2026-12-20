@@ -156,6 +156,10 @@ export interface GameState {
   /** З квітів; на нього запилюють і вимінюють рідкісні рослини */
   pollen: number
   xp: number
+  /** Розмір теплиці (немає — старе збереження, доповнює fillIn) */
+  size: 1 | 2 | 3 | 4
+  /** Коли востаннє з'являвся новий шкідник */
+  pestDay?: number
   rng: number
   nextId: number
   plants: Plant[]

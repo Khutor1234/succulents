@@ -81,6 +81,10 @@ export class Stage {
   private phase = 0
   private keys = new Set<string>()
   private hover: Spot | null = null
+  /** Де миша, у точках екрана: камера їде, а миша стоїть — під нею вже інше місце */
+  private mouse: { clientX: number; clientY: number } | null = null
+  /** Намальовані зараз написи: натискається й сам напис, а не лише річ під ним */
+  private labels: { area: Rect; spot: Spot }[] = []
   private sparks: Particle[] = []
   private floats: Float[] = []
   private wobbling: { x: number; y: number; age: number } | null = null
@@ -111,12 +115,12 @@ export class Stage {
       'pointermove',
       (e) => {
         if (e.pointerType === 'touch') return
-        this.hover = this.spotAt(this.toWorld(e))
-        canvas.style.cursor = this.hover ? 'pointer' : 'default'
+        this.mouse = { clientX: e.clientX, clientY: e.clientY }
+        this.point()
       },
       { signal },
     )
-    canvas.addEventListener('pointerleave', () => (this.hover = null), { signal })
+    canvas.addEventListener('pointerleave', () => (this.mouse = this.hover = null), { signal })
     window.addEventListener('keydown', (e) => this.onKey(e), { signal })
     window.addEventListener('keyup', (e) => this.keys.delete(e.code), { signal })
     window.addEventListener('blur', () => this.keys.clear(), { signal })
@@ -136,6 +140,7 @@ export class Stage {
     this.back = null
     this.furniture = scene.props.map((prop) => ({ prop }))
     this.hover = null
+    this.labels = []
     if (at) {
       this.cancel()
       this.hero = { ...at }
@@ -210,11 +215,20 @@ export class Stage {
 
   // ---------- Натискання ----------
 
-  private toWorld(e: PointerEvent): Point {
+  /** На що показує миша */
+  private point() {
+    if (!this.mouse) return
+    this.hover = this.spotAt(this.toWorld(this.mouse))
+    const cursor = this.hover ? 'pointer' : 'default'
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor
+  }
+  private toWorld(e: { clientX: number; clientY: number }): Point {
     const r = this.canvas.getBoundingClientRect()
     return { x: (e.clientX - r.left) / this.scale + this.cam.x, y: (e.clientY - r.top) / this.scale + this.cam.y }
   }
   private spotAt(p: Point, pad = 0): Spot | null {
+    const label = this.labels.findLast((l) => within(l.area, p, pad + 4))
+    if (label) return label.spot
     return this.things.spots.findLast((s) => within(s.area, p, pad)) ?? this.scene?.spots.find((s) => within(s.area, p, pad)) ?? null
   }
   private onKey(e: KeyboardEvent) {
@@ -357,6 +371,7 @@ export class Stage {
     this.time += dt
     const walking = this.step(dt)
     this.follow(dt)
+    this.point()
     this.draw(this.scene, walking, dt)
   }
 
@@ -483,14 +498,22 @@ export class Stage {
     const near = this.nearest()
     // Не під кнопками вгорі екрана; меблі вже майже сховались — підпису не треба
     const top = this.cam.y + 82 / this.scale
+    const v = this.view()
+    const bottom = this.cam.y + v.h - v.bottom - 24
+    // На телефоні місце дрібніше, а напис має читатись і натискатись так само
+    const u = 1 / Math.min(1, this.scale)
+    this.labels = []
     const label = (s: Spot, strong: boolean) => {
-      if (s.area[1] + s.area[3] < top + 40) return
-      const size = strong ? 16 : 14
+      if (s.area[1] + s.area[3] < top + 40 || s.area[1] > bottom + 60) return
+      const size = (strong ? 16 : 14) * u
       c.font = `700 ${size}px "DM Sans", sans-serif`
-      const w = c.measureText(s.label).width + 22
+      const w = c.measureText(s.label).width + 22 * u
       const x = Math.min(scene.w - w / 2 - 8, Math.max(w / 2 + 8, s.area[0] + s.area[2] / 2))
-      const y = Math.max(top, s.area[1] - 14)
-      const p = box(x - w / 2, y - 15, w, 30, 15)
+      // Річ унизу закрита кнопками — напис стоїть над ними
+      const y = Math.max(top, Math.min(bottom, s.area[1] - 14))
+      const area: Rect = [x - w / 2, y - 15 * u, w, 30 * u]
+      this.labels.push({ area, spot: s })
+      const p = box(...area, 15 * u)
       fill(c, p, strong ? PAL.greenDark : 'rgba(255,246,228,.94)')
       line(c, p, 2, strong ? INK : alpha(INK, 0.55))
       c.fillStyle = strong ? PAL.cream : INK

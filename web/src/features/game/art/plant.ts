@@ -56,7 +56,7 @@ function plantAt(p: Plant, k: number, size: number, row: number) {
   if (row) seedlings(p, size, row, 41)
   else if (s.stage === 'leaf') leafCutting(p, size)
   else if (s.stage === 'cutting' && look.growth !== 'rosette' && !look.crest) branch(p, k)
-  else if (s.stage === 'cutting') rosette(p, k, { m: 6, rings: 3, lift: 11 })
+  else if (s.stage === 'cutting') rosette(p, k, { n: 16, lift: 11 })
   else if (look.crest) crest(p, k)
   else if (look.growth === 'bush') bush(p, k)
   else if (look.growth === 'column') column(p, k)
@@ -64,6 +64,7 @@ function plantAt(p: Plant, k: number, size: number, row: number) {
   else if (look.growth === 'trailing') trailing(p, k)
   else rosette(p, k, { pups: look.clumping && s.stage === 'adult' })
   if (!row && (s.soggy > 0.3 || s.dead)) fallen(p)
+  p.flush()
 }
 
 /** Малює в полотно рівно на рослину; px — точок в одиниці малюнка */
@@ -77,26 +78,40 @@ function compose(g: Ctx, w: number, h: number, px: number, look: PlantLook, o: P
   // У цвіту — трохи менша, щоб лишилось місце на квітконіс
   let k = lerp(a, b, size) * (s.dead ? 0.86 : 1) * ((s.bloom || s.pods) && look.growth !== 'mat' && look.growth !== 'trailing' ? 0.88 : 1)
   // Без горщика рослина стоїть на самому низу малюнка
-  const dy = pot === 'none' ? (look.growth === 'trailing' && !look.crest ? 3 : look.growth === 'mat' && !look.crest ? 28 : 34) : 0
+  let dy = pot === 'none' ? (look.growth === 'trailing' && !look.crest ? 3 : look.growth === 'mat' && !look.crest ? 28 : 34) : 0
   const grow = (dry = false) => {
     const l = layer(0, w, h, px)
     l.g.translate(0, dy)
-    const p = new Plant(l.g, look, s, seed, px)
+    const p = new Plant(l.g, look, s, seed, px, w, h, dy)
     p.dry = dry
     plantAt(p, k, size, tray ? (pot === 'none' ? SOIL + 1 : TRAY.soil - 5) : 0)
     return { top: l, p }
   }
   if (!tray && s.stage !== 'leaf') {
     // Не вміщається — трохи меншою
-    const { box } = grow(true).p
-    const side = look.ruffle ? 55 : 56.5
-    k *= Math.min(1, side / Math.max(CX - box[0], box[1] - CX, 1), (SOIL - 5) / Math.max(SOIL - box[2], 1))
+    for (let i = 0; i < 2; i++) {
+      const { box } = grow(true).p
+      const side = look.ruffle ? 55 : 56.5
+      const fit = Math.min(1, side / Math.max(CX - box[0], box[1] - CX, 1), (SOIL - 5) / Math.max(SOIL - box[2], 1))
+      k *= fit
+      if (pot === 'none') dy = Math.min(dy, PLANT_BOX.h - 4 - box[3])
+      if (fit > 0.96) break
+    }
   }
   const { top, p } = grow()
-  // Товстий контур лише зовні: підкладається під готову рослину
+  // Товстий контур лише зовні: під рослину підкладається її ж силует, розсунутий на всі боки
+  const rim = layer(1, w, h, 1)
+  const thick = clamp(0.8, 0.95 / px, 1.5) * px * (tray ? 0.7 : 1)
+  const turns = thick > 3 ? 20 : 12
+  for (let i = 0; i < turns; i++) rim.g.drawImage(top.el, Math.cos((i / turns) * 6.283) * thick, Math.sin((i / turns) * 6.283) * thick)
+  rim.g.globalCompositeOperation = 'source-in'
+  rim.g.fillStyle = p.ink(p.body)
+  rim.g.fillRect(0, 0, w, h)
+  top.g.save()
+  top.g.setTransform(1, 0, 0, 1, 0, 0)
   top.g.globalCompositeOperation = 'destination-over'
-  p.stroke(p.sil, clamp(3.2 / px, 2, 3.6) * (tray ? 0.7 : 1), p.ink(p.body))
-  top.g.globalCompositeOperation = 'source-over'
+  top.g.drawImage(rim.el, 0, 0)
+  top.g.restore()
 
   const wet = Math.max(s.soggy, s.rot * 0.8)
   g.save()

@@ -119,8 +119,8 @@ export function leaf(c: Ctx, x: number, y: number, len: number, wide: number, an
   c.restore()
 }
 /** Розетка сукулента (вигляд трохи згори), центр у (x, y) */
-export function rosette(c: Ctx, x: number, y: number, r: number, color: string, o: { tip?: string; seed?: number; rings?: number; flat?: number; wide?: number } = {}) {
-  const { rings = 3, flat = 0.66, wide = 0.62 } = o
+export function rosette(c: Ctx, x: number, y: number, r: number, color: string, o: { tip?: string; seed?: number; rings?: number; flat?: number; wide?: number; width?: number } = {}) {
+  const { rings = 3, flat = 0.66, wide = 0.62, width = 1.1 } = o
   const rnd = random(o.seed ?? 1)
   c.save()
   c.translate(x, y)
@@ -131,7 +131,7 @@ export function rosette(c: Ctx, x: number, y: number, r: number, color: string, 
     const list = Array.from({ length: n }, (_, i) => (i / n) * TAU + k * 0.42 + rnd() * 0.12).sort((a, b) => Math.sin(a) - Math.sin(b))
     for (const a of list) {
       const lit = 0.5 - 0.5 * Math.cos(a + 0.8)
-      leaf(c, Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12 - k * r * 0.1, R, R * wide, a, mix(shade(color, 0.14), tint(color, 0.2), lit * 0.6 + k * 0.2), { tip: o.tip, width: 1.1 })
+      leaf(c, Math.cos(a) * R * 0.12, Math.sin(a) * R * 0.12 - k * r * 0.1, R, R * wide, a, mix(shade(color, 0.14), tint(color, 0.2), lit * 0.6 + k * 0.2), { tip: o.tip, width })
     }
   }
   fill(c, oval(0, -rings * r * 0.1, r * 0.1), tint(color, 0.5))

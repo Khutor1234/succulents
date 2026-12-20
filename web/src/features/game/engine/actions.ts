@@ -38,7 +38,16 @@ export const DEVICE_SHOP: Record<DeviceId, { price: number; level: number }> = {
 }
 /** Ціна наступної лампи полиці: проста, потужна */
 export const LAMP_PRICE = [0, 60, 150] as const
-export const MAX_SHELVES = 10
+/** Теплиця росте: скільки полиць уміщає кожен розмір, скільки коштує й з якого рівня */
+export const SIZES = [
+  { size: 1, room: 4, price: 0, level: 1 },
+  { size: 2, room: 6, price: 180, level: 2 },
+  { size: 3, room: 10, price: 500, level: 4 },
+  { size: 4, room: 16, price: 1200, level: 6 },
+] as const
+export const MAX_SHELVES = 16
+export const roomOf = (s: GameState) => SIZES[s.size - 1].room
+export const nextSize = (s: GameState) => SIZES.find((x) => x.size === s.size + 1)
 export const shelfPrice = (s: GameState) => 50 + Math.max(0, s.shelves.length - 2) * 45
 export const BOX_PRICE = 65
 /** Шанси коробки-сюрпризу — показуємо гравцю чесно */
@@ -100,7 +109,7 @@ const shopBreed = (id: string): Breed => {
 
 export function newGame(now: number, seed: number): GameState {
   const s: GameState = {
-    v: 1, day: 0, coins: 120, compost: 2, pollen: 1, xp: 0, quests: [], goals: [], done: {}, swap: null, rng: seed, nextId: 1, plants: [], shelves: [{ lamp: 0 }, { lamp: 0 }],
+    v: 1, day: 0, coins: 120, compost: 2, pollen: 1, xp: 0, size: 1, quests: [], goals: [], done: {}, swap: null, rng: seed, nextId: 1, plants: [], shelves: [{ lamp: 0 }, { lamp: 0 }],
     supplies: { alcohol: 3, peat: 2, pumice: 2, perlite: 2 }, devices: [], knifeClean: true, seeds: [], orders: [], lots: [],
     trend: { kind: 'genus', value: 'Echeveria' }, log: [], album: [], cultivars: [], met: [],
     stats: { sold: 0, died: 0, bred: 0, leaves: 0, orders: 0 }, savedAt: now,
@@ -122,6 +131,7 @@ export function newGame(now: number, seed: number): GameState {
 
 /** Старі збережені ігри не знають про нове — доповнюємо */
 export function fillIn(s: GameState): GameState {
+  s.size ??= SIZES.find((x) => x.room >= s.shelves.length)?.size ?? 4
   s.compost ??= 2
   s.pollen ??= 1
   s.quests ??= []
@@ -513,7 +523,7 @@ export function buyLot(prev: GameState, shopId: string): Outcome {
   lot.sold = true
   count(s, 'planted')
   const p = makePlant(s, shopBreed(shopId), at)
-  if (chance(s, lot.risky ? 0.4 : 0.04)) infest(p, pick(s, ['mealybug', 'mealybug', 'rootMealybug', 'spiderMite', 'thrips', 'scale'] as const))
+  if (chance(s, lot.risky ? 0.25 : 0)) infest(p, pick(s, ['mealybug', 'mealybug', 'rootMealybug', 'spiderMite', 'thrips', 'scale'] as const))
   return done(s, 'good', lot.risky ? 'boughtRisky' : 'bought')
 }
 export function openBox(prev: GameState): Outcome {
@@ -576,10 +586,21 @@ export function buyDevice(prev: GameState, id: DeviceId): Outcome {
 }
 export function buyShelf(prev: GameState): Outcome {
   const s = fresh(prev)
-  if (s.shelves.length >= MAX_SHELVES) return refuse(prev, 'gone')
+  if (s.shelves.length >= roomOf(s)) return refuse(prev, s.shelves.length >= MAX_SHELVES ? 'gone' : 'noRoom')
   if (!pay(s, shelfPrice(prev))) return refuse(prev, 'noCoins')
   s.shelves.push({ lamp: 0 })
   return done(s, 'good', 'boughtShelf')
+}
+/** Добудувати теплицю: місце для нових полиць */
+export function expand(prev: GameState): Outcome {
+  const s = fresh(prev)
+  const next = nextSize(s)
+  if (!next) return refuse(prev, 'gone')
+  if (levelOf(s.xp) < next.level) return refuse(prev, 'locked')
+  if (!pay(s, next.price)) return refuse(prev, 'noCoins')
+  s.size = next.size
+  s.xp += 15
+  return done(s, 'wow', `expanded:${next.room}`)
 }
 export function buyLamp(prev: GameState, shelf: number): Outcome {
   const s = fresh(prev)

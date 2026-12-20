@@ -1,6 +1,8 @@
 import type { DeviceId, Shelf } from '../engine/types'
 import { across, alpha, blob, box, castShadow, type Ctx, down, fill, glow, INK, inside, line, oval, PAL, planks, poly, random, shade, solid } from './ink'
-import { clayPot, floor, rosette, W, wall, WALL } from './greenhouseBack'
+import { clayPot, floor, rosette, type Size, W, wall, WALL } from './greenhouseBack'
+import { alongAisle, butterfly, floorStories, GROW, growSign, peg, sideGreens, tableStory } from './greenhouseDecor'
+import { at, basket, crate, nightfall, potStack, sack, stringLights, wateringCan } from './props'
 import type { Prop, Rect, Scene, SceneLook, Spot } from './scene'
 
 /** Теплиця: столи (полиці) у два ряди, робочий стіл, бочка з водою й книжки. Стіна й підлога — greenhouseBack.ts */
@@ -26,37 +28,64 @@ export function careAt(shelf: number, slot: number) {
 interface Options extends SceneLook {
   shelves: Shelf[]
   devices: DeviceId[]
+  /** Розмір теплиці: 1 — затишна проста … 4 — ботанічна оранжерея */
+  size?: Size
+}
+
+/** Що стоїть під столом: стоси горщиків, ящики, кошик, лійка, мішечок */
+function underBench(c: Ctx, i: number, x: number, base: number) {
+  const r = random(i * 7 + 3)
+  const first = Math.floor(r() * 5)
+  for (let k = 0; k < 4; k++) {
+    const px = x + 62 + k * 92 + (k > 1 ? 16 : 0) + r() * 16
+    const y = base - 4
+    const kind = (first + k * (1 + (i % 2))) % 5
+    if (kind === 0) {
+      potStack(c, px - 12, y, 19, 2, r() < 0.5 ? PAL.terracotta : '#b9623c')
+      potStack(c, px + 11, y, 17, 2, '#d88e6a')
+    } else if (kind === 1) {
+      crate(c, px - 22, y, 46, 19, { color: '#c9955e', slats: 2 })
+      for (const d of [-11, 2, 14]) rosette(c, px + d, y - 20, 7.5, ['#9ac47f', '#c9a2b4', '#9dbcc0'][Math.abs(d) % 3], 0.8)
+    } else if (kind === 2) basket(c, px, y, 38, 18)
+    else if (kind === 3) at(c, px, y, () => wateringCan(c, 0, 0, 0.62, ['#6d9aa5', '#d9775a', '#e0ab4e'][i % 3]))
+    else sack(c, px, y, 32, 21, { fill: '#7a563e', grains: ['#5d4232', '#a08a72', '#e9dcc3'], seed: i + k })
+  }
 }
 
 function benchProps(i: number, shelf: Shelf, o: Options): Prop[] {
   const { x, base } = benchAt(i)
   const y = base - BENCH.top
   const { w, depth } = BENCH
+  const size = o.size ?? 1
   const paint = (c: Ctx) => {
     castShadow(c, x + w / 2 + 8, base - 4, w / 2 + 22, 26, 0.36)
     // Унизу — дрібниці: горщики, ящики, лійка
     fill(c, box(x + 14, y + 8, w - 28, 24), 'rgba(62,36,36,.5)')
-    const r = random(i * 7 + 3)
-    for (let k = 0; k < 5; k++) {
-      const px = x + 50 + k * 80 + r() * 20
-      const kind = Math.floor(r() * 4)
-      if (kind === 0) for (let j = 0; j < 3; j++) clayPot(c, px + j * 5 - 8, base - 6, 22, 17 + j)
-      else if (kind === 1)
-        solid(c, box(px - 20, base - 24, 40, 19, 3), '#c89a64', [px - 20, base - 24, 40, 19], { width: 1.8, detail: () => line(c, poly([[px - 20, base - 15], [px + 20, base - 15]], false), 1.4, alpha(INK, 0.4)) })
-      else if (kind === 2) {
-        solid(c, box(px - 11, base - 24, 22, 19, 4), '#6f9fae', [px - 11, base - 24, 22, 19], { width: 1.8 })
-        line(c, poly([[px + 10, base - 12], [px + 22, base - 24]], false), 3, '#4c7686')
-      }
+    underBench(c, i, x, base)
+    const iron = size === 4
+    for (const px of [x + 6, x + w - 20, x + w / 2 - 7]) {
+      solid(c, box(px, y + 4, 14, BENCH.top - 4, 2), iron ? '#4f8272' : PAL.woodDark, [px, y, 14, BENCH.top], { width: 2, depth: 0.5 })
+      if (iron) solid(c, box(px - 2, base - 7, 18, 7, 2), '#dcb45c', [px - 2, base - 7, 18, 7], { width: 1.6 })
     }
-    for (const px of [x + 6, x + w - 20, x + w / 2 - 7]) solid(c, box(px, y + 4, 14, BENCH.top - 4, 2), PAL.woodDark, [px, y, 14, BENCH.top], { width: 2 })
     // Стільниця: дошки зверху й торець
     const top = box(x, y - depth, w, depth + 2, [7, 7, 0, 0])
     inside(c, top, () => {
-      planks(c, x, y - depth, w, depth + 2, { size: 15.4, color: o.night ? '#a47650' : '#cf9a63', seed: i + 5 })
+      planks(c, x, y - depth, w, depth + 2, { size: 15.4, color: o.night ? '#a47650' : size >= 3 ? '#dcb183' : '#cf9a63', seed: i + 5 })
       fill(c, box(x, y - depth, w, depth), across(c, x, x + w, 'rgba(255,240,200,.28)', 'rgba(255,240,200,0)', 'rgba(80,40,40,.2)'))
     })
     line(c, top, 2.4, shade(PAL.woodDark, 0.45))
-    solid(c, box(x - 4, y, w + 8, 13, 3), '#b27744', [x - 4, y, w + 8, 13], { width: 2.4 })
+    fill(c, box(x, y - depth, w, 9), down(c, y - depth, y - depth + 9, 'rgba(90,50,40,.25)', 'rgba(90,50,40,0)'))
+    const edge = ['', '#b27744', '#c08650', '#7fa98f', '#f1e7d0'][size]
+    solid(c, box(x - 4, y, w + 8, 13, 3), edge, [x - 4, y, w + 8, 13], {
+      width: 2.4,
+      detail: () => {
+        if (size < 3) planks(c, x - 4, y, w + 8, 13, { size: 13, color: edge, seed: i + 2 })
+        else for (let k = 0; k < 22; k++) fill(c, poly([[x + 4 + k * 20, y + 6.5], [x + 10 + k * 20, y + 3], [x + 16 + k * 20, y + 6.5], [x + 10 + k * 20, y + 10]]), size === 3 ? '#f1e7d0' : '#4f8272')
+        fill(c, box(x - 2, y + 1.4, w + 4, 1.6), 'rgba(255,246,214,.5)')
+      },
+    })
+    fill(c, box(x + 2, y + 13, w - 4, 7), down(c, y + 13, y + 20, 'rgba(50,25,30,.45)', 'rgba(50,25,30,0)'))
+    if (size === 2) stringLights(c, [[x + 4, y + 13], [x + w / 3, y + 12], [x + (w * 2) / 3, y + 12], [x + w - 4, y + 13]], 4, o.night)
     // Вологі кружечки під горщиками
     for (let s = 0; s < 4; s++) {
       const at = slotAt(i, s)
@@ -64,6 +93,8 @@ function benchProps(i: number, shelf: Shelf, o: Options): Prop[] {
       fill(c, e, 'rgba(70,38,32,.16)')
       line(c, e, 1.3, 'rgba(70,38,32,.22)')
     }
+    const story = random(i * 13 + 5)
+    tableStory(c, x + 110 + Math.floor(story() * 3) * BENCH.step, y - 8, (i * 5 + 3) % 6)
     // Табличка: номер або підпис гравця
     c.font = '800 15px "Bricolage Grotesque", sans-serif'
     const text = shelf.label ?? String(i + 1)
@@ -121,12 +152,14 @@ function freePlace(i: number): Prop {
   const { x, base } = benchAt(i)
   return {
     base: base - 60,
-    bounds: [x - 10, base - 90, BENCH.w + 20, 100],
+    bounds: [x - 14, base - 92, BENCH.w + 28, 104],
     paint: (c) => {
+      fill(c, box(x, base - 74, BENCH.w, 72, 10), 'rgba(255,250,228,.22)')
       c.setLineDash([12, 10])
-      line(c, box(x, base - 74, BENCH.w, 72, 10), 3, 'rgba(120,80,55,.42)')
+      line(c, box(x, base - 74, BENCH.w, 72, 10), 3, 'rgba(120,80,55,.5)')
       c.setLineDash([])
-      c.fillStyle = 'rgba(105,70,50,.75)'
+      for (const px of [x + 3, x + BENCH.w - 3]) for (const py of [base - 70, base - 3]) peg(c, px, py)
+      c.fillStyle = 'rgba(96,62,44,.85)'
       c.font = '700 17px "DM Sans", sans-serif'
       c.textAlign = 'center'
       c.fillText('Місце для нової полиці', x + BENCH.w / 2, base - 32)
@@ -318,7 +351,10 @@ function extras(o: Options): Prop[] {
       bounds: [x - 46, base - 80, 94, 96],
       paint: (c) => {
         castShadow(c, x + 2, base - 2, 34, 11, 0.36)
-        for (let i = 0; i < 5; i++) solid(c, box(x - 30 + i * 12, base - 62, 12, 56, 5), '#efe3c8', [x - 30 + i * 12, base - 62, 12, 56], { width: 2 })
+        for (const k of [-24, 24]) solid(c, box(x + k - 5, base - 10, 10, 10, 2), PAL.metalDark, [x + k - 5, base - 10, 10, 10], { width: 1.8 })
+        for (let i = 0; i < 5; i++) solid(c, box(x - 30 + i * 12, base - 64, 12, 56, 5), '#f3e8d0', [x - 30 + i * 12, base - 64, 12, 56], { width: 2, depth: 0.5 })
+        for (const y of [base - 56, base - 20]) fill(c, box(x - 28, y, 56, 3, 1), 'rgba(120,80,60,.3)')
+        solid(c, oval(x + 33, base - 18, 5), '#d9583c', [x + 28, base - 23, 10, 10], { width: 1.6 })
         fill(c, oval(x, base - 30, 44, 36), glow(c, x, base - 30, 44, 'rgba(255,140,70,.45)', 'rgba(255,140,70,0)'))
       },
     })
@@ -369,15 +405,33 @@ function motes(o: Options, h: number): Prop {
   }
 }
 
+/** Вечір: теплі кола від гірлянди й ліхтарів, решта — у синіх сутінках */
+function evening(h: number, size: Size, rows: readonly number[], shelves: Shelf[]): Prop {
+  const lamps = shelves.flatMap((s, i) => (s.lamp ? [{ x: benchAt(i).x + BENCH.w / 2, y: benchAt(i).base - 130, r: s.lamp === 2 ? 270 : 220, flat: 0.6, power: 0.95, color: '#fff0c8' }] : []))
+  const mid = rows.flatMap((y) => [{ x: W / 2, y: y - 70, r: size === 1 ? 190 : 260, flat: 0.8, power: size === 1 ? 0.6 : 0.85 }])
+  const tables = rows.flatMap((y) => [298, 862].map((x) => ({ x, y: y - 40, r: 320, flat: 0.5, power: 0.85 })))
+  return nightfall(W, h, [
+    { x: 180, y: 70, r: 330, flat: 0.45, power: 0.7 }, { x: 580, y: 90, r: 330, flat: 0.55, power: 0.8 }, { x: 980, y: 70, r: 330, flat: 0.45, power: 0.7 },
+    { x: 180, y: 230, r: 230, flat: 0.7, power: 0.75 }, { x: 975, y: 230, r: 230, flat: 0.7, power: 0.75 },
+    ...mid, ...tables, ...lamps, { x: W / 2, y: h - 60, r: 230, flat: 0.6, power: 0.75 },
+  ], { dark: '#8a8fca', edge: '#6a70b4' })
+}
+
 export function greenhouseScene(o: Options, maxShelves: number): Scene {
   const n = o.shelves.length
-  const places = Math.min(maxShelves, Math.max(4, n + 1))
-  const h = FIRST + (Math.ceil(places / 2) - 1) * ROW + 170
+  const size = o.size ?? 1
+  const places = Math.max(maxShelves, n)
+  const rows = Array.from({ length: Math.ceil(places / 2) }, (_, i) => FIRST + i * ROW)
+  const last = rows[rows.length - 1]
+  const h = last + 188
+  const grow = { x: 716, y: h - 60 }
   const spots: Spot[] = [
     { id: 'work', label: 'Схрещування й сіянці', area: [44, 124, 274, 196], stand: { x: 176, y: 346, dir: 'up' } },
     { id: 'guide', label: 'Довідник', area: [862, 108, 230, 206], stand: { x: 976, y: 340, dir: 'up' } },
     { id: 'water', label: 'Полити спраглих', area: [326, 190, 112, 126], stand: { x: 400, y: 342, dir: 'up' } },
     { id: 'exit', label: 'Надвір', area: [W / 2 - 66, h - 76, 132, 76], stand: { x: W / 2, y: h - 30, dir: 'down' } },
+    ...(size < 4 ? [{ id: 'grow', label: 'Розширити теплицю', area: [grow.x - 4, grow.y - 106, GROW.w + 8, 110], stand: { x: 688, y: grow.y + 2, dir: 'right' } } satisfies Spot] : []),
+    ...Array.from({ length: places - n }, (_, i): Spot => ({ id: `place:${n + i}`, label: 'Поставити полицю', quiet: true, area: [benchAt(n + i).x, benchAt(n + i).base - 58, BENCH.w, 62], stand: { x: W / 2, y: benchAt(n + i).base + 13, dir: (n + i) % 2 ? 'right' : 'left' } })),
     ...o.shelves.map((s, i): Spot => ({ id: `label:${i}`, label: s.label ? 'Змінити підпис' : 'Підписати полицю', quiet: true, area: [benchAt(i).x + 6, benchAt(i).base - BENCH.top - 2, s.label ? 190 : 110, 46], stand: careAt(i, 0) })),
   ]
   const walls: Rect[] = [
@@ -392,14 +446,19 @@ export function greenhouseScene(o: Options, maxShelves: number): Scene {
     [864, 268, 226, 44],
     ...o.shelves.map((_, i): Rect => [benchAt(i).x, benchAt(i).base - 58, BENCH.w, 58]),
   ]
+  // Арки й ліхтарі впритул до столів, фонтан, рослини під стінами
+  if (size > 1) for (const y of rows) walls.push([512, y - 30, 14, 22], [W - 526, y - 30, 14, 22])
+  if (size === 4) walls.push([522, 268, 116, 38])
+  if (size > 1) walls.push([22, last + 86, 70, 24], [W - 92, last + 86, 70, 24])
+  if (size < 4) walls.push([grow.x + 4, grow.y - 22, GROW.w - 6, 22])
   if (o.devices.includes('heater')) walls.push([768, 280, 66, 24])
   if (o.devices.includes('fan')) walls.push([470, 284, 48, 18])
   return {
     w: W,
     h,
     back: (c) => {
-      floor(c, o, h)
-      wall(c, o)
+      floor(c, o, h, size, rows)
+      wall(c, o, size)
     },
     props: [
       workTable(),
@@ -408,10 +467,16 @@ export function greenhouseScene(o: Options, maxShelves: number): Scene {
       ...extras(o),
       ...o.shelves.flatMap((s, i) => benchProps(i, s, o)),
       ...Array.from({ length: places - n }, (_, i) => freePlace(n + i)),
+      ...sideGreens(o, size, rows, last),
+      ...alongAisle(o, size, rows),
+      ...floorStories(o, size, rows, last),
+      ...(size < 4 ? [{ base: grow.y, bounds: [grow.x - 14, grow.y - 112, GROW.w + 40, 134], paint: (c) => at(c, grow.x, grow.y, () => growSign(c, size)) } satisfies Prop] : []),
+      ...(o.season === 'winter' || o.night ? [] : [butterfly(h)]),
+      ...(o.night ? [evening(h, size, rows, o.shelves)] : []),
       motes(o, h),
     ],
     walls,
     spots,
-    ...(o.night && { dusk: '#7c83bd' }),
+    around: o.night ? '#1f2745' : '#3d5647',
   }
 }

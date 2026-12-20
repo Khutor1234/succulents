@@ -1,20 +1,20 @@
 /** Подвір'я: теплиця зовні, крамниця зовні й речі між ними (криниця, лавка, тачка, скринька…). */
 import type { SceneLook } from './scene'
 import type { Ctx, P2 } from './ink'
-import { INK, PAL, across, alpha, blob, box, castShadow, clamp, down, fill, glow, inside, line, oval, poly, random, shade, solid, tint } from './ink'
-import { TAU, at, boardTop, crate, decorPlant, dots, floorShadow, foliage, inkFor, label, lantern, leaf, panel, pot, potStack, rosette, slab, snowCap, stringLights, wateringCan, wood } from './props'
+import { INK, PAL, across, alpha, blob, box, castShadow, down, fill, glow, inside, line, oval, poly, random, shade, solid, tint } from './ink'
+import { at, boardTop, crate, decorPlant, dots, floorShadow, foliage, inkFor, label, lantern, leaf, panel, pot, potStack, rosette, slab, snowCap, wateringCan, wood } from './props'
 import type { DecorKind } from './props'
 
-// ---------- Теплиця ----------
+// ---------- Скло, рами й цегла (сама теплиця — yardGreenhouse.ts) ----------
 
-const METAL = '#4f8068'
-function bar(c: Ctx, a: P2, b: P2, w: number, color = '#e9f2e6') {
+export const METAL = '#4f8068'
+export function bar(c: Ctx, a: P2, b: P2, w: number, color = '#e9f2e6') {
   const p = poly([a, b], false)
   line(c, p, w + 2, inkFor(METAL))
   line(c, p, w, color)
 }
 /** Цегляна кладка */
-function bricks(c: Ctx, x: number, y: number, w: number, h: number, color = '#b9694a') {
+export function bricks(c: Ctx, x: number, y: number, w: number, h: number, color = '#b9694a') {
   slab(c, x, y, w, h, color, {
     r: 1, depth: 0.25,
     detail: () => {
@@ -26,105 +26,14 @@ function bricks(c: Ctx, x: number, y: number, w: number, h: number, color = '#b9
   })
 }
 /** Скло з рослинами за ним */
-function glassPane(c: Ctx, path: Path2D, y0: number, y1: number, night: boolean, draw?: () => void) {
+export function glassPane(c: Ctx, path: Path2D, y0: number, y1: number, night: boolean, draw?: () => void) {
   fill(c, path, night ? down(c, y0, y1, '#fff0b4', '#ffd67c') : down(c, y0, y1, '#e6f6f2', '#b9dfd8', '#9fcdc4'))
   inside(c, path, () => {
     draw?.()
     fill(c, path, night ? 'rgba(255,220,130,.2)' : 'rgba(214,240,236,.34)')
   })
 }
-/** Низ ліворуч у (0, 0); 400 завширшки, двері — посередині на x = 304 */
-export function greenhouseFacade(c: Ctx, o: SceneLook & { level: number }) {
-  const { night, season } = o
-  const lvl = clamp(o.level, 1, 10)
-  floorShadow(c, 0, 0, 404, 40, 0.4)
-  const eave = -196
-  const ridge = -306
-  // Дах: схил із шибок
-  const roof = poly([[-10, eave], [34, ridge], [366, ridge], [410, eave]])
-  glassPane(c, roof, ridge, eave, night, () => {
-    const r = random(4)
-    for (let i = 0; i < 12; i++) fill(c, oval(20 + i * 34, eave + 8 - r() * 12, 26, 14 + r() * 18), alpha(i % 3 ? '#6f9f73' : '#8fb58a', 0.6))
-    for (const k of [40, 190, 300]) fill(c, poly([[k + 50, ridge], [k + 84, ridge], [k + 30, eave], [k - 10, eave]]), 'rgba(255,255,255,.3)')
-  })
-  const top = (k: number): P2 => [34 + k * 332, ridge]
-  const low = (k: number): P2 => [-10 + k * 420, eave]
-  for (let i = 1; i < 9; i++) bar(c, top(i / 9), low(i / 9), 2.2)
-  for (const k of [0.36, 0.7]) bar(c, [34 - 44 * k, ridge + (eave - ridge) * k], [366 + 44 * k, ridge + (eave - ridge) * k], 1.8)
-  // Відкрита кватирка
-  const vent = poly([[150, ridge + 12], [222, ridge + 12], [228, ridge - 14], [144, ridge - 14]])
-  fill(c, vent, night ? '#ffe9a6' : '#e2f5f0')
-  line(c, vent, 4.4, inkFor(METAL))
-  line(c, vent, 2.2, '#e9f2e6')
-  bar(c, [-10, eave], [34, ridge], 4.6)
-  bar(c, [410, eave], [366, ridge], 4.6)
-  slab(c, 24, ridge - 7, 352, 9, METAL, { r: 3 })
-  for (let i = 0; i < 12; i++) line(c, oval(42 + i * 28.8, ridge - 12, 6, 5), 2.2, METAL)
-  for (const x of [26, 374]) { slab(c, x - 4, ridge - 22, 8, 18, METAL, { r: 2 }); fill(c, oval(x, ridge - 25, 5), '#e3bd62'); line(c, oval(x, ridge - 25, 5), 1.5, INK) }
-  // Стіна: скло з рослинами, цегляна основа
-  const wallBox = box(0, eave, 400, 150)
-  glassPane(c, wallBox, eave, -46, night, () => {
-    c.fillStyle = night ? 'rgba(150,96,50,.25)' : 'rgba(70,110,100,.2)'
-    c.fillRect(0, eave, 400, 150)
-    const kinds: DecorKind[] = ['aloe', 'cactus', 'rosette', 'opuntia', 'jade', 'trail', 'snake', 'barrel', 'euphorbia']
-    const pots = ['#c96f45', '#e9dcc3', '#5f95a8', '#d88e8a', '#e0a94b']
-    const n = Math.min(9, 4 + lvl)
-    // Верхня полиця
-    c.fillStyle = '#9a7450'
-    c.fillRect(0, -122, 250, 5)
-    for (let i = 0; i < Math.min(7, 2 + lvl); i++) decorPlant(c, 22 + i * 35, -122, 0.62, kinds[(i * 4 + 2) % 9], { pot: pots[(i + 2) % 5], seed: i + 3 })
-    for (let i = 0; i < n; i++) decorPlant(c, 20 + i * (n > 7 ? 27 : 33), -42, 0.86, kinds[(i * 2 + 1) % 9], { pot: pots[i % 5], seed: i + 8, bloom: '#f2b04a' })
-    decorPlant(c, 382, -42, 0.95, 'snake', { pot: '#5f95a8' })
-    for (const x of [64, 196]) { line(c, poly([[x, eave], [x, eave + 12]], false), 1.6, '#4a4038'); if (night) fill(c, oval(x, eave + 18, 46), glow(c, x, eave + 18, 46, 'rgba(255,250,200,.9)', 'rgba(255,230,140,0)')); fill(c, oval(x, eave + 17, 6, 7), night ? '#fffbe0' : '#f6ecc8') }
-    for (let i = 0; i < 5; i++) fill(c, poly([[i * 80 + 30, eave], [i * 80 + 46, eave], [i * 80 + 4, -46], [i * 80 - 12, -46]]), 'rgba(255,255,255,.22)')
-  })
-  bricks(c, 0, -46, 400, 46)
-  slab(c, -5, -52, 410, 9, '#efe6d2', { r: 2 })
-  for (let i = 0; i <= 8; i++) if (i < 5 || i === 8) bar(c, [i * 50, eave], [i * 50, -52], i % 4 ? 2.6 : 5)
-  for (const y of [-148, -100]) bar(c, [0, y], [248, y], 2)
-  slab(c, -14, eave - 5, 428, 10, METAL, { r: 3 })
-  // Ґанок із дверима
-  const [l, r, pe, pk] = [238, 370, -188, -252]
-  fill(c, poly([[l + 8, 0], [l + 8, pe], [304, pk], [r + 16, pe], [r + 16, 0]]), 'rgba(40,40,60,.18)')
-  const gable = poly([[l, 0], [l, pe], [304, pk], [r, pe], [r, 0]])
-  fill(c, gable, '#eef3e8')
-  line(c, gable, 3, inkFor(METAL))
-  const win = poly([[l + 16, pe - 2], [304, pk + 18], [r - 16, pe - 2]])
-  glassPane(c, win, pk, pe, night)
-  line(c, win, 2, inkFor(METAL))
-  for (let i = 0; i < 5; i++) { const a = Math.PI + ((i + 0.5) / 5) * Math.PI; line(c, poly([[304, pe - 2], [304 + Math.cos(a) * 48, pe - 2 + Math.sin(a) * 40]], false), 2, METAL) }
-  for (const s of [-1, 1]) { const p = poly([[304, pk - 10], [304 + s * 78, pe + 2], [304 + s * 78, pe + 14], [304, pk + 4]]); solid(c, p, METAL, [226, pk - 10, 156, 80], { width: 2.4 }) }
-  solid(c, oval(304, pk - 12, 7), '#e3bd62', [297, pk - 19, 14, 14], { width: 2 })
-  // Двері
-  slab(c, 250, -172, 108, 172, METAL, { r: [8, 8, 0, 0], width: 2.6 })
-  for (const d of [0, 1]) {
-    const x = 257 + d * 48
-    slab(c, x, -164, 46, 162, '#e6efe2', { r: 2, width: 1.8, depth: 0.2 })
-    const g = box(x + 6, -156, 34, 98, 2)
-    glassPane(c, g, -156, -58, night, () => { decorPlant(c, x + 10 + d * 24, -56, 0.8, d ? 'aloe' : 'opuntia', { pot: '#c96f45' }) })
-    line(c, g, 1.8, inkFor(METAL))
-    bar(c, [x + 23, -156], [x + 23, -58], 1.6)
-    bar(c, [x + 6, -108], [x + 40, -108], 1.6)
-    panel(c, x + 6, -50, 34, 40, '#cfdccb')
-    slab(c, d ? x + 3 : x + 38, -96, 5, 20, '#d9b25c', { r: 2, width: 1.4 })
-  }
-  // Вінок на дверях
-  at(c, 304, -128, () => {
-    const cols = { spring: ['#8fbf75', '#f3a9bd'], summer: ['#6fa35a', '#f2c25a'], autumn: ['#c98a3e', '#c94f2e'], winter: ['#4f8069', '#d9483c'] }[season]
-    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; leaf(c, Math.cos(a) * 12, Math.sin(a) * 12, 11, 7, a + 1.1, i % 4 ? cols[0] : tint(cols[0], 0.2), { width: 0.8 }) }
-    for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + 0.4; fill(c, oval(Math.cos(a) * 15, Math.sin(a) * 15, 3), cols[1]); line(c, oval(Math.cos(a) * 15, Math.sin(a) * 15, 3), 0.9, shade(cols[1], 0.6)) }
-  })
-  slab(c, 240, -8, 128, 10, '#cfc4ae', { r: 3 })
-  lantern(c, 384, -108, 0.8, night)
-  if (lvl >= 2) stringLights(c, [[-8, eave + 4], [116, eave + 4], [232, eave + 4]], 7, night)
-  if (season === 'winter') {
-    snowCap(c, 18, ridge - 4, 364, 20, 3)
-    for (const [x, w] of [[-12, 60], [70, 90], [196, 40]] as const) snowCap(c, x, eave - 2, w, 16, w)
-    for (const s of [-1, 1]) at(c, 304 + s * 40, (pk + pe) / 2 - 4, () => snowCap(c, -44, 2, 88, 11, 4), 1, s * 0.69)
-    icicles(c, -10, eave + 5, 240, 5)
-  }
-}
-function icicles(c: Ctx, x: number, y: number, w: number, seed: number) {
+export function icicles(c: Ctx, x: number, y: number, w: number, seed: number) {
   const r = random(seed)
   for (let i = 0; i < w / 11; i++) {
     const [px, h] = [x + i * 11 + r() * 5, 6 + r() * 17]

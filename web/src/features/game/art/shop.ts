@@ -3,6 +3,7 @@ import type { Ctx } from './ink'
 import { alpha, castShadow, fill, oval } from './ink'
 import { at, decorPlant, moving, still } from './props'
 import { armchair, backShelves, benchDisplay, chalkStand, counter, cureCabinet, floorLamp, giftTable, ordersBoard, paperBasket, plantStand, potRack, shoppingBaskets, sideTable, sleepingCat, soilSacks, sprayer } from './shopFurniture'
+import { shopStories } from './shopDecor'
 import { DOOR, SHOP_H, SHOP_W, WALL, paintShopBack, shopNight } from './shopRoom'
 
 /** Крамниця. Вхід — знизу посередині (стати на 500, 672). */
@@ -43,6 +44,7 @@ export function shopScene(o: SceneLook & { /** null — уже продано: �
     }),
     still(734, [316, 650, 90, 100], (c) => shoppingBaskets(c, 350, 732)),
     still(735, [610, 630, 100, 115], (c) => chalkStand(c, 652, 732)),
+    ...shopStories(o),
     // Пара над чаєм і порошинки в промені світла
     moving(800, [170, 340, 340, 360], (c, time) => {
       for (let i = 0; i < 3; i++) {
@@ -82,6 +84,9 @@ export function shopScene(o: SceneLook & { /** null — уже продано: �
       [572, 716, 46, 20],
       [318, 712, 66, 22],
       [616, 714, 72, 20],
+      [674, 494, 40, 18],
+      [926, 572, 58, 16],
+      [232, 716, 44, 12],
     ],
     spots: [
       { id: 'plants', label: 'Рослини тижня', area: [22, 130, 246, 220], stand: { x: 145, y: 384, dir: 'up' } },

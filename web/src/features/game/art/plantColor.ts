@@ -26,15 +26,15 @@ function fromHsl(h: number, s: number, l: number) {
 /** Той самий колір, але живий: насиченіший; сизі рослини — морозно-блакитні, а не сірі */
 export function liven(c: string, farina = 0) {
   let [h, s, l] = hsl(c)
-  if (farina && h > 75 && h < 230) h = lerp(h, 198, [0, 0.16, 0.36, 0.5][farina] * clamp(1.25 - s * 2))
+  if (farina && h > 75 && h < 230) h = lerp(h, 198, [0, 0.04, 0.1, 0.2][farina] * clamp(1.25 - s * 2))
   if (s < 0.05 && farina) h = 215
-  s = clamp(s * 1.12 + 0.2 * Math.max(0, 1 - s / 0.45), 0, 0.84)
+  s = clamp(s * 1.22 + 0.09 * Math.max(0, 1 - s / 0.45), 0, 0.84)
   if (l > 0.62) l -= (l - 0.62) * 0.42
   if (l < 0.34) {
     // Майже чорні — глибокі винні, а не бурі
     if (h < 40 || h > 300) h = lerp(h > 300 ? h - 360 : h, -14, 0.6)
-    s = clamp(s + 0.12)
-    l = lerp(l, 0.3, 0.4)
+    s = clamp(s * 0.9 + 0.03)
+    l = lerp(l, 0.3, 0.12)
   }
   return fromHsl(h, s, l)
 }

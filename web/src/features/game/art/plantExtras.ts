@@ -14,7 +14,6 @@ export function stalk(p: Plant, x: number, y: number, top: number) {
   const h = Math.max(34, y - top)
   const pts: P2[] = [[x, y], [x - 5, y - h * 0.45], [x - 5, y - h * 0.8], [x + 7, y - h * 0.99], [x + 25, y - h * 0.96], [x + 41, y - h * 0.76]]
   const stem = curve(pts)
-  p.sil.addPath(stem)
   p.stroke(stem, 2.7 + w, p.ink(green))
   p.stroke(stem, 2.4, deep(green, 0.15))
   g.save()
@@ -26,7 +25,6 @@ export function stalk(p: Plant, x: number, y: number, top: number) {
     const a = along(pts[Math.floor(t)], pts[Math.floor(t) + 1], t % 1)
     for (const side of [-1, 1]) {
       const leaf = oval(a[0] + side * 3, a[1] - 1.6, 3.6, 1.7, side * -0.7)
-      p.sil.addPath(leaf)
       p.fill(leaf, bright(green, side < 0 ? 0.35 : 0.1))
       p.stroke(leaf, w * 0.9, p.ink(green))
     }
@@ -36,7 +34,7 @@ export function stalk(p: Plant, x: number, y: number, top: number) {
   places.forEach(([i, t, z], j) => {
     const a = along(pts[i], pts[Math.min(5, i + 1)], t)
     if (s.pods && (!s.bloom || j < 3)) pod(p, a, z)
-    else bell(p, a, z, ((j - 2.5) * -8 + p.rand(-5, 5)) * RAD, flower, green, j === 5)
+    else bell(p, a, z, ((j - 2.5) * -8 + p.d() * 10 - 5) * RAD, flower, green, j === 5)
   })
 }
 
@@ -87,7 +85,6 @@ function pod(p: Plant, a: P2, z: number) {
   f.addColorStop(0, '#7a4a28')
   f.addColorStop(0.35, '#e0a865')
   f.addColorStop(1, '#a9703c')
-  p.sil.addPath(star)
   p.fill(star, f)
   p.stroke(star, w, '#5a3520')
   for (let i = 0; i < 5; i++) {
@@ -140,7 +137,10 @@ export function pests(p: Plant) {
   // Останні намальовані листки — найближчі до глядача, вони й видні
   const front = new Set(p.spots.slice(-Math.ceil(p.spots.length * 0.7)))
   const open = spots.filter((q) => front.has(q))
-  const pick = open.length ? open : spots
+  // Дрібнота в самій бруньці — замала, щоб на ній щось розгледіти
+  const top = Math.max(...spots.map((q) => q.r))
+  const wide = open.filter((q) => q.r > top * 0.5)
+  const pick = wide.length > 4 ? wide : open.length ? open : spots
   const some = (n: number, edge = false): P2[] => Array.from({ length: n }, (_, i) => pick[Math.floor(((i + 0.1 + r() * 0.8) / n) * pick.length)][edge ? 'side' : 'p'])
 
   if (pest === 'mealybug' || pest === 'rootMealybug') {

@@ -25,6 +25,6 @@ function Picture({ paint, id, size, className = '' }: { paint: (c: Ctx) => void;
 export const ItemArt = ({ id, size = 64, className }: { id: ItemId; size?: number; className?: string }) => <Picture id={id} paint={(c) => paintItem(c, id)} size={size} className={className} />
 export const PestArt = ({ id, size = 72, className }: { id: PestArtId; size?: number; className?: string }) => <Picture id={id} paint={(c) => paintPest(c, id)} size={size} className={className} />
 
-export const artOf = (id: BuyId): ItemId => (id.startsWith('lamp:') ? 'lamp1' : (id as ItemId))
+export const artOf = (id: BuyId): ItemId => (id.startsWith('lamp:') ? 'lamp1' : id === 'grow' ? 'shelf' : (id as ItemId))
 /** Чим робимо — малюнок для кнопки «що допоможе» */
 export const fixArt = (f: Fix): ItemId | null => (f.cure ?? f.item ?? ({ repot: 'potTerracotta', inspect: 'loupe', lamp: 'lamp1' } as Partial<Record<Fix['do'], ItemId>>)[f.do]) ?? null

@@ -1,4 +1,4 @@
-import { blooming, broodReady, canPollen, canSell, canTrim, ill, DEVICE_SHOP, fits, freeSlot, LAMP_PRICE, MAX_SHELVES, podsReady, shelfPrice, SOIL_RECIPE, SUPPLY_SHOP, thirsty, type Cure } from './actions'
+import { blooming, broodReady, canPollen, canSell, canTrim, ill, DEVICE_SHOP, fits, freeSlot, LAMP_PRICE, MAX_SHELVES, nextSize, podsReady, roomOf, shelfPrice, SOIL_RECIPE, SUPPLY_SHOP, thirsty, type Cure } from './actions'
 import { LIGHT_LOW, PEST_INFO } from './biology'
 import { canCross } from './genetics'
 import { levelOf, lightAt } from './sim'
@@ -10,7 +10,7 @@ import type { DeviceId, GameState, PestId, Plant, SupplyId } from './types'
  */
 
 /** Те, що можна купити під конкретну справу; `lamp:2` — лампа на полицю з цим номером (від нуля) */
-export type BuyId = SupplyId | DeviceId | 'shelf' | `lamp:${number}`
+export type BuyId = SupplyId | DeviceId | 'shelf' | 'grow' | `lamp:${number}`
 
 export interface Fix {
   do: 'treat' | 'repot' | 'behead' | 'inspect' | 'lamp' | 'equip' | 'move'
@@ -36,26 +36,30 @@ export function priceOf(s: GameState, id: BuyId): number {
   if (isSupply(id)) return SUPPLY_SHOP[id].price
   if (isDevice(id)) return DEVICE_SHOP[id].price
   if (id === 'shelf') return shelfPrice(s)
+  if (id === 'grow') return nextSize(s)?.price ?? 0
   const lamp = s.shelves[lampShelf(id)!]?.lamp ?? 2
   return lamp < 2 ? LAMP_PRICE[lamp + 1] : 0
 }
-const levelFor = (id: BuyId) => (isSupply(id) ? SUPPLY_SHOP[id].level : isDevice(id) ? DEVICE_SHOP[id].level : 1)
+/** Бракує місця: полиця, а якщо й для неї нема де — спершу більша теплиця */
+export const placeWants = (s: GameState): BuyId[] => (owned(s, 'shelf') || s.shelves.length < roomOf(s) ? ['shelf'] : ['grow', 'shelf'])
+const levelFor = (s: GameState, id: BuyId) => (id === 'grow' ? (nextSize(s)?.level ?? 1) : isSupply(id) ? SUPPLY_SHOP[id].level : isDevice(id) ? DEVICE_SHOP[id].level : 1)
 /** Чи цього вже не бракує (лампа — чи стало світла) */
 export function owned(s: GameState, id: BuyId): boolean {
   if (isSupply(id)) return (s.supplies[id] ?? 0) > 0
   if (isDevice(id)) return s.devices.includes(id)
+  if (id === 'grow') return s.shelves.length < roomOf(s) || !nextSize(s)
   if (id === 'shelf') return !!freeSlot(s) || s.shelves.length >= MAX_SHELVES
   return (s.shelves[lampShelf(id)!]?.lamp ?? 2) > 0
 }
 
 function fix(s: GameState, f: Omit<Fix, 'need' | 'locked'>, wants: BuyId[] = []): Fix {
   const need = wants.filter((x) => !owned(s, x))
-  const level = Math.max(1, ...need.map(levelFor))
+  const level = Math.max(1, ...need.map((x) => levelFor(s, x)))
   return { ...f, need, ...(level > levelOf(s.xp) && { locked: level }) }
 }
 const repot = (s: GameState, power?: number) => fix(s, { do: 'repot', power }, SOIL_RECIPE.mix)
 /** Зріз — лише чистим ножем: брудний заносить гниль */
-const behead = (s: GameState) => fix(s, { do: 'behead' }, ['shelf', ...(s.knifeClean || s.devices.includes('stand') ? [] : (['alcohol'] as const))])
+const behead = (s: GameState) => fix(s, { do: 'behead' }, [...placeWants(s), ...(s.knifeClean || s.devices.includes('stand') ? [] : (['alcohol'] as const))])
 const canBehead = (p: Plant) => p.stage === 'adult' || (p.stage === 'young' && p.growth >= 0.5)
 
 export function problems(s: GameState, p: Plant): Problem[] {
