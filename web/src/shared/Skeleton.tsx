@@ -92,6 +92,22 @@ export function CardsSkeleton({ seller = false, count = 9 }: { seller?: boolean;
   )
 }
 
+/** Колекція рослин і список колекцій (PlantGrid, CollectionsPage): фото й назва під ним */
+export function CollectionSkeleton({ count = 8 }: { count?: number }) {
+  return (
+    <Skeleton className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+      {times(count).map((i) => (
+        <div key={i} className={`p-2 ${CARD}`}>
+          <PhotoBone className="aspect-square w-full rounded-2xl" />
+          <div className="px-1.5 pt-2 pb-1">
+            <Line className={['w-4/5', 'w-3/5'][i % 2]} text="text-sm leading-snug sm:text-base" />
+          </div>
+        </div>
+      ))}
+    </Skeleton>
+  )
+}
+
 /** Один ряд карток, що гортається (ProductCarousel) */
 export function CarouselSkeleton() {
   return (
@@ -304,9 +320,10 @@ export function TilesSkeleton({ count = 4, className = 'grid-cols-2 gap-3 lg:gri
 export function AccountSkeleton() {
   return (
     <Skeleton className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <Bone className="h-21 rounded-[28px]" />
         <Bone className="h-21 rounded-[28px]" />
+        <Bone className="h-21 rounded-[28px] sm:max-lg:col-span-2" />
       </div>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Bone className="h-60 rounded-[28px]" />

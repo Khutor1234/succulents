@@ -1,0 +1,213 @@
+import { useQuery } from '@tanstack/react-query'
+import { doc, getDoc } from 'firebase/firestore'
+import { ArrowLeft, Eye, EyeOff, Flag, Lock, ShoppingBag, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useLocation, useParams } from 'react-router'
+import { db } from '../../firebase/config'
+import type { Product } from '../../lib/types'
+import { DesertScene } from '../../shared/desert'
+import { ICON } from '../../shared/icon'
+import { CollectionSkeleton } from '../../shared/Skeleton'
+import { Button, PageTitle } from '../../shared/ui'
+import { useAuth, useIsSeller } from '../auth/authStore'
+import { buyerStock } from '../catalog/api'
+import { REPORT_REASONS, useBlockCollection, useCollection, useDeletePlant, usePublicCollections, useReport, type CollectionPlant } from './api'
+import { Dialog } from './Dialog'
+import { PlantGrid, PlantPhoto } from './PlantGrid'
+import { TraitsList } from './TraitsEditor'
+
+/** Обкладинка колекції — чотири найновіші рослини */
+export function Cover({ plants, className = '' }: { plants: CollectionPlant[]; className?: string }) {
+  return (
+    <span className={`grid aspect-square grid-cols-2 grid-rows-2 gap-1 overflow-hidden ${className}`}>
+      {[0, 1, 2, 3].map((i) =>
+        plants[i] ? <PlantPhoto key={i} plant={plants[i]} className="h-full min-h-0 w-full min-w-0" /> : <span key={i} className="bg-sand-200" />,
+      )}
+    </span>
+  )
+}
+
+const Empty = ({ text }: { text: string }) => (
+  <div className="rounded-3xl border-2 border-dashed border-sand-300 px-6 py-10 text-center">
+    <DesertScene main="barrel" />
+    <p className="mt-4 font-bold">{text}</p>
+  </div>
+)
+
+/** /collections — відкриті колекції покупців */
+export function CollectionsPage() {
+  const { t } = useTranslation()
+  const seller = useIsSeller()
+  const { data, isPending, isError } = usePublicCollections()
+  return (
+    <div>
+      <PageTitle>{t('collection.all')}</PageTitle>
+      <p className="-mt-3 mb-5 text-sand-700">{t('collection.allHint')}</p>
+      {isError && <p className="text-red-700">{t('errors.loading')}</p>}
+      {isPending && <CollectionSkeleton />}
+      {data?.length === 0 && <Empty text={t('collection.allEmpty')} />}
+      <ul className="grid grid-cols-2 gap-3 empty:hidden sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+        {data?.map((c) => (
+          <li key={c.uid}>
+            <Link
+              to={`/collections/${c.uid}`}
+              className="flex h-full flex-col rounded-3xl border-2 border-sand-200 bg-sand-50 p-2 transition-colors hover:border-brand-500"
+            >
+              <Cover plants={c.plants} className="rounded-2xl" />
+              <span className="px-1.5 pt-2 leading-snug font-bold break-words">{c.name}</span>
+              <span className="px-1.5 pb-1 text-sm text-sand-700">{t('collection.count', { count: c.count })}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {!seller && (
+        <Link to="/account/collection" className="mt-6 inline-flex min-h-11 items-center font-bold text-brand-600 hover:underline">
+          {t('collection.startOwn')}
+        </Link>
+      )}
+    </div>
+  )
+}
+
+/** /collections/:uid — чужа колекція. Продавець бачить і приватні: сюди веде «Дивитись колекцію» в «Покупцях» */
+export function CollectionPage() {
+  const { t } = useTranslation()
+  const { uid } = useParams()
+  const seller = useIsSeller()
+  const me = useAuth((s) => s.user?.uid)
+  const customer = (useLocation().state as { customer?: string } | null)?.customer
+  const { data, isPending, isError } = useCollection(uid)
+  const block = useBlockCollection()
+  const [open, setOpen] = useState<CollectionPlant | null>(null)
+  const [reporting, setReporting] = useState(false)
+  const profile = data?.profile
+
+  return (
+    <div>
+      <Link to={seller ? '/admin/customers' : '/collections'} className="group mb-4 inline-flex min-h-11 items-center gap-1.5 font-bold text-brand-600 hover:underline">
+        <ArrowLeft {...ICON} className="transition-transform group-hover:-translate-x-1" />
+        {seller ? t('admin.customers.title') : t('collection.all')}
+      </Link>
+      {isError && <p className="text-red-700">{t('errors.loading')}</p>}
+      {isPending && (
+        <>
+          <PageTitle>{customer || '\u00a0'}</PageTitle>
+          <CollectionSkeleton />
+        </>
+      )}
+      {data === null && <Empty text={t('collection.notVisible')} />}
+      {profile && (
+        <>
+          <PageTitle>{profile.name || customer || t('collection.noName')}</PageTitle>
+          <div className="-mt-4 mb-5 space-y-2">
+            {profile.about && <p className="max-w-2xl break-words whitespace-pre-line">{profile.about}</p>}
+            <p className="text-sand-700">{t('collection.count', { count: data.plants.length })}</p>
+            {seller && (
+              <div className="flex flex-wrap items-center gap-3">
+                {!profile.public && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-200 px-3 py-1 text-sm font-bold">
+                    <Lock size={15} strokeWidth={2.25} aria-hidden />
+                    {t('collection.private')}
+                  </span>
+                )}
+                {(profile.public || profile.blocked) && (
+                  <Button variant="secondary" disabled={block.isPending} onClick={() => block.mutate({ uid: profile.uid, blocked: !profile.blocked })}>
+                    {profile.blocked ? <Eye {...ICON} /> : <EyeOff {...ICON} />}
+                    {profile.blocked ? t('collection.unblock') : t('collection.block')}
+                  </Button>
+                )}
+                {block.isError && <span className="text-sm font-bold text-red-700">{t('admin.saveError')}</span>}
+              </div>
+            )}
+          </div>
+          {data.plants.length ? <PlantGrid plants={data.plants} onOpen={setOpen} /> : <p className="text-sand-700">{t('collection.emptyOther')}</p>}
+          {me && me !== uid && !seller && (
+            <button type="button" onClick={() => setReporting(true)} className="mt-6 inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-sand-700 hover:underline">
+              <Flag size={16} strokeWidth={2.25} aria-hidden />
+              {t('collection.report')}
+            </button>
+          )}
+        </>
+      )}
+      {open && <PlantDialog uid={uid!} plant={open} seller={seller} onClose={() => setOpen(null)} />}
+      {reporting && <ReportDialog uid={uid!} onClose={() => setReporting(false)} />}
+    </div>
+  )
+}
+
+/** Цей товар зараз у магазині? Приховали, видалили чи закінчився — null */
+function useShopProduct(id?: string) {
+  return useQuery({
+    queryKey: ['collection-product', id],
+    enabled: !!id,
+    queryFn: async () => {
+      const snap = await getDoc(doc(db, 'products', id!)).catch(() => null)
+      const p = snap?.exists() ? ({ id: snap.id, ...snap.data() } as Product) : null
+      return p && p.isActive && buyerStock(p) > 0 ? p : null
+    },
+  })
+}
+
+function PlantDialog({ uid, plant, seller, onClose }: { uid: string; plant: CollectionPlant; seller: boolean; onClose: () => void }) {
+  const { t } = useTranslation()
+  const { data: product } = useShopProduct(plant.productId)
+  const remove = useDeletePlant(uid)
+  const date = plant.acquired && new Date(`${plant.acquired}T12:00:00`).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })
+  return (
+    <Dialog title={plant.name} onClose={onClose} busy={remove.isPending}>
+      <div className="space-y-3">
+        <PlantPhoto plant={plant} className="aspect-square w-full rounded-2xl" />
+        {(date || plant.qty > 1) && (
+          <p className="text-sm text-sand-700">
+            {[date && t('collection.since', { date }), plant.qty > 1 && t('collection.pcs', { count: plant.qty })].filter(Boolean).join(' · ')}
+          </p>
+        )}
+        {plant.note && <p className="break-words whitespace-pre-line">{plant.note}</p>}
+        <TraitsList traits={plant.traits ?? {}} />
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 empty:hidden">
+          {product && (
+            <Link to={`/product/${product.slug}`} className="inline-flex min-h-11 items-center gap-1.5 font-bold text-brand-600 hover:underline">
+              <ShoppingBag {...ICON} />
+              {t('collection.inShop')}
+            </Link>
+          )}
+          {seller && (
+            <button
+              type="button"
+              disabled={remove.isPending}
+              onClick={() => window.confirm(t('collection.deleteConfirm', { name: plant.name })) && remove.mutate(plant, { onSuccess: onClose })}
+              className="inline-flex min-h-11 items-center gap-1.5 font-bold text-red-700 hover:underline disabled:opacity-40"
+            >
+              <Trash2 {...ICON} />
+              {t('collection.delete')}
+            </button>
+          )}
+        </div>
+        {remove.isError && <p className="text-sm font-bold text-red-700">{t('admin.saveError')}</p>}
+      </div>
+    </Dialog>
+  )
+}
+
+/** «Поскаржитися» — одна скарга від людини на колекцію; продавець бачить їх у «Покупці → Колекції» */
+function ReportDialog({ uid, onClose }: { uid: string; onClose: () => void }) {
+  const { t } = useTranslation()
+  const report = useReport(uid)
+  return (
+    <Dialog title={t('collection.report')} onClose={onClose} busy={report.isPending}>
+      {report.isSuccess ? (
+        <p>{t('collection.reported')}</p>
+      ) : (
+        <div className="space-y-2">
+          {REPORT_REASONS.map((r) => (
+            <Button key={r} variant="secondary" className="w-full" disabled={report.isPending} onClick={() => report.mutate(r)}>
+              {t(`collection.reasons.${r}`)}
+            </Button>
+          ))}
+          {report.isError && <p className="text-sm font-bold text-red-700">{t('admin.saveError')}</p>}
+        </div>
+      )}
+    </Dialog>
+  )
+}

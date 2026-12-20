@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ChartColumn, CalendarDays, Phone, Star, Users } from "lucide-react";
+import { ChartColumn, CalendarDays, Phone, Sprout, Star, Users } from "lucide-react";
 import {
   collection,
   documentId,
@@ -9,7 +9,7 @@ import {
 } from "firebase/firestore";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { CustomersSkeleton, StatsSkeleton, VisitsSkeleton } from "../../shared/Skeleton";
 import { db } from "../../firebase/config";
 import { useLang } from "../../i18n";
@@ -17,6 +17,7 @@ import { formatPrice } from "../../lib/format";
 import { kyivDay } from "../../lib/visits";
 import { Select } from "../../shared/ui";
 import { CUSTOMER_TABS as TABS } from "./adminTabs";
+import { CollectionsTab } from "./CollectionsTab";
 import { LevelTag, useCustomerLevels } from "./customerLevels";
 import { listCustomers, type CustomerRow } from "./customersApi";
 import { ReviewsTab } from "./ReviewsTab";
@@ -78,11 +79,11 @@ const date = (iso: string | null) =>
     : "—";
 
 type Tab = (typeof TABS)[number];
-const TAB_ICONS = { customers: Users, visits: ChartColumn, reviews: Star };
+const TAB_ICONS = { customers: Users, collections: Sprout, visits: ChartColumn, reviews: Star };
 
 /**
- * «Покупці» — вкладки (в адресі: ?tab=visits / reviews): спершу самі покупці (акаунти, бонуси, пошук),
- * далі відвідувачі сайту по днях і відгуки з Telegram (ReviewsTab). Дані вантажимо лише для відкритої вкладки.
+ * «Покупці» — вкладки (в адресі: ?tab=collections / visits / reviews): спершу самі покупці (акаунти, бонуси, пошук),
+ * далі їхні колекції рослин (CollectionsTab), відвідувачі сайту по днях і відгуки з Telegram (ReviewsTab). Дані вантажимо лише для відкритої вкладки.
  */
 export function CustomersPage() {
   const { t } = useTranslation();
@@ -140,7 +141,7 @@ export function CustomersPage() {
                     preventScrollReset: true,
                   })
                 }
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-2 text-sm font-bold transition-colors min-[360px]:px-3 sm:px-4 ${
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-xl px-1.5 text-xs font-bold transition-colors min-[360px]:px-2 min-[360px]:text-[13px] sm:px-4 sm:text-sm ${
                   tab === id
                     ? "bg-brand-600 text-sand-50 shadow-sm"
                     : "text-sand-700 hover:text-ink"
@@ -152,7 +153,7 @@ export function CustomersPage() {
             );
           })}
         </div>
-        {tab !== "reviews" && (
+        {tab !== "reviews" && tab !== "collections" && (
           <button
             onClick={() =>
               void (tab === "visits" ? visitors.refetch() : refetch())
@@ -165,6 +166,7 @@ export function CustomersPage() {
         )}
       </div>
 
+      {tab === "collections" && <CollectionsTab />}
       {tab === "reviews" && <ReviewsTab />}
       {tab === "visits" && visitors.isLoading && (
         <VisitsSkeleton />
@@ -301,6 +303,14 @@ export function CustomersPage() {
                         {date(c.createdAt)} · {t("admin.customers.lastSeen")}{" "}
                         {date(c.lastSignInAt)}
                       </span>
+                      <Link
+                        to={`/collections/${c.uid}`}
+                        state={{ customer: c.fullName || c.displayName || c.email }}
+                        className="-my-2 inline-flex min-h-10 items-center gap-1.5 font-bold text-brand-600 hover:underline"
+                      >
+                        <Sprout size={15} strokeWidth={2.25} aria-hidden />
+                        {t("admin.collections.view")}
+                      </Link>
                     </div>
                   </div>
 

@@ -120,6 +120,8 @@ export interface Order {
   bonusCredited?: boolean
   bonusRefunded?: boolean
   stockRestored?: boolean
+  /** Рослини вже додано в колекцію покупця (collections.ts) */
+  collected?: boolean
   status: 'new' | 'confirmed' | 'shipped' | 'done' | 'cancelled'
   delivery: { fullName: string; phone: string; city: string; warehouse: string; comment: string }
   payment: { method: 'cod' | 'card_transfer'; paid: boolean }

@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Heart, Package, Wallet } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Heart, Package, Sprout, Wallet } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -10,6 +10,7 @@ import { useLang } from '../../i18n'
 import { formatPrice } from '../../lib/format'
 import { PageTitle } from '../../shared/ui'
 import { useBonusBalance, useBonusHistory, useMyOrders } from './api'
+import { useMyPlantCount } from '../collection/api'
 import { useFavorites } from '../favorites/favoritesStore'
 import { CareGuide } from './CareGuide'
 import { DeliveryProfileSection } from './DeliveryProfileForm'
@@ -34,13 +35,13 @@ export function BackToAccount() {
 }
 
 /** Кнопка-плитка в кабінеті, що веде на окремий екран. */
-function Tile({ to, icon, title, hint }: { to: string; icon: ReactNode; title: string; hint: string }) {
+function Tile({ to, icon, title, hint, className = '' }: { to: string; icon: ReactNode; title: string; hint: string; className?: string }) {
   // Іконка — як на монеті рівня: той самий метал і колір ліній (прохання власниці 20.12.2026); рівні вимкнено — зелена
   const { levels, at } = useMyLevel()
   return (
     <Link
       to={to}
-      className="group flex items-center gap-4 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 transition-colors hover:border-brand-500 sm:px-5"
+      className={`group flex items-center gap-4 rounded-[28px] border-2 border-sand-200 bg-sand-50 p-4 transition-colors hover:border-brand-500 sm:px-5 ${className}`}
     >
       <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${levels.length ? LEVEL_PLANTS[at].metal : 'bg-brand-100 text-brand-600'}`}>{icon}</span>
       <span className="min-w-0 flex-1">
@@ -91,7 +92,7 @@ function BonusCard() {
 }
 
 /**
- * Кабінет, зверху вниз за важливістю: замовлення й улюблене → рівень і бонуси поруч → Telegram → те, що треба зрідка
+ * Кабінет, зверху вниз за важливістю: замовлення, улюблене й колекція → рівень і бонуси поруч → Telegram → те, що треба зрідка
  * (адреса доставки, пам'ятка з догляду), — згорнутими рядками (прохання власниці 20.12.2026: нижче й зрозуміліше).
  */
 export function AccountPage() {
@@ -99,6 +100,7 @@ export function AccountPage() {
   const orders = useMyOrders()
   const orderCount = useRemembered('myOrders', orders.data?.length)
   const favorites = useFavorites((s) => s.ids.length)
+  const plants = useRemembered('myPlants', useMyPlantCount().data)
   // Що зараз із замовленням — видно одразу, без переходу
   const active = orders.data?.find((o) => o.status !== 'done' && o.status !== 'cancelled')
   const ordersHint = active
@@ -113,13 +115,20 @@ export function AccountPage() {
     <div className="space-y-4">
       <PageTitle>{t('account.title')}</PageTitle>
 
-      <nav className="grid gap-4 sm:grid-cols-2" aria-label={t('account.title')}>
+      <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label={t('account.title')}>
         <Tile to="/account/orders" icon={<Package {...ICON} />} title={t('account.orders')} hint={ordersHint} />
         <Tile
           to="/account/favorites"
           icon={<Heart {...ICON} />}
           title={t('favorites.title')}
           hint={favorites ? t('favorites.summary', { count: favorites }) : t('favorites.tileEmpty')}
+        />
+        <Tile
+          to="/account/collection"
+          icon={<Sprout {...ICON} />}
+          title={t('collection.mine')}
+          hint={plants === undefined ? '\u00a0' : plants ? t('collection.count', { count: plants }) : t('collection.tileEmpty')}
+          className="sm:max-lg:col-span-2"
         />
       </nav>
 

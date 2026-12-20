@@ -5,7 +5,7 @@
  */
 export const ORDER_TABS = ['orders', 'chats', 'flow'] as const
 export const PRODUCT_TABS = ['list', 'lists', 'disabled', 'categories'] as const
-export const CUSTOMER_TABS = ['customers', 'visits', 'reviews'] as const
+export const CUSTOMER_TABS = ['customers', 'collections', 'visits', 'reviews'] as const
 export const ANALYTICS_TABS = ['sales', 'levels', 'plants', 'pedigrees'] as const
 export const TOOL_TABS = ['claude', 'fixes', 'import', 'deleted'] as const
 

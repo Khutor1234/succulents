@@ -1,6 +1,6 @@
 import { useLocation } from 'react-router'
 import { useIsSeller } from '../features/auth/authStore'
-import { AccountSkeleton, AnalyticsSkeleton, ArticlesSkeleton, CardsSkeleton, FormSkeleton, OrdersSkeleton, ProductRowsSkeleton, RowsSkeleton, TabsSkeleton, TextSkeleton, TitleSkeleton } from './Skeleton'
+import { AccountSkeleton, AnalyticsSkeleton, ArticlesSkeleton, CardsSkeleton, CollectionSkeleton, FormSkeleton, OrdersSkeleton, ProductRowsSkeleton, RowsSkeleton, TabsSkeleton, TextSkeleton, TitleSkeleton } from './Skeleton'
 
 /** Обриси цілої сторінки — на мить, поки вантажиться її код чи перевіряється вхід. Які саме — за адресою. */
 export function PageSkeleton() {
@@ -35,6 +35,8 @@ function skeletonFor(path: string, seller: boolean) {
         <ArticlesSkeleton count={6} />
       ) : path === '/search' || path === '/account/favorites' ? (
         <CardsSkeleton seller={seller} />
+      ) : path === '/account/collection' || path.startsWith('/collections') ? (
+        <CollectionSkeleton />
       ) : path === '/account/orders' ? (
         <OrdersSkeleton />
       ) : path === '/account' ? (

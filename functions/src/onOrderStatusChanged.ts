@@ -2,12 +2,14 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore'
 import { logger } from 'firebase-functions'
 import { onDocumentUpdated } from 'firebase-functions/firestore'
 import { applyBonus } from './bonuses.js'
+import { collectOrder } from './collections.js'
 import { runTrigger } from './observability.js'
 import type { Order } from './schema.js'
 
 /**
  * Реагує на зміну статусу замовлення:
  * - «Виконане» → нараховуємо покупцю бонуси (bonusEarned); якщо статус потім змінили назад — забираємо їх;
+ * - «Виконане» → рослини потрапляють у колекцію покупця (collections.ts);
  * - «Скасоване» → повертаємо товари на склад і списані бонуси на рахунок.
  *
  * Кожна дія позначається прапорцем у замовленні (bonusCredited, bonusRefunded, stockRestored)
@@ -62,4 +64,6 @@ export const onOrderStatusChanged = onDocumentUpdated('orders/{orderId}', async 
     // Що саме зробив тригер (нарахував/зняв бонуси, повернув товари) — видно в журналі.
     logger.info('Order status side effects', { ...logCtx, ...flags })
   }))
+
+  if (after.status === 'done' && after.userId) await runTrigger('collectOrder', logCtx, () => collectOrder(db, orderRef))
 })

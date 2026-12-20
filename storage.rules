@@ -10,6 +10,15 @@ service firebase.storage {
         && request.resource.size < 10 * 1024 * 1024
         && request.resource.contentType.matches('image/.*');
     }
+    // Фото з колекцій покупців: кожен завантажує лише у свою теку; інші відкривають фото за адресою з ключем (token),
+    // а її видно лише тим, кому видно саму колекцію (firestore.rules)
+    match /collections/{uid}/{file} {
+      allow read: if request.auth != null && (request.auth.uid == uid || request.auth.token.role == 'seller');
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 2 * 1024 * 1024
+        && request.resource.contentType == 'image/webp';
+      allow delete: if request.auth != null && (request.auth.uid == uid || request.auth.token.role == 'seller');
+    }
     // Фото товарів (products) і заставки статей блогу (blog): дивляться всі, завантажує лише продавець.
     // Список email-ів має збігатися з firestore.rules, VITE_SELLER_EMAILS і functions/.env.<project>.
     match /{folder}/{allPaths=**} {

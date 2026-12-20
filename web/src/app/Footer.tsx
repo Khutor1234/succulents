@@ -79,6 +79,7 @@ export function Footer() {
             <div className="flex items-center gap-x-6">
               <Link to="/c/plants" className={link}>{t('nav.catalog')}</Link>
               <Link to="/blog" className={link}>{t('blog.title')}</Link>
+              <Link to="/collections" className={link}>{t('collection.all')}</Link>
               <span className="ml-auto">© {YEAR}</span>
             </div>
           </div>

@@ -120,6 +120,78 @@ service cloud.firestore {
       }
     }
 
+    // Колекції рослин покупців (кабінет → «Моя колекція»). Приватну бачать лише власник і продавець, відкриту — усі;
+    // blocked ставить лише продавець (скарга, недоречне фото) — тоді колекції не видно нікому, крім власника й продавця.
+    match /collections/{uid} {
+      function isOwner() {
+        return isSignedIn() && request.auth.uid == uid;
+      }
+      function validProfile(d) {
+        return d.keys().hasOnly(['public', 'blocked', 'name', 'about', 'updatedAt'])
+          && d.public is bool && d.blocked is bool
+          && d.name is string && d.name.size() <= 40 && (d.public == false || d.name.size() >= 1)
+          && d.about is string && d.about.size() <= 300
+          && d.updatedAt == request.time;
+      }
+      allow read: if isOwner() || isSeller() || (resource.data.public == true && resource.data.blocked == false);
+      allow create: if isOwner() && validProfile(request.resource.data) && request.resource.data.blocked == false;
+      allow update: if (isOwner() && validProfile(request.resource.data) && request.resource.data.blocked == resource.data.blocked)
+        || (isSeller() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked']) && request.resource.data.blocked is bool);
+      allow delete: if false;
+
+      match /plants/{plantId} {
+        function isOpen() {
+          let c = get(/databases/$(database)/documents/collections/$(uid)).data;
+          return c.public == true && c.blocked == false;
+        }
+        function short(t, key) {
+          return !(key in t) || (t[key] is string && t[key].size() <= 20);
+        }
+        // Списки — щонайбільше з 3 коротких позначок
+        function few(t, key) {
+          return !(key in t) || (t[key] is list && t[key].size() <= 3 && t[key].join(',').size() <= 60);
+        }
+        // Особливості рослини — web/src/lib/plantTraits.ts
+        function validTraits(t) {
+          return t is map && t.keys().hasOnly(['leaf', 'colors', 'edge', 'surface', 'growth', 'forms'])
+            && short(t, 'leaf') && short(t, 'edge') && short(t, 'surface') && short(t, 'growth')
+            && few(t, 'colors') && few(t, 'forms');
+        }
+        function validPlant(d) {
+          return d.name is string && d.name.size() >= 1 && d.name.size() <= 120
+            && d.note is string && d.note.size() <= 1000
+            && d.acquired is string && d.acquired.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')
+            && d.qty is int && d.qty >= 1 && d.qty <= 999
+            // Фото — лише зі своєї теки сховища (адреса без початку, щоб не підставили чужий сайт)
+            && d.photo is string && (d.photo == ''
+              || d.photo.matches('^collections%2F' + uid + '%2F[A-Za-z0-9-]+[.]webp[?]alt=media&token=[A-Za-z0-9-]+$'))
+            && validTraits(d.traits)
+            && d.updatedAt == request.time;
+        }
+        allow read: if isOwner() || isSeller() || isOpen();
+        // Сам покупець додає лише свої рослини; куплені в магазині («shop») додає сервер
+        allow create: if isOwner() && validPlant(request.resource.data)
+          && request.resource.data.keys().hasOnly(['source', 'name', 'photo', 'note', 'qty', 'acquired', 'traits', 'createdAt', 'updatedAt'])
+          && request.resource.data.source == 'own'
+          && request.resource.data.createdAt == request.time;
+        allow update: if isOwner() && validPlant(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'photo', 'note', 'qty', 'acquired', 'traits', 'updatedAt']);
+        allow delete: if isOwner() || isSeller();
+      }
+    }
+
+    // Скарги на відкриті колекції: одна від людини на колекцію ({чия}_{хто}); бачить і закриває лише продавець
+    match /collectionReports/{id} {
+      allow read, delete: if isSeller();
+      allow create, update: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'by', 'reason', 'createdAt'])
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.uid is string
+        && id == request.resource.data.uid + '_' + request.auth.uid
+        && request.resource.data.reason in ['photo', 'text', 'spam', 'other']
+        && request.resource.data.createdAt == request.time;
+    }
+
     // Налаштування магазину (видимість і порядок категорій) — читають усі, змінює продавець.
     match /settings/{id} {
       allow read: if true;

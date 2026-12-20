@@ -1,8 +1,8 @@
-import { connectStorageEmulator, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage'
+import { connectStorageEmulator, deleteObject, getDownloadURL, getStorage, ref, uploadBytes } from 'firebase/storage'
 import { app, emulatorHost, useEmulators } from '../../firebase/config'
 import { THUMB_QUALITY, THUMB_SIDE, thumbPath } from '../../lib/thumbs'
 
-// Сховище фото потрібне лише адмінці — тому створюємо його тут, а не в загальному коді сайту.
+// Сховище фото потрібне лише адмінці й «Моїй колекції» — тому створюємо його тут, а не в загальному коді сайту.
 const storage = getStorage(app)
 if (useEmulators) connectStorageEmulator(storage, emulatorHost, 9199)
 
@@ -58,4 +58,25 @@ export async function uploadOrderPhoto(file: File, orderId: string): Promise<str
   } finally {
     bitmap.close()
   }
+}
+
+/**
+ * Фото рослини в колекції покупця — у його власну теку. Малюємо заново, тож прихованих даних з телефона (зокрема місця зйомки) у файлі немає.
+ * Повертає адресу без початку («collections%2F…?alt=media&token=…») — саме її зберігаємо в базі (див. photoUrl у collection/api.ts).
+ */
+export async function uploadCollectionPhoto(file: File, uid: string): Promise<string> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const fileRef = ref(storage, `collections/${uid}/${crypto.randomUUID()}.webp`)
+    await uploadBytes(fileRef, await resizeToWebp(bitmap, 1000, 0.82), UPLOAD_META)
+    return (await getDownloadURL(fileRef)).split('/o/')[1]
+  } finally {
+    bitmap.close()
+  }
+}
+
+/** Прибрати фото, яке вже не потрібне. Не вийшло — не страшно: воно лишиться в сховищі, але ніде не показується */
+export async function deleteCollectionPhoto(photo: string) {
+  const path = decodeURIComponent(photo.split('?')[0])
+  if (path.startsWith('collections/')) await deleteObject(ref(storage, path)).catch(() => undefined)
 }

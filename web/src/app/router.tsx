@@ -78,6 +78,20 @@ export const router = createBrowserRouter([
           })),
         ),
       },
+      {
+        path: 'account/collection',
+        HydrateFallback: PageSkeleton, lazy: lazyPage(() =>
+          import('../features/collection/MyCollectionPage').then(({ MyCollectionPage }) => ({
+            default: () => (
+              <RequireSignIn>
+                <MyCollectionPage />
+              </RequireSignIn>
+            ),
+          })),
+        ),
+      },
+      { path: 'collections', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionsPage }))) },
+      { path: 'collections/:uid', HydrateFallback: PageSkeleton, lazy: lazyPage(() => import('../features/collection/CollectionPages').then((m) => ({ default: m.CollectionPage }))) },
       { path: 'admin/*', element: <AdminRoute /> },
       // Невідома адреса → та сама сторінка, але з текстом «не знайдено»
       { path: '*', loader: () => { throw new Response('Not found', { status: 404 }) } },
