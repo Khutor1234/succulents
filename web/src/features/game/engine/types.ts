@@ -71,6 +71,10 @@ export interface Plant {
   pest: { id: PestId; level: number; seen: boolean } | null
   /** Коли відцвіте */
   bloomUntil: number
+  /** На якому цвітінні вже збирали пилок */
+  pollenOf?: number
+  /** Коли востаннє прибирали сухе листя */
+  trimDay?: number
   /** Коли востаннє цвіла (щоб не цвіла без перерви) */
   lastBloom: number
   pods: { readyDay: number; father: Breed } | null
@@ -90,6 +94,8 @@ export interface Plant {
 export interface Shelf {
   /** 0 — без лампи, 1 — проста, 2 — потужна */
   lamp: 0 | 1 | 2
+  /** Підпис гравця на табличці */
+  label?: string
 }
 
 export interface SeedLot {
@@ -119,6 +125,21 @@ export interface Lot {
   sold?: boolean
 }
 
+/** Дії, які рахуємо для завдань і досягнень */
+export type Counted = 'water' | 'trim' | 'feed' | 'sold' | 'leaf' | 'repot' | 'grown' | 'planted' | 'orders' | 'cured' | 'pollen' | 'crossed'
+export interface Reward {
+  coins?: number
+  compost?: number
+  pollen?: number
+}
+export interface Quest {
+  id: string
+  kind: Counted
+  need: number
+  have: number
+  reward: Reward
+}
+
 export type Tone = 'good' | 'bad' | 'info' | 'wow'
 export interface LogEntry {
   day: number
@@ -130,6 +151,10 @@ export interface GameState {
   v: 1
   day: number
   coins: number
+  /** З сухого листя й загиблих здорових рослин; ним підживлюють */
+  compost: number
+  /** З квітів; на нього запилюють і вимінюють рідкісні рослини */
+  pollen: number
   xp: number
   rng: number
   nextId: number
@@ -151,6 +176,14 @@ export interface GameState {
   cultivars: { name: string; parents: [string, string]; look: PlantLook; genus: string; day: number }[]
   /** Які шкідники й негаразди вже зустрічались (відкриті в довіднику) */
   met: string[]
+  quests: Quest[]
+  /** Отримані досягнення */
+  goals: string[]
+  done: Partial<Record<Counted, number>>
+  /** Рослина тижня на обмін за пилок */
+  swap: { shopId: string; pollen: number; sold?: boolean } | null
+  /** Ім'я в рейтингу; немає — гравця в ньому не видно */
+  nick?: string
   stats: { sold: number; died: number; bred: number; leaves: number; orders: number }
   /** Коли збережено (мс) — щоб порахувати, скільки гравця не було */
   savedAt: number

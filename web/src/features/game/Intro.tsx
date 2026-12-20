@@ -1,23 +1,27 @@
 import { Check } from 'lucide-react'
+import { Fragment } from 'react'
 import { Button } from '../../shared/ui'
 import { SHOP_PLANTS } from './engine/plants'
 import { PlantArt } from './PlantArt'
+import { Portrait } from './Portrait'
 import { T } from './texts'
 
 const pickBy = (test: (p: (typeof SHOP_PLANTS)[number]) => boolean) => SHOP_PLANTS.find(test)
 const SAMPLES = [
   pickBy((p) => p.look.farina >= 2 && p.look.variegation === 'none' && p.look.growth === 'rosette'),
   pickBy((p) => p.look.variegation === 'margin' && p.look.growth === 'rosette'),
-  pickBy((p) => p.look.ruffle >= 2),
 ].filter((p) => !!p)
 
 /** Перше знайомство з грою */
 export function Intro({ onStart }: { onStart: () => void }) {
   return (
     <section className="mx-auto max-w-2xl rounded-3xl border-2 border-sand-200 bg-sand-50 p-6 text-center sm:p-9">
-      <div className="mx-auto grid max-w-sm grid-cols-3 items-end">
+      <div className="mx-auto flex max-w-sm items-end justify-center">
         {SAMPLES.map((p, i) => (
-          <PlantArt key={p.id} look={p.look} seed={i + 3} pot={i === 1 ? 'ceramic' : 'terracotta'} className="w-full" />
+          <Fragment key={p.id}>
+            {i === 1 && <Portrait who="hero" size={132} className="mx-1" />}
+            <PlantArt look={p.look} seed={i + 3} pot={i === 1 ? 'ceramic' : 'terracotta'} className="w-1/4" />
+          </Fragment>
         ))}
       </div>
       <h1 className="mt-4 font-display text-3xl font-extrabold text-brand-600">{T.introTitle}</h1>

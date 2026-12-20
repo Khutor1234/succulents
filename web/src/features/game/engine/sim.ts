@@ -4,7 +4,9 @@ import {
 } from './biology'
 import { colourOf } from './colour'
 import { isVariegated, plain } from './genetics'
+import { count } from './goals'
 import { SHOP_PLANTS } from './plants'
+import { lotOdds, rank, RARITY_POLLEN, rarityOfPrice, rollRarity } from './rarity'
 import { chance, clamp, pick, roll } from './rng'
 import { PESTS, SEASONS, type GameState, type Lot, type Order, type PestId, type Plant, type Season, type Tone, type Wish } from './types'
 import { baseValue } from './value'
@@ -31,6 +33,12 @@ export function lightAt(s: GameState, shelf: number) {
   // Сітка притіняє лише тоді, коли сонця забагато
   if (s.devices.includes('shade')) sun = Math.min(sun, 0.86)
   return Math.min(1.1, sun + LAMP_LIGHT[s.shelves[shelf]?.lamp ?? 0] * (1.15 - sun))
+}
+
+/** За скільки днів ґрунт цієї рослини висохне */
+export function dryIn(s: GameState, p: Plant) {
+  const c = climate(s)
+  return Math.ceil(p.soil / (DRYING[p.soilType] * POT_DRYING[p.pot] * (0.35 + c.temp / 30) * (c.fan ? 1.2 : 1)))
 }
 
 /** Запис у щоденник: ключ тексту й дані через «:» (тексти — texts.ts) */
@@ -69,16 +77,23 @@ const shopValue = (p: (typeof SHOP_PLANTS)[number]) => baseValue({ shopId: p.id,
 
 /** Що привезли на ринок цього тижня: рідкісніші — з вищим рівнем */
 export function newLots(s: GameState): Lot[] {
-  const top = 24 + levelOf(s.xp) * 14
-  const pool = SHOP_PLANTS.filter((p) => shopValue(p) <= top)
+  const odds = lotOdds(levelOf(s.xp))
   const lots: Lot[] = []
   while (lots.length < 6) {
-    const p = pick(s, pool)
+    const rarity = rollRarity(s, odds)
+    const p = pick(s, SHOP_PLANTS.filter((x) => rarityOfPrice(x.price) === rarity))
     if (lots.some((l) => l.shopId === p.id)) continue
     const risky = lots.length >= 4
     lots.push({ shopId: p.id, risky, price: Math.round(shopValue(p) * (risky ? 0.7 : 1.15)) })
   }
   return lots
+}
+/** Рослина на обмін за пилок: завжди рідкісна, з рівнем — рідкісніша */
+export function newSwap(s: GameState): GameState['swap'] {
+  const level = levelOf(s.xp)
+  const top = level < 3 ? 2 : level < 6 ? 3 : 4
+  const p = pick(s, SHOP_PLANTS.filter((x) => rank(rarityOfPrice(x.price)) >= 2 && rank(rarityOfPrice(x.price)) <= top && !s.album.includes(x.id))) ?? pick(s, SHOP_PLANTS)
+  return { shopId: p.id, pollen: RARITY_POLLEN[rarityOfPrice(p.price)] }
 }
 
 export const infest = (p: Plant, id: PestId, level = 0.12) => {
@@ -96,6 +111,7 @@ export function nextDay(prev: GameState, calm = false): GameState {
   if (!calm) spread(s, c)
   if (s.day % 7 === 0) {
     s.lots = newLots(s)
+    s.swap = newSwap(s)
     s.trend = pick(s, wishPool(s))
   }
   s.orders = s.orders.filter((o) => o.until > s.day)
@@ -211,6 +227,7 @@ function ripen(s: GameState, p: Plant) {
     p.stage = 'adult'
     p.growth = 0.15
     s.xp += 4
+    count(s, 'grown')
     return
   }
   if (p.stage === 'leaf' && !leafResult(s, p)) return

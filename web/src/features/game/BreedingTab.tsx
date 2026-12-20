@@ -6,6 +6,8 @@ import { colourOf } from './engine/colour'
 import { canCross, seedling } from './engine/genetics'
 import { SLOTS } from './engine/sim'
 import type { Breed, GameState, Outcome, Plant } from './engine/types'
+import { Stock } from './Hud'
+import { ItemArt } from './Picture'
 import { PlantArt } from './PlantArt'
 import { colourName, LEAF_NAME, T } from './texts'
 import { seedOf } from './view'
@@ -46,7 +48,7 @@ function PickParent({ title, list, value, onPick }: { title: string; list: Plant
   )
 }
 
-export function BreedingTab({ game, act, onChoose }: { game: GameState; act: Act; onChoose: (id: string) => void }) {
+export function BreedingTab({ game, act, onChoose, onBuyBrush }: { game: GameState; act: Act; onChoose: (id: string) => void; onBuyBrush: () => void }) {
   const flowers = game.plants.filter((p) => blooming(game, p))
   const [motherId, setMother] = useState('')
   const [fatherId, setFather] = useState('')
@@ -67,7 +69,11 @@ export function BreedingTab({ game, act, onChoose }: { game: GameState; act: Act
       <section className="rounded-3xl border-2 border-sand-200 bg-sand-50 p-4 sm:p-5">
         <p className="mb-4 leading-snug">{B.how}</p>
         {!game.devices.includes('brush') ? (
-          <p className="font-bold text-sunset-600">{B.buyBrush}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <ItemArt id="brush" size={72} />
+            <p className="min-w-0 flex-1 basis-40 font-bold">{B.buyBrush}</p>
+            <Button onClick={onBuyBrush}>{T.problems.buy}</Button>
+          </div>
         ) : flowers.length < 2 ? (
           <p className="text-sand-700">{flowers.length ? B.oneBloom : B.noBloom}</p>
         ) : (
@@ -87,6 +93,7 @@ export function BreedingTab({ game, act, onChoose }: { game: GameState; act: Act
                 </div>
                 <Button className="mt-3 w-full sm:w-auto" onClick={() => act((s) => pollinate(s, mother.id, father.id))}>
                   {B.cross}
+                  <Stock id="pollen" value={1} name={T.pollen} />
                 </Button>
               </div>
             )}

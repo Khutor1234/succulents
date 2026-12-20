@@ -1,0 +1,417 @@
+import type { DeviceId, Shelf } from '../engine/types'
+import { across, alpha, blob, box, castShadow, type Ctx, down, fill, glow, INK, inside, line, oval, PAL, planks, poly, random, shade, solid } from './ink'
+import { clayPot, floor, rosette, W, wall, WALL } from './greenhouseBack'
+import type { Prop, Rect, Scene, SceneLook, Spot } from './scene'
+
+/** Теплиця: столи (полиці) у два ряди, робочий стіл, бочка з водою й книжки. Стіна й підлога — greenhouseBack.ts */
+
+export const BENCH = { w: 424, top: 40, depth: 46, step: 102 }
+const FIRST = 520
+const ROW = 252
+const COLS = [86, 650] as const
+
+const benchAt = (i: number) => ({ x: COLS[i % 2], base: FIRST + Math.floor(i / 2) * ROW })
+/** Де стоїть горщик: середина його денця; base — край стола */
+export function slotAt(shelf: number, slot: number) {
+  const b = benchAt(shelf)
+  return { x: b.x + 59 + slot * BENCH.step, y: b.base - BENCH.top - 13, base: b.base }
+}
+/** Де стати, щоб доглянути рослину: поруч, а не перед нею — щоб її було видно */
+export function careAt(shelf: number, slot: number) {
+  const s = slotAt(shelf, slot)
+  const left = slot >= 2
+  return { x: s.x + (left ? -54 : 54), y: s.base + 13, dir: left ? ('right' as const) : ('left' as const) }
+}
+
+interface Options extends SceneLook {
+  shelves: Shelf[]
+  devices: DeviceId[]
+}
+
+function benchProps(i: number, shelf: Shelf, o: Options): Prop[] {
+  const { x, base } = benchAt(i)
+  const y = base - BENCH.top
+  const { w, depth } = BENCH
+  const paint = (c: Ctx) => {
+    castShadow(c, x + w / 2 + 8, base - 4, w / 2 + 22, 26, 0.36)
+    // Унизу — дрібниці: горщики, ящики, лійка
+    fill(c, box(x + 14, y + 8, w - 28, 24), 'rgba(62,36,36,.5)')
+    const r = random(i * 7 + 3)
+    for (let k = 0; k < 5; k++) {
+      const px = x + 50 + k * 80 + r() * 20
+      const kind = Math.floor(r() * 4)
+      if (kind === 0) for (let j = 0; j < 3; j++) clayPot(c, px + j * 5 - 8, base - 6, 22, 17 + j)
+      else if (kind === 1)
+        solid(c, box(px - 20, base - 24, 40, 19, 3), '#c89a64', [px - 20, base - 24, 40, 19], { width: 1.8, detail: () => line(c, poly([[px - 20, base - 15], [px + 20, base - 15]], false), 1.4, alpha(INK, 0.4)) })
+      else if (kind === 2) {
+        solid(c, box(px - 11, base - 24, 22, 19, 4), '#6f9fae', [px - 11, base - 24, 22, 19], { width: 1.8 })
+        line(c, poly([[px + 10, base - 12], [px + 22, base - 24]], false), 3, '#4c7686')
+      }
+    }
+    for (const px of [x + 6, x + w - 20, x + w / 2 - 7]) solid(c, box(px, y + 4, 14, BENCH.top - 4, 2), PAL.woodDark, [px, y, 14, BENCH.top], { width: 2 })
+    // Стільниця: дошки зверху й торець
+    const top = box(x, y - depth, w, depth + 2, [7, 7, 0, 0])
+    inside(c, top, () => {
+      planks(c, x, y - depth, w, depth + 2, { size: 15.4, color: o.night ? '#a47650' : '#cf9a63', seed: i + 5 })
+      fill(c, box(x, y - depth, w, depth), across(c, x, x + w, 'rgba(255,240,200,.28)', 'rgba(255,240,200,0)', 'rgba(80,40,40,.2)'))
+    })
+    line(c, top, 2.4, shade(PAL.woodDark, 0.45))
+    solid(c, box(x - 4, y, w + 8, 13, 3), '#b27744', [x - 4, y, w + 8, 13], { width: 2.4 })
+    // Вологі кружечки під горщиками
+    for (let s = 0; s < 4; s++) {
+      const at = slotAt(i, s)
+      const e = oval(at.x, at.y + 1, 31, 10)
+      fill(c, e, 'rgba(70,38,32,.16)')
+      line(c, e, 1.3, 'rgba(70,38,32,.22)')
+    }
+    // Табличка: номер або підпис гравця
+    c.font = '800 15px "Bricolage Grotesque", sans-serif'
+    const text = shelf.label ?? String(i + 1)
+    const pw = Math.max(32, c.measureText(text).width + 20)
+    solid(c, box(x + 16, y + 3, pw, 22, 4), PAL.cream, [x + 16, y + 3, pw, 22], { width: 1.8 })
+    c.fillStyle = PAL.greenDark
+    c.textAlign = 'center'
+    c.fillText(text, x + 16 + pw / 2, y + 19.5)
+  }
+  const props: Prop[] = [{ base: base - 30, paint, bounds: [x - 30, y - depth - 6, w + 60, depth + BENCH.top + 36] }]
+  if (shelf.lamp) {
+    const ly = y - 176
+    const strong = shelf.lamp === 2
+    // Стійка — за рослинами, сама лампа й світло — перед ними
+    props.push({
+      base: base - 48,
+      bounds: [x - 10, ly - 30, w + 20, 190],
+      paint: (c) => {
+        for (const px of [x + 4, x + w - 12]) solid(c, box(px, ly, 8, 146, 3), PAL.metal, [px, ly, 8, 146], { width: 2 })
+        solid(c, box(x, ly - 8, w, 9, 4), PAL.metal, [x, ly - 8, w, 9], { width: 2 })
+      },
+    })
+    props.push({
+      base: base + 0.5,
+      bounds: [x - 40, ly - 10, w + 80, 200],
+      paint: (c) => {
+        const lw = strong ? 330 : 240
+        const cx = x + w / 2
+        for (const dx of [-lw / 2 + 24, lw / 2 - 24]) line(c, poly([[cx + dx, ly - 2], [cx + dx, ly + 10]], false), 2.4, PAL.metalDark)
+        fill(c, poly([[cx - lw / 2, ly + 24], [cx + lw / 2, ly + 24], [cx + lw / 2 + 52, ly + 178], [cx - lw / 2 - 52, ly + 178]]), down(c, ly + 24, ly + 178, `rgba(255,236,170,${strong ? 0.5 : 0.34})`, 'rgba(255,236,170,0)'))
+        const tube = box(cx - lw / 2 + 7, ly + 18, lw - 14, strong ? 11 : 7, 4)
+        fill(c, tube, '#fff9dc')
+        line(c, tube, 1.4, '#d9a94c')
+        solid(c, poly([[cx - lw / 2 + 12, ly + 8], [cx + lw / 2 - 12, ly + 8], [cx + lw / 2, ly + 21], [cx - lw / 2, ly + 21]]), strong ? '#3f7a5c' : '#6f8f83', [cx - lw / 2, ly + 8, lw, 13], { width: 2.2 })
+      },
+    })
+  }
+  if (o.devices.includes('drip'))
+    props.push({
+      base: base + 0.2,
+      bounds: [x - 8, y - 60, w + 16, 66],
+      paint: (c) => {
+        line(c, poly([[x + 2, y - 5], [x + w - 6, y - 5]], false), 4, '#3f4b49')
+        for (let s = 0; s < 4; s++) {
+          const at = slotAt(i, s)
+          line(c, poly([[at.x - 40, y - 6], [at.x - 33, y - 30]], false), 2.2, '#3f4b49')
+        }
+      },
+    })
+  return props
+}
+
+/** Місце для майбутньої полиці: розмітка на підлозі */
+function freePlace(i: number): Prop {
+  const { x, base } = benchAt(i)
+  return {
+    base: base - 60,
+    bounds: [x - 10, base - 90, BENCH.w + 20, 100],
+    paint: (c) => {
+      c.setLineDash([12, 10])
+      line(c, box(x, base - 74, BENCH.w, 72, 10), 3, 'rgba(120,80,55,.42)')
+      c.setLineDash([])
+      c.fillStyle = 'rgba(105,70,50,.75)'
+      c.font = '700 17px "DM Sans", sans-serif'
+      c.textAlign = 'center'
+      c.fillText('Місце для нової полиці', x + BENCH.w / 2, base - 32)
+    },
+  }
+}
+
+/** Робочий стіл: насіння, лотки, пензлик — тут схрещують і сіють */
+function workTable(): Prop {
+  const x = 44
+  const base = 318
+  return {
+    base,
+    bounds: [x - 24, base - 226, 320, 250],
+    paint: (c) => {
+      castShadow(c, x + 138, base - 2, 158, 22, 0.36)
+      const board = box(x + 8, base - 190, 256, 104, 6)
+      solid(c, board, '#b98554', [x + 8, base - 190, 256, 104], { detail: () => planks(c, x + 8, base - 190, 256, 104, { size: 21, color: '#c08a58', seed: 9 }) })
+      for (const [dx, col] of [[34, '#8fa39a'], [62, '#d9662f'], [90, '#3f7a5c']] as const) {
+        fill(c, oval(x + dx, base - 178, 2.5), '#5b3b28')
+        solid(c, box(x + dx - 4, base - 176, 8, 26, 4), col, [x + dx - 4, base - 176, 8, 26], { width: 1.8 })
+        solid(c, blob([[x + dx - 8, base - 150], [x + dx + 8, base - 150], [x + dx + 6, base - 130], [x + dx, base - 122], [x + dx - 6, base - 130]]), '#bcc8c4', [x + dx - 8, base - 150, 16, 28], { width: 1.8 })
+      }
+      // Схема «мама × тато → дитина»
+      c.save()
+      c.translate(x + 186, base - 140)
+      c.rotate(0.03)
+      solid(c, box(-58, -38, 116, 74, 3), '#fff8e4', [-58, -38, 116, 74], { width: 1.8 })
+      rosette(c, -34, -12, 15, '#88a9b5', 0.85)
+      rosette(c, 34, -12, 15, '#cf8fa0', 0.85)
+      line(c, poly([[-6, -18], [6, -6]], false), 3, PAL.orange)
+      line(c, poly([[6, -18], [-6, -6]], false), 3, PAL.orange)
+      line(c, poly([[0, 2], [0, 10]], false), 2, '#7a5a44')
+      rosette(c, 0, 21, 13, '#a994bd', 0.85)
+      fill(c, oval(0, -35, 3.4), '#c4412f')
+      c.restore()
+      for (const px of [x + 10, x + 248]) solid(c, box(px, base - 62, 16, 62, 2), PAL.woodDark, [px, base - 62, 16, 62])
+      fill(c, box(x + 26, base - 50, 222, 34), 'rgba(58,34,34,.45)')
+      solid(c, box(x + 22, base - 22, 230, 9, 2), '#a5713f', [x + 22, base - 22, 230, 9], { width: 2 })
+      for (const [px, col] of [[62, '#d9c08c'], [122, '#b98b62'], [190, '#c9a0a0']] as const)
+        solid(c, blob([[x + px - 22, base - 20], [x + px - 24, base - 38], [x + px - 12, base - 50], [x + px + 14, base - 49], [x + px + 24, base - 36], [x + px + 22, base - 20]]), col, [x + px - 24, base - 50, 48, 30], { width: 2 })
+      const top = box(x, base - 94, 274, 33, [6, 6, 0, 0])
+      inside(c, top, () => planks(c, x, base - 94, 274, 33, { size: 16.5, color: '#d8a66e', seed: 12 }))
+      line(c, top, 2.4, shade(PAL.woodDark, 0.45))
+      solid(c, box(x - 4, base - 62, 282, 12, 3), '#b27744', [x - 4, base - 62, 282, 12])
+      // На столі: лоток, пакетики насіння, пензлики, горщик
+      solid(c, poly([[x + 22, base - 84], [x + 102, base - 84], [x + 108, base - 66], [x + 16, base - 66]]), '#5d7468', [x + 16, base - 84, 92, 18], { width: 2 })
+      for (let i = 0; i < 12; i++) rosette(c, x + 30 + (i % 6) * 13, base - 84 + Math.floor(i / 6) * 8, 6, ['#9ac47f', '#c9a2b4', '#9dbcc0'][i % 3], 0.75)
+      for (const [dx, col] of [[132, '#f2c25a'], [150, '#d97f93'], [168, '#86b1c0']] as const) {
+        c.save()
+        c.translate(x + dx, base - 70)
+        c.rotate((dx - 150) * 0.011)
+        solid(c, box(-11, -31, 22, 31, 2), '#fff3d8', [-11, -31, 22, 31], { width: 1.8 })
+        fill(c, box(-11, -31, 22, 8, 2), col)
+        rosette(c, 0, -12, 7, col, 0.9)
+        c.restore()
+      }
+      for (const [dx, h] of [[208, 40], [214, 34], [220, 43]]) {
+        const tipX = x + dx + (dx - 214) * 0.8
+        line(c, poly([[x + dx, base - 74], [tipX, base - 74 - h]], false), 3, '#8a5a33')
+        fill(c, oval(tipX, base - 78 - h, 3, 6.5), '#3d2a24')
+      }
+      solid(c, box(x + 200, base - 90, 28, 24, 4), '#a9cfd3', [x + 200, base - 90, 28, 24], { width: 2 })
+      clayPot(c, x + 252, base - 66, 28, 23)
+      rosette(c, x + 252, base - 91, 14, '#b7a3cf', 0.75)
+    },
+  }
+}
+
+function barrel(): Prop {
+  const x = 392
+  const base = 312
+  return {
+    base,
+    bounds: [x - 92, base - 130, 168, 148],
+    paint: (c) => {
+      castShadow(c, x + 4, base - 4, 58, 17, 0.36)
+      const tap = poly([[x + 30, base - 124], [x + 30, base - 100], [x + 12, base - 100], [x + 12, base - 90]], false)
+      line(c, tap, 7.5, INK)
+      line(c, tap, 4.2, '#c89b52')
+      const body = blob([[x - 36, base - 76], [x + 36, base - 76], [x + 43, base - 40], [x + 35, base - 2], [x, base + 3], [x - 35, base - 2], [x - 43, base - 40]])
+      solid(c, body, '#a8703f', [x - 43, base - 76, 86, 80], {
+        detail: () => {
+          for (let i = -3; i < 4; i++) line(c, blob([[x + i * 12, base - 80], [x + i * 14, base - 40], [x + i * 12, base + 4]], false), 1.8, alpha('#5b371f', 0.55))
+        },
+      })
+      for (const [width, col] of [[6.5, INK], [4, '#8c9a98']] as const) for (const y of [base - 60, base - 19]) line(c, blob([[x - 40, y], [x, y + 8], [x + 40, y]], false), width, col)
+      solid(c, oval(x, base - 76, 37, 13), '#8a5a33', [x - 37, base - 89, 74, 26])
+      fill(c, oval(x, base - 74.5, 31, 9.5), down(c, base - 85, base - 64, '#3f86a0', '#7cc3d2'))
+      line(c, blob([[x - 20, base - 76], [x - 8, base - 79], [x + 6, base - 77]], false), 2, 'rgba(255,255,255,.75)')
+      line(c, oval(x + 12, base - 74, 9, 3), 1.3, 'rgba(255,255,255,.6)')
+      const lx = x - 50
+      line(c, blob([[lx - 8, base - 26], [lx + 2, base - 42], [lx + 14, base - 26]], false), 4, '#2c5e6d')
+      for (const [w, col] of [[7, INK], [3.5, '#4f93a6']] as const) line(c, poly([[lx - 8, base - 9], [lx - 30, base - 27], [lx - 35, base - 24]], false), w, col)
+      solid(c, poly([[lx - 11, base - 28], [lx + 14, base - 28], [lx + 17, base - 2], [lx - 14, base - 2]]), '#4f93a6', [lx - 14, base - 28, 31, 26], { width: 2.2 })
+    },
+  }
+}
+
+/** Шафа з книжками: довідник */
+function books(): Prop {
+  const x = 868
+  const base = 312
+  const w = 218
+  return {
+    base,
+    bounds: [x - 24, base - 236, w + 50, 258],
+    paint: (c) => {
+      castShadow(c, x + w / 2 + 4, base - 2, w / 2 + 20, 19, 0.36)
+      solid(c, box(x, base - 168, w, 168, 5), '#9c6a3e', [x, base - 168, w, 168])
+      const r = random(22)
+      const cols = ['#3f7a5c', '#d9662f', '#5b93ad', '#f2c25a', '#a7546a', '#7a6a9c', '#e9dcc0', '#8db580']
+      for (let s = 0; s < 3; s++) {
+        const y = base - 158 + s * 52
+        fill(c, box(x + 10, y, w - 20, 44, 2), down(c, y, y + 44, '#4e3024', '#6d4630'))
+        let bx = x + 14
+        while (bx < x + w - 34) {
+          if (r() < 0.13) {
+            clayPot(c, bx + 16, y + 44, 24, 18, r() < 0.5 ? PAL.terracotta : '#7fa9b5')
+            rosette(c, bx + 16, y + 24, 14, ['#9ac47f', '#c79bb2', '#93b4bf'][Math.floor(r() * 3)], 0.8)
+            bx += 34
+            continue
+          }
+          const bw = 8 + r() * 8
+          const bh = 27 + r() * 13
+          const col = cols[Math.floor(r() * cols.length)]
+          solid(c, box(bx, y + 44 - bh, bw, bh, 1.5), col, [bx, y + 44 - bh, bw, bh], { width: 1.5 })
+          fill(c, box(bx + 2, y + 50 - bh, bw - 4, 2), alpha('#fff3d0', 0.8))
+          fill(c, box(bx + 2, y + 35, bw - 4, 2), alpha('#fff3d0', 0.8))
+          bx += bw + 0.6
+        }
+        solid(c, box(x + 4, y + 43, w - 8, 8, 2), '#b98554', [x + 4, y + 43, w - 8, 8], { width: 1.8 })
+      }
+      solid(c, box(x - 6, base - 177, w + 12, 13, 4), '#b98554', [x - 6, base - 177, w + 12, 13])
+      // Розгорнута книга й горщик зверху
+      const bx = x + 58
+      const by = base - 178
+      solid(c, blob([[bx - 34, by - 4], [bx - 30, by - 25], [bx - 12, by - 27], [bx, by - 20], [bx + 12, by - 27], [bx + 30, by - 25], [bx + 34, by - 4], [bx, by]]), '#fff8e4', [bx - 34, by - 27, 68, 27], { width: 2 })
+      line(c, poly([[bx, by - 20], [bx, by - 1]], false), 1.5, alpha(INK, 0.5))
+      for (let i = 0; i < 3; i++) line(c, poly([[bx - 26, by - 19 + i * 5], [bx - 7, by - 17 + i * 5]], false), 1.2, alpha(INK, 0.35))
+      rosette(c, bx + 17, by - 13, 8, '#8fb878', 0.9)
+      const px = x + 152
+      for (let i = -3; i < 4; i++) solid(c, blob([[px + i * 3 - 3, by - 18], [px + i * 12, by - 44 + Math.abs(i) * 4], [px + i * 4 + 4, by - 18]]), '#6da06a', [px - 32, by - 50, 64, 30], { width: 1.5 })
+      clayPot(c, px, by + 1, 34, 24, '#6f9fae')
+    },
+  }
+}
+
+/** Великий кактус, а куплені прилади — вентилятор і обігрівач — уздовж стіни */
+function extras(o: Options): Prop[] {
+  const bx = 706
+  const base = 306
+  const list: Prop[] = [
+    {
+      base,
+      bounds: [bx - 60, base - 160, 124, 178],
+      paint: (c) => {
+        castShadow(c, bx + 4, base - 3, 46, 15, 0.36)
+        const arm = (s: 1 | -1, y: number) => blob([[bx + s * 14, y], [bx + s * 36, y - 2], [bx + s * 45, y - 20], [bx + s * 45, y - 40], [bx + s * 37, y - 47], [bx + s * 30, y - 38], [bx + s * 28, y - 21], [bx + s * 14, y - 19]])
+        for (const p of [arm(1, base - 62), arm(-1, base - 78)]) solid(c, p, '#5f9c63', [bx - 46, base - 124, 92, 70])
+        solid(c, blob([[bx - 19, base - 34], [bx - 22, base - 110], [bx, base - 140], [bx + 22, base - 110], [bx + 19, base - 34]]), '#5f9c63', [bx - 22, base - 140, 44, 106], {
+          detail: () => {
+            for (let i = -2; i < 3; i++) line(c, blob([[bx + i * 8, base - 30], [bx + i * 9, base - 100], [bx + i * 3, base - 138]], false), 2, alpha('#2f5f41', 0.5))
+          },
+        })
+        const r = random(3)
+        for (let i = 0; i < 26; i++) {
+          const px = bx + (Math.floor(r() * 5) - 2) * 8.5
+          const py = base - 44 - r() * 84
+          for (const s of [-1, 1]) line(c, poly([[px - 3, py - 2 * s], [px + 3, py + 2 * s]], false), 1.1, '#fff3d0')
+        }
+        for (const [px, py] of [[bx, base - 141], [bx + 38, base - 109], [bx - 9, base - 134]]) {
+          for (let i = 0; i < 6; i++) fill(c, oval(px + Math.cos(i * 1.05) * 5, py + Math.sin(i * 1.05) * 4, 4.2, 3), '#e8708a')
+          fill(c, oval(px, py, 2.8), '#ffe08a')
+        }
+        solid(c, blob([[bx - 33, base - 42], [bx + 33, base - 42], [bx + 27, base], [bx, base + 4], [bx - 27, base]]), '#d7a868', [bx - 33, base - 42, 66, 46], {
+          detail: () => {
+            for (let i = 0; i < 6; i++) line(c, blob([[bx - 36, base - 36 + i * 8], [bx, base - 32 + i * 8], [bx + 36, base - 36 + i * 8]], false), 1.6, alpha('#7a4f2c', 0.5))
+            for (let i = -5; i < 6; i++) line(c, poly([[bx + i * 7, base - 44], [bx + i * 6, base + 4]], false), 1.4, alpha('#7a4f2c', 0.35))
+          },
+        })
+      },
+    },
+  ]
+  if (o.devices.includes('heater')) {
+    const x = 800
+    list.push({
+      base,
+      bounds: [x - 46, base - 80, 94, 96],
+      paint: (c) => {
+        castShadow(c, x + 2, base - 2, 34, 11, 0.36)
+        for (let i = 0; i < 5; i++) solid(c, box(x - 30 + i * 12, base - 62, 12, 56, 5), '#efe3c8', [x - 30 + i * 12, base - 62, 12, 56], { width: 2 })
+        fill(c, oval(x, base - 30, 44, 36), glow(c, x, base - 30, 44, 'rgba(255,140,70,.45)', 'rgba(255,140,70,0)'))
+      },
+    })
+  }
+  if (o.devices.includes('fan')) {
+    const x = 494
+    const cage = [oval(x, base - 84, 30), oval(x, base - 84, 19)]
+    list.push({
+      base: base - 4,
+      live: true,
+      bounds: [x - 40, base - 120, 84, 130],
+      paint: (c, t) => {
+        const pole = poly([[x, base - 8], [x, base - 64]], false)
+        line(c, pole, 8, INK)
+        line(c, pole, 4.5, PAL.metal)
+        solid(c, oval(x, base - 7, 22, 7), PAL.metalDark, [x - 22, base - 14, 44, 14], { width: 2 })
+        fill(c, cage[0], 'rgba(235,245,240,.75)')
+        for (let i = 0; i < 3; i++) {
+          const a = t * 14 + i * 2.1
+          fill(c, oval(x + Math.cos(a) * 12, base - 84 + Math.sin(a) * 12, 13, 7, a), '#5b93ad')
+        }
+        line(c, cage[0], 3, PAL.metalDark)
+        line(c, cage[1], 1.2, PAL.metalDark)
+        fill(c, oval(x, base - 84, 5), PAL.metalDark)
+      },
+    })
+  }
+  return list
+}
+
+/** Порошинки в сонячному світлі, а ввечері — світлячки */
+function motes(o: Options, h: number): Prop {
+  const r = random(40)
+  const list = Array.from({ length: 22 }, () => [r() * W, WALL + r() * (h - WALL - 80), r() * 6, 1.2 + r() * 1.8])
+  return {
+    base: 1e6,
+    live: true,
+    bounds: [0, 0, W, h],
+    paint: (c, t) => {
+      for (const [x, y, p, z] of list) {
+        const a = 0.3 + 0.3 * Math.sin(t * 1.1 + p * 3)
+        c.fillStyle = o.night ? `rgba(225,255,150,${a + 0.2})` : `rgba(255,250,215,${a})`
+        c.beginPath()
+        c.arc(x + Math.sin(t * 0.3 + p) * 26, y + Math.cos(t * 0.22 + p) * 20, z, 0, 7)
+        c.fill()
+      }
+    },
+  }
+}
+
+export function greenhouseScene(o: Options, maxShelves: number): Scene {
+  const n = o.shelves.length
+  const places = Math.min(maxShelves, Math.max(4, n + 1))
+  const h = FIRST + (Math.ceil(places / 2) - 1) * ROW + 170
+  const spots: Spot[] = [
+    { id: 'work', label: 'Схрещування й сіянці', area: [44, 124, 274, 196], stand: { x: 176, y: 346, dir: 'up' } },
+    { id: 'guide', label: 'Довідник', area: [862, 108, 230, 206], stand: { x: 976, y: 340, dir: 'up' } },
+    { id: 'water', label: 'Полити спраглих', area: [326, 190, 112, 126], stand: { x: 400, y: 342, dir: 'up' } },
+    { id: 'exit', label: 'Надвір', area: [W / 2 - 66, h - 76, 132, 76], stand: { x: W / 2, y: h - 30, dir: 'down' } },
+    ...o.shelves.map((s, i): Spot => ({ id: `label:${i}`, label: s.label ? 'Змінити підпис' : 'Підписати полицю', quiet: true, area: [benchAt(i).x + 6, benchAt(i).base - BENCH.top - 2, s.label ? 190 : 110, 46], stand: careAt(i, 0) })),
+  ]
+  const walls: Rect[] = [
+    [0, 0, W, WALL + 18],
+    [0, 0, 22, h],
+    [W - 22, 0, 22, h],
+    [0, h - 40, W / 2 - 60, 60],
+    [W / 2 + 60, h - 40, W / 2, 60],
+    [40, 262, 284, 56],
+    [328, 270, 114, 42],
+    [672, 272, 70, 34],
+    [864, 268, 226, 44],
+    ...o.shelves.map((_, i): Rect => [benchAt(i).x, benchAt(i).base - 58, BENCH.w, 58]),
+  ]
+  if (o.devices.includes('heater')) walls.push([768, 280, 66, 24])
+  if (o.devices.includes('fan')) walls.push([470, 284, 48, 18])
+  return {
+    w: W,
+    h,
+    back: (c) => {
+      floor(c, o, h)
+      wall(c, o)
+    },
+    props: [
+      workTable(),
+      barrel(),
+      books(),
+      ...extras(o),
+      ...o.shelves.flatMap((s, i) => benchProps(i, s, o)),
+      ...Array.from({ length: places - n }, (_, i) => freePlace(n + i)),
+      motes(o, h),
+    ],
+    walls,
+    spots,
+    ...(o.night && { dusk: '#7c83bd' }),
+  }
+}

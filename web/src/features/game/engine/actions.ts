@@ -1,8 +1,10 @@
 import { CALLUS_DAYS, DIRTY_KNIFE_ROT, leafOdds, PEST_INFO, PODS_DAYS, POLLINATION, REVERT, WET } from './biology'
 import { canCross, isVariegated, plain, seedling } from './genetics'
+import { count, give, newQuest, QUEST_SLOTS } from './goals'
 import { shopPlant, SHOP_PLANTS } from './plants'
+import { RARITIES, rarityOf, rarityOfPrice, rank, rollRarity, type Rarity } from './rarity'
 import { chance, clamp, pick, roll } from './rng'
-import { infest, levelOf, meet, newLots, newOrder, SLOTS } from './sim'
+import { infest, levelOf, meet, newLots, newOrder, newSwap, SLOTS } from './sim'
 import type { Breed, DeviceId, GameState, Outcome, Plant, PotId, SoilId, SupplyId, Tone } from './types'
 import { matches, sellPrice } from './value'
 
@@ -38,14 +40,14 @@ export const DEVICE_SHOP: Record<DeviceId, { price: number; level: number }> = {
 export const LAMP_PRICE = [0, 60, 150] as const
 export const MAX_SHELVES = 10
 export const shelfPrice = (s: GameState) => 50 + Math.max(0, s.shelves.length - 2) * 45
-export const BOX_PRICE = 70
+export const BOX_PRICE = 65
 /** Шанси коробки-сюрпризу — показуємо гравцю чесно */
-export const BOX_ODDS = [
-  { id: 'common', p: 0.6 },
-  { id: 'rare', p: 0.28 },
-  { id: 'variegated', p: 0.1 },
-  { id: 'crest', p: 0.02 },
-] as const
+export const BOX_ODDS: Record<Rarity, number> = { common: 0.42, uncommon: 0.32, rare: 0.18, epic: 0.065, legendary: 0.015 }
+/** Скільки компосту йде на одне підживлення й на мішок землі в крамниці */
+export const COMPOST_FEED = 2
+export const COMPOST_SOIL = 4
+/** Раз на скільки днів у рослини набирається сухого листя */
+export const TRIM_DAYS = 14
 /** Скільки сіянців сходить у лотку */
 export const BROOD = 6
 
@@ -98,7 +100,7 @@ const shopBreed = (id: string): Breed => {
 
 export function newGame(now: number, seed: number): GameState {
   const s: GameState = {
-    v: 1, day: 0, coins: 120, xp: 0, rng: seed, nextId: 1, plants: [], shelves: [{ lamp: 0 }, { lamp: 0 }],
+    v: 1, day: 0, coins: 120, compost: 2, pollen: 1, xp: 0, quests: [], goals: [], done: {}, swap: null, rng: seed, nextId: 1, plants: [], shelves: [{ lamp: 0 }, { lamp: 0 }],
     supplies: { alcohol: 3, peat: 2, pumice: 2, perlite: 2 }, devices: [], knifeClean: true, seeds: [], orders: [], lots: [],
     trend: { kind: 'genus', value: 'Echeveria' }, log: [], album: [], cultivars: [], met: [],
     stats: { sold: 0, died: 0, bred: 0, leaves: 0, orders: 0 }, savedAt: now,
@@ -109,11 +111,24 @@ export function newGame(now: number, seed: number): GameState {
     // Перша доросла й трохи спрагла — щоб одразу було що полити й з чого взяти листок
     makePlant(s, shopBreed(one.id), { shelf: 0, slot: i }, i ? { growth: 0.5, soil: 0 } : { stage: 'adult', growth: 0.5, soil: 0, hydration: 0.4 })
   })
+  fillIn(s)
   s.lots = newLots(s)
   // Перше замовлення — на рослину, якої ще немає: щоб не віддати одразу єдину дорослу
   let first = newOrder(s)
   while (s.plants.some((p) => matches(p.breed, first.wish, p.stress))) first = newOrder(s)
   s.orders = [first]
+  return s
+}
+
+/** Старі збережені ігри не знають про нове — доповнюємо */
+export function fillIn(s: GameState): GameState {
+  s.compost ??= 2
+  s.pollen ??= 1
+  s.quests ??= []
+  s.goals ??= []
+  s.done ??= {}
+  s.swap ??= newSwap(s)
+  while (s.quests.length < QUEST_SLOTS) s.quests.push(newQuest(s))
   return s
 }
 
@@ -124,6 +139,7 @@ export function water(prev: GameState, id: string): Outcome {
   const p = find(s, id)
   const wasWet = p.soil > WET
   p.soil = 1
+  if (!wasWet) count(s, 'water')
   if (s.day < p.callusUntil) {
     p.rot = clamp(p.rot + (p.stage === 'cutting' ? 0.3 : 0.15))
     return done(s, 'bad', 'waterCallus')
@@ -153,7 +169,59 @@ export function feed(prev: GameState, id: string): Outcome {
     return done(s, 'bad', 'feedTooMuch')
   }
   p.fed = 40
+  count(s, 'feed')
   return done(s, 'good', 'feedOk')
+}
+/** Компост — м'якше за добриво: діє коротше, зате корені не обпалить */
+export function feedCompost(prev: GameState, id: string): Outcome {
+  const s = fresh(prev)
+  const p = find(s, id)
+  if (s.compost < COMPOST_FEED) return refuse(prev, 'needCompost')
+  if (p.stage === 'leaf' || p.stage === 'cutting') return refuse(prev, 'feedNoRoots')
+  if (p.fed > 12) return refuse(prev, 'feedLater')
+  s.compost -= COMPOST_FEED
+  p.fed = 25
+  count(s, 'feed')
+  return done(s, 'good', 'compostOk')
+}
+
+export const canTrim = (s: GameState, p: Plant) => !p.dead && (p.stage === 'young' || p.stage === 'adult') && s.day - (p.trimDay ?? p.bornDay) >= TRIM_DAYS
+/** Прибрати сухе нижнє листя: під ним ховаються шкідники й сідає сіра гниль */
+export function trim(prev: GameState, id: string): Outcome {
+  const s = fresh(prev)
+  const p = find(s, id)
+  if (!canTrim(s, p)) return refuse(prev, 'trimLater')
+  p.trimDay = s.day
+  count(s, 'trim')
+  s.xp += 1
+  if (p.pest && PEST_INFO[p.pest.id].hidden !== 'roots') {
+    p.pest.level *= 0.75
+    if (!p.pest.seen) {
+      p.pest.seen = true
+      meet(s, p.pest.id)
+      return done(s, 'bad', `trimFound:${p.pest.id}`)
+    }
+    // Листя хворої рослини в компост не кладуть
+    return done(s, 'info', 'trimSick')
+  }
+  s.compost++
+  return done(s, 'good', 'trimOk')
+}
+
+export const canPollen = (s: GameState, p: Plant) => blooming(s, p) && p.pollenOf !== p.bloomUntil
+/** Пилку стільки, наскільки рідкісна рослина */
+export const pollenFrom = (p: Plant) => 1 + rank(rarityOf(p.breed))
+export function takePollen(prev: GameState, id: string): Outcome {
+  if (!prev.devices.includes('brush')) return refuse(prev, 'need:brush')
+  const s = fresh(prev)
+  const p = find(s, id)
+  if (!canPollen(s, p)) return refuse(prev, 'pollenNone')
+  const n = pollenFrom(p)
+  p.pollenOf = p.bloomUntil
+  s.pollen += n
+  count(s, 'pollen', n)
+  s.xp += 2
+  return done(s, 'good', `pollenOk:${n}`)
 }
 
 export function repot(prev: GameState, id: string, soil: SoilId, pot: PotId): Outcome {
@@ -167,6 +235,7 @@ export function repot(prev: GameState, id: string, soil: SoilId, pot: PotId): Ou
   need.forEach((n) => spend(s, n))
   Object.assign(p, { soilType: soil, pot, soil: 0.1, soggyDays: 0, overfed: 0, callusUntil: Math.max(p.callusUntil, s.day + 4) })
   // Корені на виду: зрізаємо підгнилі й знаходимо шкідників у ґрунті
+  count(s, 'repot')
   if (p.rot > 0 && p.rot < 0.45) p.rot = Math.max(0, p.rot - 0.3)
   const power = p.pest ? PEST_INFO[p.pest.id].cure.repot : undefined
   if (!p.pest || !power) return done(s, 'good', `repot:${soil}`)
@@ -174,7 +243,10 @@ export function repot(prev: GameState, id: string, soil: SoilId, pot: PotId): Ou
   meet(s, found)
   p.pest.seen = true
   p.pest.level *= 1 - power
-  if (p.pest.level < 0.06) p.pest = null
+  if (p.pest.level < 0.06) {
+    p.pest = null
+    count(s, 'cured')
+  }
   return done(s, 'info', `repotFound:${found}`)
 }
 
@@ -195,6 +267,7 @@ export function treat(prev: GameState, id: string, how: Cure): Outcome {
   if (p.pest.level >= 0.06) return done(s, 'info', 'treatAgain')
   p.pest = null
   s.xp += 5
+  count(s, 'cured')
   return done(s, 'good', `treatDone:${was}`)
 }
 
@@ -234,6 +307,7 @@ export function takeLeaf(prev: GameState, id: string): Outcome {
   const p = find(s, id)
   if (!canLeaf(s, p)) return refuse(prev, 'leafRest')
   p.leafDay = s.day + 12
+  count(s, 'leaf')
   p.health = Math.max(5, p.health - 4)
   makePlant(s, p.breed, at, { stage: 'leaf', growth: 0, soil: 0.1, soilType: 'mix', hydration: 1 })
   const odds = leafOdds(p.breed.genus, p.breed.look.ruffle)
@@ -282,6 +356,13 @@ export function pollinate(prev: GameState, motherId: string, fatherId: string): 
   const s = fresh(prev)
   const [m, f] = [find(s, motherId), find(s, fatherId)]
   if (!canCross(m.breed, f.breed)) return refuse(prev, `noCross:${m.breed.genus}:${f.breed.genus}`)
+  // Пилку немає — беремо просто з квітки тата
+  if (s.pollen < 1 && canPollen(s, f)) {
+    f.pollenOf = f.bloomUntil
+    s.pollen += pollenFrom(f)
+  }
+  if (s.pollen < 1) return refuse(prev, 'needPollen')
+  s.pollen--
   // Квітка вже не свіжа, але спробувати з наступною можна, поки рослина цвіте
   if (!chance(s, POLLINATION)) {
     m.bloomUntil = Math.max(s.day, m.bloomUntil - 4)
@@ -290,6 +371,7 @@ export function pollinate(prev: GameState, motherId: string, fatherId: string): 
   m.pods = { readyDay: s.day + PODS_DAYS, father: f.breed }
   m.bloomUntil = Math.min(m.bloomUntil, s.day + 4)
   s.xp += 5
+  count(s, 'crossed')
   return done(s, 'good', 'pollinated')
 }
 export const podsReady = (s: GameState, p: Plant) => !p.dead && !!p.pods && p.pods.readyDay <= s.day
@@ -365,25 +447,46 @@ function helpOut(s: GameState): Outcome | null {
 }
 export function discard(prev: GameState, id: string): Outcome {
   const s = fresh(prev)
-  s.plants = s.plants.filter((p) => p.id !== id)
-  return helpOut(s) ?? done(s, 'info', 'discarded')
+  const p = find(s, id)
+  s.plants = s.plants.filter((x) => x !== p)
+  // Хворе — у смітник: інакше шкідники й грибки повернуться з компостом
+  const clean = !p.pest && p.rot < 0.6
+  if (clean) s.compost += p.stage === 'adult' ? 3 : 1
+  return helpOut(s) ?? done(s, 'info', clean ? 'composted' : 'discarded')
 }
 
 export const canSell = (p: Plant) => !p.dead && (p.stage === 'young' || p.stage === 'adult')
+/** Хворих не продаємо й не віддаємо на замовлення */
+export const ill = (p: Plant) => !!p.pest?.seen || p.rot > 0.12 || p.health < 40
+/** Крамар оглядає рослину під лупою: прихованого шкідника теж знайде */
+function checkUp(prev: GameState, id: string): Outcome | null {
+  if (ill(find(prev, id))) return refuse(prev, 'sick')
+  if (!find(prev, id).pest) return null
+  const s = fresh(prev)
+  const pest = find(s, id).pest!
+  pest.seen = true
+  meet(s, pest.id)
+  return { state: s, tone: 'bad', text: `sickFound:${pest.id}`, ok: false }
+}
 export function sell(prev: GameState, id: string): Outcome {
+  const no = checkUp(prev, id)
+  if (no) return no
   const s = fresh(prev)
   const p = find(s, id)
   const price = sellPrice(s, p)
   s.coins += price
   s.xp += 4
   s.stats.sold++
+  count(s, 'sold')
   s.plants = s.plants.filter((x) => x !== p)
   return helpOut(s) ?? done(s, 'good', `sold:${price}`)
 }
 /** Замовлення, яким ця рослина підходить: лише здорова доросла, без шкідників і не витягнута */
 export const fits = (s: GameState, p: Plant) =>
-  p.stage === 'adult' && !p.dead && p.health >= 60 && !p.pest?.seen && p.stretch < 0.4 ? s.orders.filter((o) => matches(p.breed, o.wish, p.stress)) : []
+  p.stage === 'adult' && !p.dead && p.health >= 60 && !ill(p) && p.stretch < 0.4 ? s.orders.filter((o) => matches(p.breed, o.wish, p.stress)) : []
 export function fulfil(prev: GameState, orderId: string, id: string): Outcome {
+  const no = checkUp(prev, id)
+  if (no) return no
   const s = fresh(prev)
   const order = s.orders.find((o) => o.id === orderId)
   const p = find(s, id)
@@ -393,6 +496,8 @@ export function fulfil(prev: GameState, orderId: string, id: string): Outcome {
   s.xp += 12
   s.stats.orders++
   s.stats.sold++
+  count(s, 'orders')
+  count(s, 'sold')
   s.orders = s.orders.filter((o) => o !== order)
   s.plants = s.plants.filter((x) => x !== p)
   return done(s, 'good', `order:${total}`)
@@ -406,6 +511,7 @@ export function buyLot(prev: GameState, shopId: string): Outcome {
   if (!at) return refuse(prev, 'noSpace')
   if (!pay(s, lot.price)) return refuse(prev, 'noCoins')
   lot.sold = true
+  count(s, 'planted')
   const p = makePlant(s, shopBreed(shopId), at)
   if (chance(s, lot.risky ? 0.4 : 0.04)) infest(p, pick(s, ['mealybug', 'mealybug', 'rootMealybug', 'spiderMite', 'thrips', 'scale'] as const))
   return done(s, 'good', lot.risky ? 'boughtRisky' : 'bought')
@@ -415,16 +521,43 @@ export function openBox(prev: GameState): Outcome {
   const at = freeSlot(s)
   if (!at) return refuse(prev, 'noSpace')
   if (!pay(s, BOX_PRICE)) return refuse(prev, 'noCoins')
-  let r = roll(s)
-  const kind = BOX_ODDS.find((o) => (r -= o.p) < 0)?.id ?? 'common'
-  const pool = SHOP_PLANTS.filter(({ look, price }) => {
-    if (kind === 'crest') return look.crest
-    if (kind === 'variegated') return look.variegation !== 'none'
-    return look.variegation === 'none' && !look.crest && (kind === 'rare' ? price >= 300 : price < 300)
-  })
-  const plant = makePlant(s, shopBreed(pick(s, pool).id), at)
-  return done(s, kind === 'common' ? 'good' : 'wow', `box:${kind}:${plant.breed.name}`)
+  const kind = rollRarity(s, BOX_ODDS)
+  const plant = makePlant(s, shopBreed(pick(s, SHOP_PLANTS.filter((p) => rarityOfPrice(p.price) === kind)).id), at)
+  count(s, 'planted')
+  return done(s, RARITIES.indexOf(kind) < 2 ? 'good' : 'wow', `box:${kind}:${plant.breed.name}`)
 }
+/** Виміняти рослину тижня за пилок */
+export function swapPollen(prev: GameState): Outcome {
+  const s = fresh(prev)
+  const at = freeSlot(s)
+  if (!s.swap || s.swap.sold) return refuse(prev, 'gone')
+  if (!at) return refuse(prev, 'noSpace')
+  if (s.pollen < s.swap.pollen) return refuse(prev, 'needPollen')
+  s.pollen -= s.swap.pollen
+  s.swap.sold = true
+  const p = makePlant(s, shopBreed(s.swap.shopId), at)
+  count(s, 'planted')
+  return done(s, 'wow', `swapped:${p.breed.name}`)
+}
+export function compostToSoil(prev: GameState): Outcome {
+  const s = fresh(prev)
+  if (s.compost < COMPOST_SOIL) return refuse(prev, 'needCompost')
+  s.compost -= COMPOST_SOIL
+  s.supplies.peat = (s.supplies.peat ?? 0) + 4
+  return done(s, 'good', 'compostSoil')
+}
+/** Продавець поповнює собі рахунок (для перевірки гри); на очки рейтингу не впливає */
+export function topUp(prev: GameState): Outcome {
+  const s = fresh(prev)
+  give(s, { coins: 1000, compost: 20, pollen: 20 })
+  return done(s, 'good', 'toppedUp')
+}
+export function labelShelf(prev: GameState, shelf: number, label: string): Outcome {
+  const s = fresh(prev)
+  s.shelves[shelf].label = label.trim().slice(0, LABEL_MAX) || undefined
+  return done(s, 'good', 'labelled')
+}
+export const LABEL_MAX = 16
 export function buySupply(prev: GameState, id: SupplyId): Outcome {
   const s = fresh(prev)
   const item = SUPPLY_SHOP[id]

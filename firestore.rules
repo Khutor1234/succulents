@@ -241,6 +241,22 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Рейтинг гри (gameRanking/{uid}): лише ті, хто сам вигадав собі нікнейм. Справжнього імені й пошти тут немає.
+    // «Прибрати з рейтингу» (blocked) ставить продавець — гравець цього не змінить.
+    match /gameRanking/{uid} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nick', 'score', 'level', 'album', 'bred', 'seller', 'blocked', 'updatedAt'])
+        && request.resource.data.nick is string && request.resource.data.nick.size() >= 2 && request.resource.data.nick.size() <= 20
+        && request.resource.data.score is int && request.resource.data.score >= 0
+        && request.resource.data.level is int && request.resource.data.album is int && request.resource.data.bred is int
+        && request.resource.data.seller is bool && (request.resource.data.seller == false || isSeller())
+        && request.resource.data.blocked == (resource == null ? false : resource.data.blocked)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isSeller() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['blocked']);
+      allow delete: if isSignedIn() && request.auth.uid == uid && resource.data.blocked == false;
+    }
+
     // Службові документи (лічильник номерів замовлень тощо) — тільки для Functions.
     match /counters/{id} {
       allow read, write: if false;

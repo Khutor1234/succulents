@@ -23,7 +23,7 @@ import { Logo } from './Logo'
 import { Stars } from './Stars'
 import { usePop } from '../shared/usePop'
 import { useTheme } from './theme'
-import { BookOpen, Construction, LayoutGrid, LogIn, LogOut, Moon, Search, ShieldCheck, ShoppingBag, Sun } from 'lucide-react'
+import { BookOpen, Construction, Gamepad2, LayoutGrid, LogIn, LogOut, Moon, Search, ShieldCheck, ShoppingBag, Sun } from 'lucide-react'
 
 /** Плашка «у розробці» над шапкою, зараз вимкнена. Повернути — VITE_UNDER_CONSTRUCTION=true у web/.env.production і опублікувати. */
 const UNDER_CONSTRUCTION = import.meta.env.VITE_UNDER_CONSTRUCTION === 'true'
@@ -136,8 +136,8 @@ export function Layout() {
             </p>
           </div>
         )}
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:gap-x-7">
-          <Link to="/" className="flex min-h-11 items-center text-xl text-brand-600 sm:text-2xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 max-[374px]:gap-x-1 md:gap-x-4 lg:gap-x-7">
+          <Link to="/" className="flex min-h-11 items-center text-xl text-brand-600 max-[359px]:text-lg sm:text-2xl">
             <Logo />
           </Link>
           {/* «Каталог» — окрема помітна кнопка поруч із логотипом, щоб не зливалась зі значками праворуч.
@@ -146,8 +146,13 @@ export function Layout() {
             <LayoutGrid {...ICON} />
             <span>{t('nav.catalog')}</span>
           </Link>
-          {/* На телефоні в шапці — лише пошук і тема; решта — в одному нижньому меню (прохання власниці 20.12.2026). На комп’ютері — усі кнопки в шапці. */}
-          <div className="ml-auto flex items-center gap-1.5 text-sm sm:gap-2">
+          {/* Гра «Теплиця» — вгорі для всіх, і на телефоні (прохання власниці 20.12.2026); на найвужчому екрані — лише значок */}
+          <Link to="/game" aria-label={t('game.title')} title={t('game.title')} className={NAV_BTN + ' ml-auto inline-flex bg-brand-100 text-sm font-bold text-brand-700 hover:brightness-95 md:-ml-2 lg:-ml-5'}>
+            <Gamepad2 {...ICON} />
+            <span className="max-[374px]:hidden">{t('game.short')}</span>
+          </Link>
+          {/* На телефоні в шапці — лише гра, пошук і тема; решта — в одному нижньому меню (прохання власниці 20.12.2026). На комп’ютері — усі кнопки в шапці. */}
+          <div className="flex items-center gap-1.5 text-sm max-[374px]:gap-0 sm:gap-2 md:ml-auto">
             <Link to={searchHref()} onClick={openSearchKeyboard} aria-label={t('search.open')} title={t('search.open')} className={NAV_BTN + ' inline-flex hover:bg-sand-200'}>
               <Search {...ICON} />
             </Link>

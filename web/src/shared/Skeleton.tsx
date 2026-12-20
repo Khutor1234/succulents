@@ -45,13 +45,11 @@ function PhotoBone({ className }: { className: string }) {
   )
 }
 
-/** Гра «Теплиця» (features/game): вкладки, рядок часу, сама теплиця */
+/** Гра «Теплиця» (features/game/Play.tsx): одне полотно на всю висоту екрана */
 export function GameSkeleton() {
   return (
-    <Skeleton className="space-y-3">
-      <Bone className="h-12 w-full rounded-2xl sm:w-120" />
-      <Bone className="h-11 w-full rounded-2xl" />
-      <Bone className="h-130 w-full rounded-3xl" />
+    <Skeleton>
+      <Bone className="-mx-4 -mt-6 h-[calc(100svh-var(--header-h,4.5rem)-3.9rem-env(safe-area-inset-bottom))] min-h-100 rounded-none! md:mx-0 md:mt-0 md:h-[calc(100svh-var(--header-h,4.5rem)-3rem)] md:rounded-3xl!" />
     </Skeleton>
   )
 }

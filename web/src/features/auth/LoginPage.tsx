@@ -9,13 +9,16 @@ import {
   signInWithPopup,
   signInWithRedirect,
 } from 'firebase/auth'
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
-import { auth } from '../../firebase/config'
+import { auth, useEmulators } from '../../firebase/config'
 import { reportError, track } from '../../lib/monitoring'
 import { Button, Input, PageTitle, PasswordInput } from '../../shared/ui'
 import { useAuth } from './authStore'
+
+// Лише для localhost: у справжній сайт цей код не потрапляє
+const TestLogin = import.meta.env.DEV && useEmulators ? lazy(() => import('./TestLogin').then((m) => ({ default: m.TestLogin }))) : null
 
 const google = new GoogleAuthProvider()
 // Завжди показувати вікно вибору акаунта Google, навіть якщо в браузері вже є один залогінений.
@@ -113,6 +116,11 @@ export function LoginPage() {
     <div className="mx-auto max-w-md rounded-[32px] bg-sand-50 p-6 sm:p-8">
       <PageTitle>{isSignUp ? t('auth.signUp') : t('auth.title')}</PageTitle>
       {bonusHint && <p className="-mt-3 mb-6 text-sand-700">{bonusHint}</p>}
+      {TestLogin && (
+        <Suspense>
+          <TestLogin run={run} />
+        </Suspense>
+      )}
 
       <button
         type="button"

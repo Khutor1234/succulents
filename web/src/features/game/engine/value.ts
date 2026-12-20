@@ -5,7 +5,7 @@ import type { Breed, GameState, Plant, Wish } from './types'
 /** Скільки коштує здорова доросла рослина: магазинна — від справжньої ціни, виведена — від особливостей */
 export function baseValue(b: Breed): number {
   const shop = shopPlant(b.shopId)
-  if (shop) return Math.round(Math.sqrt(Math.max(shop.price, 60)) * 2)
+  if (shop) return Math.round(Math.max(shop.price, 60) ** 0.65 * 0.9)
   const l = b.look
   let v = 16 + l.farina * 3 + l.ruffle * 5 + l.bumps * 7 + l.edgeWidth * 3 + l.density * 3 + l.fuzz * 4
   if (l.crest) v += 24

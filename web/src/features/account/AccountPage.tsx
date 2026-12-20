@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronRight, Flower2, Heart, Package, Sprout, Wallet } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Gamepad2, Heart, Package, Sprout, Wallet } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
@@ -129,7 +129,7 @@ export function AccountPage() {
           title={t('collection.mine')}
           hint={plants === undefined ? '\u00a0' : plants ? t('collection.count', { count: plants }) : t('collection.tileEmpty')}
         />
-        <Tile to="/game" icon={<Flower2 {...ICON} />} title={t('game.title')} hint={t('game.hint')} />
+        <Tile to="/game" icon={<Gamepad2 {...ICON} />} title={t('game.title')} hint={t('game.hint')} />
       </nav>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">

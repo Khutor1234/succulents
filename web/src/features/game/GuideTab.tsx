@@ -1,76 +1,152 @@
-import { Lock } from 'lucide-react'
+import { Check } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
+import type { ItemId } from './art/items'
+import type { PestArtId } from './art/pests'
 import { SHOP_PLANTS } from './engine/plants'
-import { PESTS, type GameState } from './engine/types'
+import { RARITIES, rank, rarityOfPrice } from './engine/rarity'
+import { DEVICES, PESTS, SUPPLIES, type GameState } from './engine/types'
 import { FACTS } from './facts'
-import { PEST_TEXT, T, TROUBLE_TEXT, type ProblemText } from './texts'
+import { ItemArt, PestArt } from './Picture'
+import { RARITY_COLOR, RarityBadge } from './Rarity'
+import { DEVICE_NAME, PEST_TEXT, say, SUPPLY_NAME, T, TROUBLE_TEXT, type ProblemText } from './texts'
 
 const G = T.guide
 const PROBLEMS: [string, ProblemText][] = [...Object.entries(TROUBLE_TEXT), ...PESTS.map((id): [string, ProblemText] => [id, PEST_TEXT[id]])]
+type Tab = keyof typeof G.tabs
 
-/** Довідник: альбом рослин магазину, хвороби й шкідники (відкриваються, коли трапились) і цікаві факти з джерелами */
+/** Довідник: хвороби й шкідники, товари, альбом, цікаве з джерелами й щоденник — усе з малюнками */
 export function GuideTab({ game }: { game: GameState }) {
-  const album = SHOP_PLANTS.filter((p) => game.album.includes(p.id))
-  const title = 'mb-1 font-display text-xl font-extrabold text-brand-600'
+  const [tab, setTab] = useState<Tab>('problems')
   return (
-    <div className="space-y-8">
-      <section>
-        <h2 className={title}>{G.problems}</h2>
-        <ul className="mt-2 grid gap-2 md:grid-cols-2">
-          {PROBLEMS.map(([id, x]) =>
-            game.met.includes(id) ? (
-              <li key={id} className="rounded-2xl border-2 border-sand-200 bg-sand-50 p-4 text-sm leading-snug">
-                <h3 className="mb-1 text-base font-bold">{x.name}</h3>
-                <p>
-                  <strong>{G.signs}:</strong> {x.signs}
-                </p>
-                <p>
-                  <strong>{G.why}:</strong> {x.why}
-                </p>
-                <p>
-                  <strong>{G.cure}:</strong> {x.cure}
-                </p>
-              </li>
-            ) : (
-              <li key={id} className="flex items-center gap-2 rounded-2xl border-2 border-dashed border-sand-300 p-4 text-sm text-sand-700">
-                <Lock size={16} strokeWidth={2.25} aria-hidden />
-                {x.name} · {G.unknown.toLowerCase()}
-              </li>
-            ),
-          )}
-        </ul>
-      </section>
+    <>
+      <nav aria-label={T.tabs.guide} className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
+        {(Object.keys(G.tabs) as Tab[]).map((id) => (
+          <button key={id} type="button" aria-current={id === tab} onClick={() => setTab(id)} className={`min-h-11 shrink-0 rounded-xl px-3 text-sm font-bold ${id === tab ? 'bg-brand-600 text-sand-50' : 'bg-sand-200 hover:bg-sand-300'}`}>
+            {G.tabs[id]}
+          </button>
+        ))}
+      </nav>
+      {tab === 'problems' && <Illnesses met={game.met} />}
+      {tab === 'items' && <Items />}
+      {tab === 'album' && <Album game={game} />}
+      {tab === 'facts' && <Facts />}
+      {tab === 'diary' && <Diary game={game} />}
+    </>
+  )
+}
 
-      <section>
-        <h2 className={title}>{G.facts}</h2>
-        <ul className="mt-2 grid gap-2 md:grid-cols-2">
-          {FACTS.map((f) => (
-            <li key={f.text} className="rounded-2xl bg-brand-50 p-4 text-sm leading-snug">
-              {f.text}{' '}
-              <a href={f.url} target="_blank" rel="noreferrer" className="font-bold text-brand-600 hover:underline">
-                {f.source}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
+function Illnesses({ met }: { met: string[] }) {
+  return (
+    <ul className="grid gap-3 md:grid-cols-2">
+      {PROBLEMS.map(([id, x]) => (
+        <li key={id} className="flex gap-3 rounded-2xl border-2 border-sand-200 bg-sand-50 p-3 text-sm leading-snug">
+          <PestArt id={id as PestArtId} size={112} className="max-sm:-ml-1" />
+          <div className="min-w-0 space-y-1">
+            <h3 className="text-base leading-tight font-bold">{x.name}</h3>
+            {met.includes(id) && (
+              <p className="flex items-center gap-1 text-xs font-bold text-brand-600">
+                <Check size={14} strokeWidth={3} aria-hidden />
+                {G.seen}
+              </p>
+            )}
+            <p>
+              <strong>{G.signs}:</strong> {x.signs}
+            </p>
+            <p>
+              <strong>{G.why}:</strong> {x.why}
+            </p>
+            <p>
+              <strong>{G.cure}:</strong> {x.cure}
+            </p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
 
-      <section>
-        <h2 className={title}>
-          {G.album}: {album.length} / {SHOP_PLANTS.length}
-        </h2>
-        <p className="text-sm text-sand-700">{G.albumHint}</p>
-        <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7">
-          {album.map((p) => (
-            <li key={p.id}>
-              <Link to={`/product/${p.slug}`} className="group block text-xs leading-tight font-bold">
-                <img src={p.photo} alt="" loading="lazy" className="mb-1 aspect-square w-full rounded-2xl bg-sand-200 object-cover" />
-                <span className="group-hover:underline">{p.name}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+interface Thing {
+  id: ItemId
+  name: string
+  hint: string
+}
+const ITEMS: Thing[] = [
+  ...SUPPLIES.map((id) => ({ id, ...SUPPLY_NAME[id] })),
+  ...DEVICES.map((id) => ({ id, ...DEVICE_NAME[id] })),
+  { id: 'compost', name: T.compost, hint: T.wallet.compost },
+  { id: 'pollen', name: T.pollen, hint: T.wallet.pollen },
+]
+const Items = () => (
+  <ul className="grid gap-2 md:grid-cols-2">
+    {ITEMS.map((x) => (
+      <li key={x.id} className="flex items-center gap-3 rounded-2xl border-2 border-sand-200 bg-sand-50 p-2.5 text-sm leading-snug">
+        <ItemArt id={x.id} size={84} />
+        <p>
+          <strong className="block text-base leading-tight">{x.name}</strong>
+          {x.hint}
+        </p>
+      </li>
+    ))}
+  </ul>
+)
+
+function Album({ game }: { game: GameState }) {
+  const album = SHOP_PLANTS.filter((p) => game.album.includes(p.id)).sort((a, b) => rank(rarityOfPrice(b.price)) - rank(rarityOfPrice(a.price)))
+  return (
+    <>
+      <p className="mb-3 font-bold">
+        {album.length} / {SHOP_PLANTS.length}. <span className="font-medium text-sand-700">{G.albumHint}</span>
+      </p>
+      <ul className="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        {RARITIES.map((r) => (
+          <li key={r} className="flex items-center gap-1.5">
+            <RarityBadge rarity={r} />
+            <span className="font-bold tabular-nums">
+              {album.filter((p) => rarityOfPrice(p.price) === r).length} / {SHOP_PLANTS.filter((p) => rarityOfPrice(p.price) === r).length}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+        {album.map((p) => (
+          <li key={p.id}>
+            <Link to={`/product/${p.slug}`} className="group block text-xs leading-tight font-bold">
+              <img src={p.photo} alt="" loading="lazy" className="mb-1 aspect-square w-full rounded-2xl border-4 bg-sand-200 object-cover" style={{ borderColor: RARITY_COLOR[rarityOfPrice(p.price)] }} />
+              <span className="group-hover:underline">{p.name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}
+
+const Facts = () => (
+  <ul className="grid gap-2 md:grid-cols-2">
+    {FACTS.map((f) => (
+      <li key={f.text} className="rounded-2xl bg-brand-50 p-4 text-sm leading-snug">
+        {f.text}{' '}
+        <a href={f.url} target="_blank" rel="noreferrer" className="font-bold text-brand-600 hover:underline">
+          {f.source}
+        </a>
+      </li>
+    ))}
+  </ul>
+)
+
+function Diary({ game }: { game: GameState }) {
+  if (game.log.length === 0) return <p className="text-sand-700">{T.diaryEmpty}</p>
+  return (
+    <ul className="space-y-2 leading-snug">
+      {game.log.slice(0, 30).map((e, i) => (
+        <li key={`${e.day}${i}`}>
+          <span className="text-sand-700">
+            {T.day} {e.day + 1}:
+          </span>{' '}
+          {say(e.text)}
+        </li>
+      ))}
+    </ul>
   )
 }
