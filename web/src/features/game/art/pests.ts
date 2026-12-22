@@ -24,7 +24,7 @@ export function paintPest(c: Ctx, id: PestArtId): void {
   inside(c, glass, () => {
     fill(c, all, glow(c, 36, 28, 78, tint(bg, 0.6), bg, shade(bg, 0.4)))
     draw(c)
-    fill(c, all, glow(c, 47, 45, 52, 'rgba(40,24,44,0)', 'rgba(40,24,44,0)', 'rgba(40,24,44,0)', 'rgba(40,24,44,.34)'))
+    fill(c, all, glow(c, 47, 45, 52, 'rgba(40,24,44,0)', 'rgba(40,24,44,0)', 'rgba(40,24,44,0)', 'rgba(40,24,44,.16)'))
     line(c, svg('M11,38 Q17,17 37,10'), 2.6, 'rgba(255,255,255,.6)')
   })
   // Тонка латунна оправа

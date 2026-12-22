@@ -6,7 +6,10 @@ import { INK, alpha, blob, box, castShadow, down, fill, glow, inside, lerp, line
 import { TAU, at, dots, foliage, inkFor, leaf, rosette, slab, snowCap, wood } from './props'
 import type { Ball } from './props'
 
-export const YARD_W = 1360
+/** Ширина подвір'я: праворуч від бібліотеки — східне крило з лабораторією й виставкою (yardWing.ts) */
+export const YARD_W = 2480
+/** Скільки разів подвір'я ширше за перше (1780): стільки ж більше травинок, квітів, ялинок */
+export const WIDE = YARD_W / 1780
 export const YARD_H = 820
 /** Лінія паркану: далі — лише краєвид */
 export const FENCE = 244
@@ -44,7 +47,7 @@ function sky(c: Ctx, { season, night }: SceneLook) {
     fill(c, oval(mx, my, 110), glow(c, mx, my, 110, 'rgba(255,244,190,.9)', 'rgba(255,240,180,.28)', 'rgba(255,240,180,0)'))
     fill(c, oval(mx, my, 25), season === 'winter' ? '#fff8e2' : '#ffe9a0')
   }
-  const clouds = [[520, 60, 1], [820, 92, 0.7], [760, 36, 0.8], [1120, 96, 0.6], [120, 60, 1.1], [1330, 40, 0.9]] as const
+  const clouds = [[520, 60, 1], [820, 92, 0.7], [760, 36, 0.8], [1120, 96, 0.6], [120, 60, 1.1], [1330, 40, 0.9], [1720, 76, 0.8], [2060, 46, 1], [2370, 92, 0.7]] as const
   for (const [x, y, s] of clouds) at(c, x, y, () => {
     const puffs = [[-44, 8, 17], [-24, -3, 22], [2, -11, 26], [28, -2, 21], [48, 8, 15]]
     c.globalAlpha = night ? 0.3 : 0.95
@@ -57,21 +60,21 @@ function hills(c: Ctx, { season, night }: SceneLook) {
   const l = LAND[season]
   const cold = (col: string, k: number) => (night ? mix(col, '#5a66a8', k) : col)
   const ridge = (pts: readonly P2[], col: string, top: number) => fill(c, blob([[-60, 300], ...pts, [YARD_W + 60, 300]]), down(c, top, 260, tint(col, 0.22), col, shade(col, 0.1)))
-  ridge([[-30, 150], [180, 112], [420, 146], [660, 106], [900, 138], [1150, 100], [1400, 134], [1540, 116]], cold(l.far, 0.6), 100)
+  ridge([[-30, 150], [180, 112], [420, 146], [660, 106], [900, 138], [1150, 100], [1400, 134], [1560, 108], [1720, 130], [1880, 116], [2060, 104], [2260, 136], [2440, 110], [2620, 122]], cold(l.far, 0.6), 100)
   // Далекі лісочки й хатинки
   const r = random(17)
-  for (let i = 0; i < 46; i++) { const x = r() * YARD_W; fir(c, x, 160 + r() * 8, 16 + r() * 15, cold(season === 'winter' ? '#7f9fae' : '#7ba690', 0.5), season === 'winter') }
-  ridge([[-30, 176], [220, 156], [500, 178], [760, 152], [1020, 176], [1300, 150], [1540, 174]], cold(l.mid, 0.45), 150)
-  for (const [x, y, s, roof] of [[508, 178, 1, '#c96f52'], [556, 184, 0.8, '#8f7aa0'], [1012, 180, 0.95, '#c98a4a']] as const) at(c, x, y, () => {
+  for (let i = 0; i < 60 * WIDE; i++) { const x = r() * YARD_W; fir(c, x, 160 + r() * 8, 16 + r() * 15, cold(season === 'winter' ? '#7f9fae' : '#7ba690', 0.5), season === 'winter') }
+  ridge([[-30, 176], [220, 156], [500, 178], [760, 152], [1020, 176], [1300, 150], [1540, 174], [1700, 154], [1880, 170], [2100, 150], [2320, 178], [2620, 160]], cold(l.mid, 0.45), 150)
+  for (const [x, y, s, roof] of [[508, 178, 1, '#c96f52'], [556, 184, 0.8, '#8f7aa0'], [1012, 180, 0.95, '#c98a4a'], [1630, 178, 0.9, '#8f7aa0'], [2210, 182, 1, '#c96f52'], [2252, 186, 0.75, '#c98a4a']] as const) at(c, x, y, () => {
     slab(c, -15, -16, 30, 17, cold('#fff3dc', 0.3), { r: 0, width: 1.3 })
     solid(c, poly([[-19, -15], [-11, -30], [11, -30], [19, -15]]), cold(season === 'winter' ? '#eef4f9' : roof, 0.3), [-19, -30, 38, 15], { width: 1.3 })
     for (const k of [-8, 3]) fill(c, box(k, -11, 5, 6), night ? '#ffdf8a' : '#7fa3b0')
   }, s)
-  for (const [x, y, q] of [[600, 190, 15], [470, 188, 13], [880, 186, 16], [1048, 190, 14], [790, 190, 12]] as const) {
+  for (const [x, y, q] of [[600, 190, 15], [470, 188, 13], [880, 186, 16], [1048, 190, 14], [790, 190, 12], [1980, 188, 15], [2330, 190, 13]] as const) {
     if (season === 'winter') fir(c, x, y + 6, q * 3, cold('#7c9a94', 0.4), true)
     else foliage(c, [{ x: x - q * 0.5, y, r: q * 0.8 }, { x: x + q * 0.6, y: y + 2, r: q * 0.7 }, { x, y: y - q * 0.7, r: q * 0.85 }], cold(season === 'autumn' ? '#d99a4c' : l.mid, 0.4), x, { dab: 3.4, width: 1 })
   }
-  ridge([[-30, 206], [260, 192], [620, 206], [900, 194], [1240, 206], [1540, 192]], cold(l.near, 0.3), 190)
+  ridge([[-30, 206], [260, 192], [620, 206], [900, 194], [1240, 206], [1540, 192], [1880, 204], [2200, 192], [2620, 204]], cold(l.near, 0.3), 190)
 }
 
 // ---------- Земля ----------
@@ -98,7 +101,7 @@ function walk(points: readonly P2[], step: number): { x: number; y: number; a: n
   }
   return out
 }
-function stone(c: Ctx, x: number, y: number, rx: number, ry: number, rot: number, color: string, r: () => number) {
+export function stone(c: Ctx, x: number, y: number, rx: number, ry: number, rot: number, color: string, r: () => number) {
   const n = 7
   const pts = Array.from({ length: n }, (_, i): P2 => { const a = (i / n) * TAU; const k = 0.88 + r() * 0.2; return [x + Math.cos(a + rot) * rx * k * 1.04, y + Math.sin(a + rot) * ry * k] })
   const p = blob(pts)
@@ -109,7 +112,7 @@ function stone(c: Ctx, x: number, y: number, rx: number, ry: number, rot: number
   fill(c, p, down(c, y - ry, y + ry, tint(color, 0.28), color, shade(color, 0.12)))
   line(c, p, 1.1, alpha(shade(color, 0.75), 0.55))
 }
-const STONES = ['#cbbfab', '#bfb3a2', '#d6c8b0', '#b5aca2', '#cdb8a0', '#c4bdb0'] as const
+export const STONES = ['#cbbfab', '#bfb3a2', '#d6c8b0', '#b5aca2', '#cdb8a0', '#c4bdb0'] as const
 /** Бруківка: ряди каменів уздовж доріжки */
 function cobbles(c: Ctx, points: readonly P2[], width: number, season: Season) {
   const r = random(31)
@@ -144,7 +147,7 @@ function cobbles(c: Ctx, points: readonly P2[], width: number, season: Season) {
     if (season === 'winter' && r() < 0.4) fill(c, oval(q.x + (r() - 0.5) * width * 0.8, (q.y + (r() - 0.5) * width * 0.6) * FLAT, 5 + r() * 12, 2 + r() * 4), 'rgba(250,252,255,.85)')
   })
 }
-function tuft(c: Ctx, x: number, y: number, h: number, cols: readonly string[], r: () => number) {
+export function tuft(c: Ctx, x: number, y: number, h: number, cols: readonly string[], r: () => number) {
   for (let i = 0; i < 4; i++) {
     const dx = (i - 1.5) * h * 0.42
     const p = new Path2D()
@@ -164,6 +167,11 @@ function steps(c: Ctx, points: readonly P2[], season: Season) {
   }
 }
 const PATH: readonly P2[] = [[344, 430], [346, 496], [430, 556], [600, 580], [760, 576], [900, 554], [984, 500], [994, 430]]
+/** Відгалуження до бібліотеки */
+const LIB_PATH: readonly P2[] = [[930, 556], [1060, 598], [1220, 610], [1390, 598], [1520, 560], [1572, 500], [1577, 430]]
+/** Східне крило: до лабораторії (двері x 2040) і виставки (x 2306) */
+const EAST_PATH: readonly P2[] = [[1560, 530], [1700, 536], [1880, 548], [2010, 520], [2040, 480], [2040, 430]]
+const EXPO_PATH: readonly P2[] = [[1960, 540], [2120, 560], [2260, 536], [2304, 486], [2306, 430]]
 
 function ground(c: Ctx, { season }: SceneLook) {
   const l = LAND[season]
@@ -171,24 +179,24 @@ function ground(c: Ctx, { season }: SceneLook) {
   c.fillStyle = down(c, 206, YARD_H, tint(l.grass, 0.14), l.grass, shade(l.grass, 0.1))
   c.fillRect(0, 206, YARD_W, YARD_H)
   // Світлі й темні плями, далекі — дрібніші
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 92 * WIDE; i++) {
     const y = 240 + r() * 590
     const s = 0.5 + (y - 240) / 600
     fill(c, oval(r() * YARD_W, y, (50 + r() * 90) * s, (10 + r() * 16) * s), alpha(r() < 0.5 ? tint(l.grass, 0.45) : shade(l.grass, 0.4), season === 'winter' ? 0.16 : 0.13))
   }
   if (season === 'winter') {
     // Замети й іскри
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 26 * WIDE; i++) {
       const [x, y, w] = [r() * YARD_W, 290 + r() * 520, 50 + r() * 80]
       line(c, blob([[x - w, y], [x - w * 0.3, y - 7], [x + w * 0.3, y - 4], [x + w, y + 3]], false), 3, 'rgba(160,184,210,.35)')
       line(c, blob([[x - w, y - 3], [x - w * 0.3, y - 10], [x + w * 0.3, y - 7], [x + w, y]], false), 3, 'rgba(255,255,255,.9)')
     }
-    dots(c, 160, 5, [0, 260, YARD_W, 560], ['#ffffff'], [0.8, 1.8], 1)
+    dots(c, 160 * WIDE, 5, [0, 260, YARD_W, 560], ['#ffffff'], [0.8, 1.8], 1)
     return
   }
-  for (let i = 0; i < 620; i++) { const y = 252 + r() * 570; tuft(c, r() * YARD_W, y, (3.6 + r() * 4) * (0.65 + (y - 250) / 900), l.blades, r) }
+  for (let i = 0; i < 810 * WIDE; i++) { const y = 252 + r() * 570; tuft(c, r() * YARD_W, y, (3.6 + r() * 4) * (0.65 + (y - 250) / 900), l.blades, r) }
   const petals = { spring: ['#ffffff', '#ffe27a', '#f3a9bd'], summer: ['#ffffff', '#ffd452', '#b59ad0'], autumn: ['#dd8437', '#f2b84a', '#c2502f'] }[season]
-  for (let i = 0; i < 150; i++) {
+  for (let i = 0; i < 196 * WIDE; i++) {
     const [x, y] = [r() * YARD_W, 262 + r() * 550]
     const col = petals[Math.floor(r() * 3)]
     if (season === 'autumn') leaf(c, x, y, 7 + r() * 4, 5, r() * TAU, col, { width: 0.8 })
@@ -228,8 +236,8 @@ function fence(c: Ctx, { season }: SceneLook) {
 function border(c: Ctx, season: Season) {
   const r = random(12)
   const cols = { spring: ['#f3a9bd', '#ffe27a', '#ffffff', '#c9a3d6'], summer: ['#b08ccb', '#e0604a', '#ffd452', '#ffffff'], autumn: ['#d98a3c', '#b5486a', '#f2c25a', '#a85a8a'], winter: [] }[season]
-  if (season === 'winter') { for (let i = 0; i < 26; i++) fill(c, oval(i * 60 + r() * 30, FENCE + 4, 34 + r() * 24, 7 + r() * 3), i % 2 ? '#f6fafd' : '#edf3f8'); return }
-  for (let i = 0; i < 230; i++) {
+  if (season === 'winter') { for (let i = 0; i < 32 * WIDE; i++) fill(c, oval(i * 60 + r() * 30, FENCE + 4, 34 + r() * 24, 7 + r() * 3), i % 2 ? '#f6fafd' : '#edf3f8'); return }
+  for (let i = 0; i < 300 * WIDE; i++) {
     const x = r() * YARD_W
     const y = FENCE + 2 + r() * 12
     const h = 10 + r() * 15
@@ -238,7 +246,7 @@ function border(c: Ctx, season: Season) {
     fill(c, oval(x, y - h, 3.5, 3), shade(col, 0.22))
     fill(c, oval(x - 0.6, y - h - 0.8, 2.7, 2.2), col)
   }
-  for (let i = 0; i < 180; i++) tuft(c, r() * YARD_W, FENCE + 6 + r() * 10, 7 + r() * 6, LAND[season].blades, r)
+  for (let i = 0; i < 235 * WIDE; i++) tuft(c, r() * YARD_W, FENCE + 6 + r() * 10, 7 + r() * 6, LAND[season].blades, r)
 }
 export function paintYardBack(c: Ctx, o: SceneLook) {
   sky(c, o)
@@ -249,6 +257,9 @@ export function paintYardBack(c: Ctx, o: SceneLook) {
   steps(c, [[596, 520], [592, 470], [590, 400]], o.season)
   steps(c, [[772, 518], [790, 460], [800, 384]], o.season)
   if (o.season === 'winter') { footprints(c, [[430, 600], [560, 660], [720, 690], [860, 660], [900, 590]]); footprints(c, [[960, 560], [1010, 630], [1000, 690]]) }
+  cobbles(c, EXPO_PATH, 80, o.season)
+  cobbles(c, EAST_PATH, 72, o.season)
+  cobbles(c, LIB_PATH, 76, o.season)
   cobbles(c, PATH, 88, o.season)
 }
 

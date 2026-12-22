@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../shared/ui'
 import { greenhouseScene } from './art/greenhouse'
-import { buyShelf, expand, nextSize, roomOf, shelfPrice, SIZES } from './engine/actions'
+import { buyShelf, expand, greenhouseLevelInfo, shelfCount, nextSize, roomOf, shelfPrice, SIZES } from './engine/actions'
 import { levelOf, seasonOf } from './engine/sim'
 import type { GameState, Outcome } from './engine/types'
 import { Coin } from './Coin'
-import { T } from './texts'
+import { GREENHOUSE_LEVEL as GL, T } from './texts'
 
 const G = T.grow
 
@@ -13,12 +13,18 @@ const G = T.grow
 export function GrowWindow({ game, act, onDone }: { game: GameState; act: (run: (s: GameState) => Outcome) => Outcome | null; onDone: () => void }) {
   const next = nextSize(game)
   const level = levelOf(game.xp)
-  const free = roomOf(game) - game.shelves.length
+  const free = roomOf(game) - shelfCount(game)
+  const info = greenhouseLevelInfo(game)
   const ready = next && level >= next.level
   return (
     <div className="grid gap-5 md:grid-cols-[1fr_16rem]">
       <Preview game={game} size={next?.size ?? game.size} />
       <div className="space-y-4">
+        {/* Рівень теплиці: що більша, то м'якше переживає спеку й холод */}
+        <p className="rounded-2xl bg-brand-50 p-3 text-sm leading-snug">
+          <strong className="block text-brand-700">{GL.title}: {GL.level(info.level, info.max)}</strong>
+          {GL.buffer(info.buffer)}
+        </p>
         {next ? (
           <>
             <p className="leading-snug">

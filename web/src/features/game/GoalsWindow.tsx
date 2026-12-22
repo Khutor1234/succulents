@@ -1,18 +1,18 @@
 import { Button } from '../../shared/ui'
 import type { ItemId } from './art/items'
-import { claim, openGoals } from './engine/goals'
+import { canSwapQuest, claim, openGoals, swapQuest } from './engine/goals'
 import type { Counted, GameState, Outcome, Reward } from './engine/types'
 import { Gift } from './Hud'
 import { ItemArt } from './Picture'
-import { GOAL_NAME, QUEST_NAME, T } from './texts'
+import { GOAL_NAME, QUEST_NAME, QUEST_UI, T } from './texts'
 
 const G = T.goals
 const ART: Record<Counted, ItemId> = {
-  water: 'rinse', trim: 'compost', feed: 'fertilizer', sold: 'coin', leaf: 'potTerracotta', repot: 'peat', grown: 'lamp1', planted: 'box', orders: 'box', cured: 'alcohol', pollen: 'pollen', crossed: 'brush',
+  water: 'rinse', trim: 'compost', feed: 'fertilizer', sold: 'coin', leaf: 'potTerracotta', repot: 'peat', grown: 'lamp1', planted: 'box', orders: 'box', cured: 'alcohol', pollen: 'pollen', crossed: 'brush', pup: 'potTerracotta', sown: 'box', rooted: 'potTerracotta',
 }
-const GOAL_ART: Record<string, ItemId> = { album: 'box', rare: 'pollen', epic: 'pollen', legendary: 'pollen', cured: 'alcohol', pests: 'loupe', cultivars: 'brush', orders: 'coin', trim: 'compost', shelves: 'shelf' }
+const GOAL_ART: Record<string, ItemId> = { album: 'box', rare: 'pollen', epic: 'pollen', legendary: 'pollen', cured: 'alcohol', pests: 'loupe', cultivars: 'brush', orders: 'coin', trim: 'compost', shelves: 'shelf', mutants: 'brush', size: 'shelf' }
 
-function Row({ art, name, have, need, reward, onClaim }: { art: ItemId; name: string; have: number; need: number; reward: Reward; onClaim: () => void }) {
+function Row({ art, name, have, need, reward, onClaim, onSwap }: { art: ItemId; name: string; have: number; need: number; reward: Reward; onClaim: () => void; onSwap?: () => void }) {
   const ready = have >= need
   return (
     <li className={`flex items-center gap-3 rounded-2xl border-2 p-2.5 pr-3 ${ready ? 'border-sunset-500 bg-sunset-100' : 'border-sand-200 bg-sand-50'}`}>
@@ -34,6 +34,11 @@ function Row({ art, name, have, need, reward, onClaim }: { art: ItemId; name: st
           {G.claim}
         </Button>
       )}
+      {!ready && onSwap && (
+        <button type="button" onClick={onSwap} title={QUEST_UI.swapHint} className="min-h-11 shrink-0 rounded-xl px-2 text-sm font-bold text-brand-600 hover:bg-sand-200">
+          {QUEST_UI.swap}
+        </button>
+      )}
     </li>
   )
 }
@@ -49,7 +54,7 @@ export function GoalsWindow({ game, act }: { game: GameState; act: (run: (s: Gam
         <p className="mb-2 text-sm text-sand-700">{G.nowHint}</p>
         <ul className="grid gap-2 md:grid-cols-2">
           {game.quests.map((q) => (
-            <Row key={q.id} art={ART[q.kind]} name={QUEST_NAME[q.kind]} have={q.have} need={q.need} reward={q.reward} onClaim={() => act((s) => claim(s, q.id))} />
+            <Row key={q.id} art={ART[q.kind]} name={QUEST_NAME[q.kind]} have={q.have} need={q.need} reward={q.reward} onClaim={() => act((s) => claim(s, q.id))} onSwap={canSwapQuest(game) ? () => act((s) => swapQuest(s, q.id)) : undefined} />
           ))}
         </ul>
       </section>

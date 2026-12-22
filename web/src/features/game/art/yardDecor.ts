@@ -6,7 +6,7 @@ import type { Prop, SceneLook } from './scene'
 import { FENCE, LAND, MOON, YARD_H, YARD_W } from './yardNature'
 
 /** Сонце поверх землі: промені, тепла галявина, плямиста тінь дерева, м'який затінок по краях */
-export function paintLight(c: Ctx, o: SceneLook) {
+export function paintLight(c: Ctx, o: SceneLook, h = YARD_H) {
   const r = random(19)
   const snow = o.season === 'winter'
   const [sx, sy] = MOON
@@ -23,7 +23,7 @@ export function paintLight(c: Ctx, o: SceneLook) {
   }
   // Тіні хатинок на траві — довгі, навскіс від сонця
   for (const [x, w] of [[34, 412], [908, 402]]) fill(c, poly([[x, 438], [x + w, 438], [x + w - 34, 492], [x - 44, 492]]), down(c, 438, 492, 'rgba(50,50,80,.26)', 'rgba(50,50,80,0)'))
-  fill(c, box(0, YARD_H - 130, YARD_W, 130), down(c, YARD_H - 130, YARD_H, 'rgba(40,60,60,0)', 'rgba(40,60,60,.2)'))
+  fill(c, box(0, h - 130, YARD_W, 130), down(c, h - 130, h, 'rgba(40,60,60,0)', 'rgba(40,60,60,.2)'))
   for (const x of [0, YARD_W]) fill(c, oval(x, 580, 330), glow(c, x, 580, 330, 'rgba(40,60,70,.2)', 'rgba(40,60,70,0)'))
   // Серпанок уздовж паркану
   fill(c, box(0, FENCE - 70, YARD_W, 90), down(c, FENCE - 70, FENCE + 20, 'rgba(255,250,235,0)', `rgba(255,250,235,${o.night ? 0.05 : 0.2})`, 'rgba(255,250,235,0)'))
@@ -94,7 +94,7 @@ export function yardStories(o: SceneLook): Prop[] {
   return list
 }
 /** Найближча трава в нижніх кутках: темніша й більша — додає глибини */
-export const foreground = (o: SceneLook): Prop => still(YARD_H + 0.5, [0, YARD_H - 70, YARD_W, 70], (c) => {
+export const foreground = (o: SceneLook, H = YARD_H): Prop => still(H + 0.5, [0, H - 70, YARD_W, 70], (c) => {
   if (o.season === 'winter') return
   const r = random(43)
   const col = mix(LAND[o.season].blades[2], '#3f6a4c', 0.35)
@@ -102,7 +102,7 @@ export const foreground = (o: SceneLook): Prop => still(YARD_H + 0.5, [0, YARD_H
     const side = r()
     const x = side < 0.5 ? side * side * 900 + r() * 60 : YARD_W - (1 - side) ** 2 * 900 - r() * 60
     const h = 18 + r() * 30
-    leaf(c, x, YARD_H + 6, h, 5.5, -1.57 + (r() - 0.5) * 0.8, mix(col, '#a9c46a', r() * 0.4), { width: 0.8 })
+    leaf(c, x, H + 6, h, 5.5, -1.57 + (r() - 0.5) * 0.8, mix(col, '#a9c46a', r() * 0.4), { width: 0.8 })
   }
-  for (let i = 0; i < 9; i++) { const x = i < 5 ? 24 + i * 30 : YARD_W - 20 - (i - 5) * 32; const y = YARD_H - 24 - r() * 18; line(c, poly([[x, YARD_H], [x, y]], false), 1.6, alpha(col, 0.9)); for (let k = 0; k < 6; k++) fill(c, oval(x + Math.cos(k * 1.05) * 4, y + Math.sin(k * 1.05) * 3.6, 2.8, 2.4), LAND[o.season].accents[1]); fill(c, oval(x, y, 2), '#ffe08a') }
+  for (let i = 0; i < 9; i++) { const x = i < 5 ? 24 + i * 30 : YARD_W - 20 - (i - 5) * 32; const y = H - 24 - r() * 18; line(c, poly([[x, H], [x, y]], false), 1.6, alpha(col, 0.9)); for (let k = 0; k < 6; k++) fill(c, oval(x + Math.cos(k * 1.05) * 4, y + Math.sin(k * 1.05) * 3.6, 2.8, 2.4), LAND[o.season].accents[1]); fill(c, oval(x, y, 2), '#ffe08a') }
 })

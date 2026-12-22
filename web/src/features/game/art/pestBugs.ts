@@ -1,8 +1,8 @@
-import { alpha, blob, type Ctx, down, fill, glow, inside, line, mix, oval, type P2, random, shade, solid, tint } from './ink'
+import { alpha, blob, type Ctx, fill, glow, inside, line, mix, oval, type P2, random, shade, solid, tint } from './ink'
 import { at, inkOf, svg } from './itemKit'
 
 /**
- * Самі шкідники, без листя. Кожен — головою вгору, навколо (0,0), завбільшки близько 40.
+ * Прості мультяшні шкідники для етикеток засобів і приладів (зблизька, «як у лупу» — pestMacro.ts). Кожен — головою вгору, навколо (0,0), завбільшки близько 40.
  * Будова — як у житті: комахи мають 6 ніжок, кліщ — 8.
  */
 
@@ -15,29 +15,6 @@ export function limb(c: Ctx, pts: P2[], w: number, color: string, edge = 1.3) {
 const both = (draw: (s: 1 | -1) => void) => {
   draw(-1)
   draw(1)
-}
-
-/** Вата червеця: грудка воску з ниточками */
-export function cotton(c: Ctx, x: number, y: number, r: number, seed: number, flat = 0.75) {
-  const q = random(seed)
-  const puffs = Array.from({ length: 11 }, (_, i) => {
-    const a = (i / 10) * Math.PI * 2
-    const d = i === 10 ? 0 : r * (0.5 + q() * 0.25)
-    return [x + Math.cos(a) * d, y + Math.sin(a) * d * flat, r * (0.34 + q() * 0.18)] as const
-  })
-  for (const [px, py, s] of puffs) line(c, oval(px, py, s), 2.4, '#77707a')
-  for (const [px, py, s] of puffs) fill(c, oval(px, py, s), glow(c, px - s * 0.3, py - s * 0.4, s * 1.5, '#ffffff', '#fbf9f6', '#d9d5dc'))
-  for (let i = 0; i < 12; i++) {
-    const a = q() * 6.28
-    const d = r * q() * 0.75
-    const [px, py] = [x + Math.cos(a) * d, y + Math.sin(a) * d * flat]
-    line(c, svg(`M${px},${py} q${(q() - 0.5) * r},${-r * 0.4} ${(q() - 0.5) * r * 0.9},${(q() - 0.5) * r * 0.5}`), 0.6, 'rgba(140,130,150,.55)')
-  }
-  for (let i = 0; i < 9; i++) {
-    const a = q() * 6.28
-    const [px, py] = [x + Math.cos(a) * r * 0.85, y + Math.sin(a) * r * 0.85 * flat]
-    line(c, svg(`M${px},${py} q${Math.cos(a) * r * 0.25},${Math.sin(a) * r * 0.2 - 1} ${Math.cos(a + 0.6) * r * 0.45},${Math.sin(a + 0.6) * r * 0.4}`), 0.8, '#fffdf8')
-  }
 }
 
 /** Борошнистий червець: овальний, у білій пудрі, воскові нитки по краю, два довші «хвостики». root — кореневий: видовжений, без ниток */
@@ -109,118 +86,6 @@ export function aphid(c: Ctx, x: number, y: number, rot: number, scale = 1, colo
       fill(c, oval(s * 4.3 - 0.5, -15.1, 0.5), '#fff')
     })
     fill(c, oval(-5, 3.5, 2.2, 4.4, 0.35), 'rgba(255,255,255,.72)')
-  }, scale)
-}
-
-/** Павутинний кліщ: 8 ніжок, прозоре тіло, дві темні плями, щетинки */
-export function spiderMite(c: Ctx, x: number, y: number, rot: number, scale = 1) {
-  at(c, x, y, rot, () => {
-    const col = '#dcc766'
-    both((s) => {
-      for (const p of [
-        [[6, -10], [13, -20], [14, -28], [18, -34]],
-        [[9, -7], [20, -13], [26, -20], [32, -21]],
-        [[9, 2], [21, 4], [28, 10], [34, 10]],
-        [[7, 8], [15, 17], [18, 25], [23, 30]],
-      ] as P2[][]) {
-        limb(c, p.map(([a, b]) => [a * s, b] as P2), 2.1, '#f0e2a0', 1.5)
-        const [jx, jy] = p[1]
-        for (const [k, j] of [[0, 1], [1, 2]]) {
-          const [hx, hy] = [(p[k][0] + p[j][0]) / 2, (p[k][1] + p[j][1]) / 2]
-          line(c, svg(`M${hx * s},${hy} l${s * 2.4},${jy < 0 ? -3.4 : 3.4}`), 0.6, '#6b5a3a')
-        }
-        fill(c, oval(jx * s, jy, 0.9), '#a78f45')
-      }
-      limb(c, [[s * 2, -15], [s * 3, -20.5]], 2.4, '#e2a65a', 1.4)
-    })
-    const body = blob([[0, -17], [7.5, -14], [12, -5], [13, 5], [9, 15], [0, 19], [-9, 15], [-13, 5], [-12, -5], [-7.5, -14]])
-    fill(c, body, glow(c, -4, -6, 26, '#f8eeb4', col, '#b59a3c'))
-    inside(c, body, () => {
-      both((s) => fill(c, blob([[s * 5, -6], [s * 12, -5], [s * 12.5, 5], [s * 7, 9], [s * 4.5, 3]]), '#3d3326'))
-      both((s) => fill(c, oval(s * 4.6, 13, 2, 1.6), 'rgba(61,51,38,.6)'))
-      line(c, svg('M-12,-8 Q0,-4 12,-8'), 0.8, 'rgba(110,85,30,.5)')
-    })
-    line(c, body, 1.9, inkOf(col))
-    both((s) => {
-      for (const [hx, hy] of [[4, -8], [3, 0], [3.4, 8], [9, 12], [10, -10]]) line(c, svg(`M${s * hx},${hy} q${s * 2.5},-1 ${s * 4.5},3.4`), 0.7, '#fff9dd')
-      fill(c, oval(s * 5.6, -10.8, 1.7), '#c22d26')
-      fill(c, oval(s * 5.6 - 0.5, -11.3, 0.55), '#fff')
-    })
-    fill(c, oval(-3.4, -3, 1.6, 3.6, 0.2), 'rgba(255,255,255,.65)')
-  }, scale)
-}
-
-/** Трипс: вузький, крила-стрічки з торочкою */
-export function thrips(c: Ctx, x: number, y: number, rot: number, scale = 1) {
-  at(c, x, y, rot, () => {
-    const col = '#c98a35'
-    // Крила: вузька стрічка й довгі війки
-    both((s) => {
-      for (const [a, len] of [[0.62, 33], [1.0, 26]]) {
-        at(c, s * 3.6, a < 0.8 ? -8 : -3, s * -a, () => {
-          for (let i = 2; i < 17; i++) {
-            const yy = (i / 16) * len
-            for (const k of [-1, 1]) line(c, svg(`M0,${yy} q${k * 3},${1.5} ${k * (k * s > 0 ? 7.5 : 5)},${7}`), 0.75, 'rgba(84,66,58,.85)')
-          }
-          const strip = svg(`M-1.4,0 Q-2,${len * 0.6} 0,${len} Q2,${len * 0.6} 1.4,0 Z`)
-          fill(c, strip, '#f3e6c8')
-          line(c, strip, 1.2, '#5b453a')
-        })
-      }
-      limb(c, [[s * 3, -16], [s * 9, -21], [s * 10, -27]], 1.8, col)
-      limb(c, [[s * 4, -9], [s * 12, -11], [s * 16, -6]], 1.8, col)
-      limb(c, [[s * 4, -4], [s * 11, 2], [s * 13, 10]], 1.8, col)
-      // Вусики з намистинок
-      for (let i = 0; i < 6; i++) {
-        const o = oval(s * (1.6 + i * 1.15), -25 - i * 2.2, 1.25, 1.55, s * 0.5)
-        fill(c, o, i % 2 ? '#e9c27c' : '#8d5a26')
-        line(c, o, 0.6, '#4a3020')
-      }
-    })
-    const body = blob([[0, -26], [3, -25], [3.6, -20], [5.4, -15], [5.2, -6], [5.8, 2], [5, 13], [2.4, 23], [0, 29], [-2.4, 23], [-5, 13], [-5.8, 2], [-5.2, -6], [-5.4, -15], [-3.6, -20], [-3, -25]])
-    solid(c, body, col, [-6, -26, 12, 55], {
-      width: 1.8,
-      depth: 0.6,
-      detail: () => {
-        for (let i = 0; i < 9; i++) fill(c, svg(`M-8,${-4 + i * 3.6} q8,2.4 16,0 v1.5 q-8,2.4 -16,0 Z`), alpha('#6f431c', 0.75))
-        line(c, svg('M-5,-19.5 Q0,-18 5,-19.5 M-6,-10 Q0,-8.5 6,-10'), 0.9, '#6f431c')
-      },
-    })
-    both((s) => fill(c, oval(s * 2.5, -23.4, 1.2, 1.5), '#5d1a1c'))
-    fill(c, oval(-2.2, -4, 0.8, 8), 'rgba(255,245,210,.6)')
-  }, scale)
-}
-
-/** Білокрилка: жовте тільце, чотири білі пудрові крила */
-export function whitefly(c: Ctx, x: number, y: number, rot: number, scale = 1, open = 1) {
-  at(c, x, y, rot, () => {
-    const yellow = '#f3dc82'
-    both((s) => {
-      limb(c, [[s * 3, -9], [s * 10, -15], [s * 11, -21]], 1.3, yellow)
-      limb(c, [[s * 4, -5], [s * 14, -8], [s * 19, -4]], 1.3, yellow)
-      limb(c, [[s * 1.6, -17], [s * 5, -23], [s * 9, -25]], 1.1, yellow, 1)
-    })
-    const wing = (s: number, a: number, len: number, w: number) =>
-      at(c, s * 2.6, -7, s * -a, () => {
-        const p = svg(`M0,0 C${s * w * 0.9},${len * 0.1} ${s * w * 1.15},${len * 0.75} ${s * w * 0.4},${len} C${s * -w * 0.1},${len * 1.05} ${s * -w * 0.45},${len * 0.75} 0,0 Z`)
-        fill(c, p, down(c, 0, len, '#e6e6ec', '#ffffff', '#f2f3f8'))
-        line(c, svg(`M0,2 Q${s * w * 0.35},${len * 0.5} ${s * w * 0.25},${len * 0.86}`), 1, '#b9bccb')
-        line(c, svg(`M${s * w * 0.18},${len * 0.4} q${s * w * 0.3},${len * 0.1} ${s * w * 0.42},${len * 0.3}`), 0.6, '#cfd2dd')
-        line(c, p, 1.8, '#5f5d70')
-      })
-    solid(c, blob([[0, -8], [4.6, -4], [4.2, 8], [0, 15], [-4.2, 8], [-4.6, -4]]), yellow, [-5, -8, 10, 23], {
-      width: 1.6,
-      detail: () => {
-        for (let i = 0; i < 5; i++) line(c, svg(`M-5,${i * 3} q5,2 10,0`), 0.7, '#cfae4c')
-      },
-    })
-    both((s) => wing(s, 0.5 * open + 0.02, 27, 9))
-    both((s) => wing(s, 0.95 * open + 0.1, 30, 13))
-    solid(c, blob([[0, -13], [4.4, -11], [4.6, -5], [0, -2], [-4.6, -5], [-4.4, -11]]), yellow, [-5, -13, 10, 11], { width: 1.5 })
-    solid(c, oval(0, -14.6, 4.4, 3.6), tint(yellow, 0.2), [-4, -18, 8, 7], { width: 1.5 })
-    both((s) => fill(c, oval(s * 3, -15.2, 1.5, 1.8), '#a8232b'))
-    const q = random(4)
-    for (let i = 0; i < 14; i++) fill(c, oval((q() - 0.5) * 9, -10 + q() * 8, 0.5), 'rgba(255,255,255,.8)')
   }, scale)
 }
 

@@ -4,6 +4,7 @@ import {
 import { glassSheen, outside } from './greenhouseView'
 import { at, dots, inkFor, leaf, rosette as leafRosette, slab, snowCap, stringLights, TAU } from './props'
 import type { SceneLook } from './scene'
+import { FRAME_PAINT, type GreenhouseLook } from './greenhouseLook'
 
 /** Теплиця: скляна стіна й підлога для чотирьох розмірів (меблі — у greenhouse.ts, прикраси — у greenhouseDecor.ts) */
 
@@ -116,6 +117,12 @@ export function ivy(c: Ctx, x: number, y: number, side: 1 | -1, seed: number, o:
 // ---------- Скляна стіна ----------
 
 const FRAMES = { 1: '#ecdcb8', 2: '#eef0dd', 3: '#8fb39c', 4: '#f3ecd9' } as const
+/** Колір рам: вибраний гравцем або звичний для розміру */
+function frameOf(size: Size, look?: GreenhouseLook) {
+  const f = look?.frame
+  if (f && f !== 'white') return { bar: FRAME_PAINT[f].bar, trim: FRAME_PAINT[f].trim, chosen: true }
+  return { bar: f === 'white' && size === 3 ? '#eef0e4' : FRAMES[size], trim: f === 'white' && size === 3 ? '#6f8f80' : '#4c7a62', chosen: false }
+}
 /** Вітраж у півкрузі: пелюстки кольорового скла й свинцеві шви */
 function stained(c: Ctx, x: number, y: number, rx: number, ry: number, night: boolean, colors: readonly string[], n: number, ink: string) {
   const ring = (k: number) => {
@@ -174,15 +181,28 @@ function pillar(c: Ctx, x: number, w: number, y0: number, y1: number, color: str
   for (const y of [y0, y1 - 8]) slab(c, x - w / 2 - 3, y, w + 6, 8, gold ? '#dcb45c' : tint(color, 0.15), { r: 2, width: 1.7 })
 }
 
-export function wall(c: Ctx, o: SceneLook, size: Size) {
-  const frame = FRAMES[size]
-  const ink = inkFor(size === 3 ? '#4c7a62' : frame)
+/** Вітражна смуга ромбиками між y0 і y1 */
+function quarries(c: Ctx, y0: number, y1: number, night: boolean) {
+  const h = y1 - y0
+  for (let x = -h / 2, i = 0; x < W; x += h * 0.8, i++) {
+    const p = poly([[x, y0 + h / 2], [x + h * 0.4, y0], [x + h * 0.8, y0 + h / 2], [x + h * 0.4, y1]])
+    fill(c, p, alpha(tint(GLASS[i % 5], night ? 0.05 : 0.25), night ? 0.5 : 0.66))
+    line(c, p, 1.6, '#4b6355')
+    fill(c, oval(x + h * 0.4, y0 + h / 2, 3), alpha('#ffe08a', 0.8))
+  }
+}
+export function wall(c: Ctx, o: SceneLook, size: Size, /** куплений вітраж */ glass = false, look?: GreenhouseLook) {
+  const paint = frameOf(size, look)
+  const frame = paint.bar
+  const ink = inkFor(size === 3 || paint.chosen ? paint.trim : frame)
   const glassH = WALL - 44
   inside(c, box(0, 0, W, WALL), () => {
     outside(c, o, W, WALL)
     glassSheen(c, o, W, WALL)
   })
   const beam = (x: number, y: number, w: number, h: number) => slab(c, x, y, w, h, frame, { r: 1.5, width: 1.8, depth: 0.3 })
+  if (glass && size <= 2) for (let x = 0; x < W; x += 116) stained(c, x + 58, 92, 52, 76, o.night, (x / 116) % 2 ? GLASS : ['#f2c25a', '#e58c7a', '#7fb88a', '#c79bc6'], 7, '#4b6355')
+  if (glass && size >= 3) quarries(c, size === 3 ? 96 : 110, 146, o.night)
   if (size <= 2) {
     for (let x = 58; x < W; x += 116) line(c, poly([[x, 96], [x, glassH]], false), 2.6, alpha(tint(frame, 0.2), 0.9))
     if (size === 2) for (let x = 0; x < W; x += 116) {
@@ -213,7 +233,7 @@ export function wall(c: Ctx, o: SceneLook, size: Size) {
     for (const x of [8, W - 8]) pillar(c, x, 16, spring - 8, glassH, frame, size === 4)
     beam(0, spring - 3, W, 6)
     beam(0, 148, W, 5)
-    slab(c, -4, -4, W + 8, 12, size === 4 ? '#dcb45c' : '#4c7a62', { r: 0, width: 2 })
+    slab(c, -4, -4, W + 8, 12, size === 4 && !paint.chosen ? '#dcb45c' : paint.trim, { r: 0, width: 2 })
     // Медальйони між арками
     for (const [x] of bays.slice(1)) {
       solid(c, oval(x, 34, 12), size === 4 ? '#4f8a78' : '#e7efdf', [x - 12, 22, 24, 24], { width: 1.8 })
@@ -383,6 +403,49 @@ function tiles(c: Ctx, h: number, size: Size, night: boolean) {
     line(c, d, 0.9, alpha('#5a4a40', 0.4))
   }
 }
+/** Мексиканська теракотова плитка (сальтільо): квадрати теплих відтінків, світлі шви, плями випалу */
+function terracotta(c: Ctx, h: number, dim: (x: string) => string) {
+  const r = random(61)
+  const [tw, th] = [56, 40]
+  fill(c, box(0, WALL, W, h - WALL), dim('#e2cfb2'))
+  for (let row = 0; WALL + row * th < h; row++) for (let col = 0; col * tw < W; col++) {
+    const [x, y] = [col * tw + (row % 2 ? 0 : 0), WALL + row * th]
+    const k = mix(mix('#c7744c', '#dc9a68', r()), '#b35f3e', r() * 0.3)
+    const p = box(x + 2, y + 2, tw - 4, th - 4, 3)
+    fill(c, p, down(c, y, y + th, dim(tint(k, 0.12)), dim(k), dim(shade(k, 0.06))))
+    // Плями випалу й дрібні ямки глини
+    if (r() < 0.55) fill(c, oval(x + 8 + r() * (tw - 16), y + 8 + r() * (th - 16), 6 + r() * 10, 3 + r() * 5, r()), alpha(dim(shade(k, 0.3)), 0.25))
+    for (let i = 0; i < 5; i++) fill(c, oval(x + 5 + r() * (tw - 10), y + 5 + r() * (th - 10), 0.9, 0.7), alpha('#6e3a24', 0.35))
+    line(c, poly([[x + 5, y + 3.6], [x + tw - 7, y + 3.6]], false), 1.3, 'rgba(255,236,210,.35)')
+    line(c, poly([[x + 4, y + th - 3], [x + tw - 4, y + th - 3]], false), 1.4, alpha('#6e3a24', 0.25))
+  }
+}
+/** Дерев'яний настил: довгі дошки впоперек, стики врозбіг і цвяхи */
+function deck(c: Ctx, h: number, dim: (x: string) => string) {
+  const r = random(62)
+  planks(c, 0, WALL, W, h - WALL, { size: 27, color: dim('#c08d5c'), seed: 62, gap: 2.2 })
+  for (let y = WALL; y < h; y += 27) {
+    for (let x = r() * 300; x < W; x += 260 + r() * 220) {
+      fill(c, box(x, y, 2.2, 27), alpha('#4f3020', 0.55))
+      for (const dx of [-6, 8]) for (const dy of [7, 20]) fill(c, oval(x + dx, y + dy, 1.4), alpha('#3f2a20', 0.6))
+    }
+  }
+  fill(c, box(0, WALL, W, h - WALL), across(c, 0, W, 'rgba(255,240,200,.08)', 'rgba(255,240,200,0)', 'rgba(60,30,20,.08)'))
+}
+/** Річкова галька в розчині: щільні овальні камінчики різних кольорів */
+function pebbles(c: Ctx, h: number, dim: (x: string) => string) {
+  const r = random(63)
+  fill(c, box(0, WALL, W, h - WALL), dim('#cbbfa8'))
+  const cols = ['#9a9590', '#b8ab98', '#7f7a76', '#c9bba4', '#a08670', '#d6cdbd', '#8a8f8c', '#b39478'].map(dim)
+  for (let y = WALL + 5; y < h + 6; y += 8.5) for (let x = (y % 17) * 0.7; x < W + 10; x += 15 + r() * 6) {
+    const [px, py, rx, ry] = [x + r() * 4, y + r() * 3, 6 + r() * 3.4, 3.6 + r() * 1.6]
+    const col = cols[Math.floor(r() * cols.length)]
+    const rot = (r() - 0.5) * 0.9
+    fill(c, oval(px + 1, py + 1.4, rx, ry, rot), 'rgba(70,55,45,.32)')
+    fill(c, oval(px, py, rx, ry, rot), col)
+    fill(c, oval(px - rx * 0.3, py - ry * 0.35, rx * 0.45, ry * 0.35, rot), 'rgba(255,252,240,.32)')
+  }
+}
 /** Візерунчаста смуга кахлю впоперек теплиці */
 function tileBand(c: Ctx, y: number, x0: number, x1: number) {
   const n = Math.round((x1 - x0) / 30)
@@ -486,13 +549,18 @@ function mosaic(c: Ctx, x: number, y: number, w: number, h: number, dim: (x: str
   line(c, box(x, y, w, h), 2.2, 'rgba(70,60,50,.65)')
 }
 
-export function floor(c: Ctx, o: SceneLook, h: number, size: Size, rows: readonly number[]) {
+export function floor(c: Ctx, o: SceneLook, h: number, size: Size, rows: readonly number[], look?: GreenhouseLook) {
   const r = random(17)
-  if (size <= 2) flagstones(c, h, o.night ? '#b59d8a' : size === 1 ? '#e6cca4' : '#ecd2a8', 17)
+  const kind = look?.floor ?? 'brick'
+  const dim = (x: string) => (o.night ? mix(x, '#8a7a80', 0.35) : x)
+  if (kind === 'terracotta') terracotta(c, h, dim)
+  else if (kind === 'wood') deck(c, h, dim)
+  else if (kind === 'pebble') pebbles(c, h, dim)
+  else if (size <= 2) flagstones(c, h, o.night ? '#b59d8a' : size === 1 ? '#e6cca4' : '#ecd2a8', 17)
   else tiles(c, h, size, o.night)
-  if (size === 3) for (const y of rows) tileBand(c, y + 52, 22, W - 22)
+  if (size === 3 && kind === 'brick') for (const y of rows) tileBand(c, y + 52, 22, W - 22)
   // Мох і травинки між каменями, найбільше — попід стінами
-  if (size <= 2) for (let i = 0; i < h / 8; i++) {
+  if ((size <= 2 && kind === 'brick') || kind === 'pebble') for (let i = 0; i < h / 8; i++) {
     const row = Math.floor(r() * ((h - WALL) / 41))
     const x = r() < 0.42 ? 18 + r() * 60 : r() < 0.7 ? W - 18 - r() * 60 : r() * W
     const y = WALL + row * 41 + (r() - 0.5) * 3
@@ -507,8 +575,8 @@ export function floor(c: Ctx, o: SceneLook, h: number, size: Size, rows: readonl
   fill(c, box(0, WALL, 90, h), across(c, 16, 90, 'rgba(70,40,50,.30)', 'rgba(70,40,50,0)'))
   fill(c, box(W - 90, WALL, 90, h), across(c, W - 90, W - 16, 'rgba(70,40,50,0)', 'rgba(70,40,50,.34)'))
   fill(c, box(0, h - 90, W, 60), down(c, h - 90, h - 30, 'rgba(70,40,50,0)', 'rgba(70,40,50,.22)'))
-  sides(c, o, h, size)
-  front(c, o, h, size)
+  sides(c, o, h, size, look)
+  front(c, o, h, size, look)
 }
 
 /** Сонце крізь скляний дах: вікна світла, сітка рам і тіні листя */
@@ -545,8 +613,8 @@ function sun(c: Ctx, o: SceneLook, h: number, size: Size) {
 }
 
 /** Бічні стіни в розрізі: рами зі склом і цегляний низ */
-function sides(c: Ctx, o: SceneLook, h: number, size: Size) {
-  const frame = FRAMES[size]
+function sides(c: Ctx, o: SceneLook, h: number, size: Size, look?: GreenhouseLook) {
+  const frame = frameOf(size, look).bar
   for (const x of [0, W - 18]) {
     fill(c, box(x, WALL - 40, 18, h), o.night ? '#6b7cab' : down(c, WALL, h, '#cfe9e6', '#b4d8cf'))
     for (let y = WALL; y < h; y += 46) fill(c, poly([[x, y + 22], [x + 18, y + 4], [x + 18, y + 14], [x, y + 32]]), 'rgba(255,255,255,.4)')
@@ -556,7 +624,8 @@ function sides(c: Ctx, o: SceneLook, h: number, size: Size) {
 }
 
 /** Передня стінка — низька цегла з отвором дверей; над нею — короби з квітами й ліхтарі */
-function front(c: Ctx, o: SceneLook, h: number, size: Size) {
+function front(c: Ctx, o: SceneLook, h: number, size: Size, look?: GreenhouseLook) {
+  const jamb = frameOf(size, look)
   const door = 66
   const r = random(51)
   // Поріг і смужка двору за дверима
@@ -577,7 +646,7 @@ function front(c: Ctx, o: SceneLook, h: number, size: Size) {
   // Одвірки
   for (const s of [-1, 1]) {
     const x = W / 2 + s * (door + 2)
-    slab(c, x - 8, h - 66, 16, 66, size >= 3 ? '#4f8272' : '#b9824e', { r: 2, width: 2.2, depth: 0.45 })
+    slab(c, x - 8, h - 66, 16, 66, jamb.chosen ? jamb.bar : size >= 3 ? '#4f8272' : '#b9824e', { r: 2, width: 2.2, depth: 0.45 })
     slab(c, x - 11, h - 72, 22, 9, size === 4 ? '#dcb45c' : size === 3 ? '#8fb39c' : '#dcae78', { r: 3, width: 2 })
     if (size >= 3) {
       fill(c, oval(x, h - 84, 34), glow(c, x, h - 84, 34, `rgba(255,224,140,${o.night ? 0.8 : 0.35})`, 'rgba(255,214,120,0)'))

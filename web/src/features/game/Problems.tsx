@@ -1,10 +1,11 @@
 import { ArrowLeftRight, Scissors } from 'lucide-react'
 import { priceOf, problems, type Fix, type Problem, type ProblemId, type Task } from './engine/advice'
 import { atRisk } from './engine/quarantine'
+import { curePlan, type CurePlan } from './engine/cure'
 import type { GameState, Plant } from './engine/types'
 import { Coin } from './Coin'
 import { fixArt, ItemArt, PestArt } from './Picture'
-import { buyName, fixName, PEST_TEXT, T, TROUBLE_TEXT, WEAK_TEXT, type ProblemText } from './texts'
+import { buyName, CURE_UI as C, cureName, fixName, PEST_TEXT, T, TROUBLE_TEXT, WEAK_TEXT, type ProblemText } from './texts'
 
 const P = T.problems
 export const problemText = (id: ProblemId): ProblemText => (id === 'weak' ? WEAK_TEXT : id in PEST_TEXT ? PEST_TEXT[id as keyof typeof PEST_TEXT] : TROUBLE_TEXT[id as keyof typeof TROUBLE_TEXT])
@@ -41,10 +42,47 @@ function FixButton({ game, fix, best, onFix }: { game: GameState; fix: Fix; best
   )
 }
 
+/** Скільки ще лікувати: смужка, чи більшає біди, що робити зараз і чого не робити (engine/cure.ts) */
+function CureProgress({ plan }: { plan: CurePlan }) {
+  const best = plan.cures.find((c) => c.power > 0 && !c.locked)
+  const done = Math.max(0, Math.min(1, plan.progress))
+  const n = plan.next
+  const next =
+    n.do === 'treat' ? C.next.treat(cureName(n.how)) : n.do === 'buy' ? C.next.buy(cureName(n.how)) : n.do === 'wait' ? C.next.wait(n.days, cureName(n.how)) : n.do === 'dry' ? C.next.dry(n.days) : C.next[n.do]
+  const trend = plan.kind === 'rot' ? C.rotTrend[plan.trend] : C.trend[plan.trend]
+  return (
+    <div className="mt-3 rounded-xl bg-sand-50 p-2.5 text-sm leading-snug">
+      <p className="flex items-baseline justify-between gap-2 font-bold">
+        {C.title}
+        <span className="text-xs font-medium text-sand-700">{Math.round(done * 100)}%</span>
+      </p>
+      <div className="my-1.5 h-2.5 overflow-hidden rounded-full bg-sand-200" title={C.goal}>
+        <div className="h-full rounded-full bg-brand-500 transition-[width] duration-500" style={{ width: `${done * 100}%` }} />
+      </div>
+      {trend && <p className={plan.trend === 'up' ? 'font-bold text-sunset-600' : 'text-brand-700'}>{trend}</p>}
+      <p className="mt-1 font-bold">{next}</p>
+      {best && best.times < 99 && plan.kind === 'pest' && (
+        <p className="text-sand-700">
+          {cureName(best.how)}: {C.times(best.times)}{best.times > 1 ? `, ${C.every(best.every)}` : ''}
+        </p>
+      )}
+      {plan.avoid.length > 0 && (
+        <ul className="mt-1.5 space-y-0.5 text-sunset-600">
+          {plan.avoid.map((a) => (
+            <li key={a}>✕ {C.avoid[a]}</li>
+          ))}
+        </ul>
+      )}
+      {plan.kind === 'pest' && <p className="mt-1.5 text-xs text-sand-700">{C.why}</p>}
+    </div>
+  )
+}
+
 /** Що з рослиною не так — і кнопки, які одразу це розв'язують */
 export function Problems({ game, plant, onFix, onIsolate }: { game: GameState; plant: Plant; onFix: (fix: Fix) => void; onIsolate: () => void }) {
   const list = problems(game, plant)
   const risk = plant.pest?.seen ? atRisk(game, plant) : []
+  const plan = curePlan(game, plant)
   return list.map(({ id, fixes }: Problem) => {
     const text = problemText(id)
     const isPest = id === plant.pest?.id
@@ -57,6 +95,7 @@ export function Problems({ game, plant, onFix, onIsolate }: { game: GameState; p
             {text.why}
           </div>
         </div>
+        {(isPest || (id === 'rot' && plan.kind === 'rot')) && <CureProgress plan={plan} />}
         <p className="mt-2 mb-1.5 font-bold">{P.help}</p>
         <div className="space-y-2">
           {fixes.slice(0, 2).map((f, i) => (

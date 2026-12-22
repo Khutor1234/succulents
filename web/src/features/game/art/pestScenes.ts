@@ -1,383 +1,494 @@
 import type { PestId } from '../engine/types'
-import { alpha, blob, type Ctx, down, fill, glow, inside, line, oval, type P2, poly, random, shade, solid, tint } from './ink'
-import { at, drop, inkOf, leaf, svg } from './itemKit'
-import { aphid, cotton, limb, mealybug, spiderMite, thrips, whitefly } from './pestBugs'
+import { across, alpha, blob, box, type Ctx, down, fill, glow, inside, line, oval, type P2, random, shade, tint } from './ink'
+import { at, svg } from './itemKit'
+import { aphid, body, dropShadow, leg, eggSac, fungusGnat, ghost, gnatLarva, mealybug, scaleInsect, spiderMite, thrips, weevil, weevilGrub, whitefly, whiteflyNymph } from './pestMacro'
 import type { PestScene } from './pests'
 
-/** Хто де сидить і які сліди лишає */
+/** Хто де сидить і які сліди лишає — як на макрофото: фон не в фокусі, листок з восковим нальотом, м'які тіні */
 
-const LEAF = '#82bb83'
+export const ALL = box(-10, -10, 120, 120)
 
-/** Поверхня великого листка зблизька: жилки, м'який блиск, край */
-function surface(c: Ctx, edge: string, color = LEAF, rim = '#d9788a') {
-  const p = svg(edge)
-  fill(c, p, glow(c, 34, 26, 80, tint(color, 0.45), color, shade(color, 0.36)))
-  inside(c, p, () => {
-    line(c, p, 9, alpha(rim, 0.3))
-    line(c, p, 4.5, alpha(rim, 0.75))
-    const r = random(5)
-    for (let i = 0; i < 60; i++) fill(c, oval(r() * 100, r() * 100, 0.5 + r() * 0.5), alpha(tint(color, 0.9), 0.45))
-  })
-  line(c, p, 2.2, inkOf(color))
-}
-
-/** Ґрунт у розрізі, від y до низу */
-function earth(c: Ctx, y: number, seed: number) {
-  const p = blob([[-6, y + 1], [14, y - 1.5], [34, y + 1], [55, y - 1], [78, y + 1.5], [106, y - 1], [106, 106], [-6, 106]])
-  fill(c, p, down(c, y, 100, '#7a4f38', '#543527', '#3c261f'))
-  inside(c, p, () => {
-    const r = random(seed)
-    for (let i = 0; i < 110; i++) {
-      const [x, yy, s] = [r() * 100, y + r() * (100 - y), 0.8 + r() * 2.2]
-      fill(c, oval(x, yy, s, s * 0.75, r() * 3), alpha(['#2f1c17', '#9c6f50', '#c9b089', '#6b4532'][Math.floor(r() * 4)], 0.75))
-    }
-  })
-  line(c, p, 2.2, '#36221c')
-}
-function root(c: Ctx, pts: P2[], w: number) {
-  const p = blob(pts, false)
-  line(c, p, w + 2.2, '#5b3f2c')
-  line(c, p, w, '#ecd9ae')
+/** Плями світла й листя не в фокусі */
+export function bokeh(c: Ctx, list: readonly (readonly [number, number, number, string])[], blur = 6) {
   c.save()
-  c.translate(-w * 0.2, -w * 0.2)
-  line(c, p, w * 0.3, '#fff5d8')
+  c.globalAlpha = 0.35
+  for (const [x, y, r, col] of list) ghost(c, col, blur, () => fill(c, oval(x, y, r), '#000'))
   c.restore()
 }
 
+/** Поверхня м'ясистого листка зблизька: градієнт об'єму, восковий наліт, рожевий край, дрібні клітинки */
+export function leafPlane(c: Ctx, path: Path2D, color: string, o: { light?: readonly [number, number]; rim?: string; seed?: number; bloom?: number } = {}) {
+  const { light = [30, 20], rim = '#c9707e', seed = 5, bloom = 1 } = o
+  dropShadow(c, path, 4, 2.4, 0.45)
+  fill(c, path, color)
+  inside(c, path, () => {
+    fill(c, ALL, glow(c, light[0], light[1], 95, alpha(tint(color, 0.55), 0.85), alpha(color, 0), alpha(shade(color, 0.5), 0.55)))
+    const q = random(seed)
+    // Восковий наліт і крихітні продихи
+    for (let i = 0; i < 420 * bloom; i++) fill(c, oval(q() * 100, q() * 100, 0.25 + q() * 0.45), `rgba(240,248,244,${0.08 + q() * 0.22})`)
+    for (let i = 0; i < 26; i++) ghost(c, alpha(q() < 0.5 ? tint(color, 0.4) : shade(color, 0.3), 0.35), 4, () => fill(c, oval(q() * 100, q() * 100, 3 + q() * 7), '#000'))
+    // Край листка рожевіє
+    ghost(c, alpha(rim, 0.75), 5, () => line(c, path, 3, '#000'))
+  })
+  line(c, path, 0.6, alpha(shade(color, 0.7), 0.5))
+}
+
+/** М'ясистий листок ехеверії (основа в x,y, кінчик — у напрямку rot від «вгору») */
+export function fleshLeaf(c: Ctx, x: number, y: number, len: number, w: number, rot: number, color: string, tip = '#c9707e', detail?: (len: number, w: number) => void) {
+  at(c, x, y, rot, () => {
+    const p = svg(`M0,0 C${w},${-len * 0.12} ${w * 1.05},${-len * 0.62} ${w * 0.34},${-len * 0.92} Q0,${-len * 1.02} ${-w * 0.34},${-len * 0.92} C${-w * 1.05},${-len * 0.62} ${-w},${-len * 0.12} 0,0 Z`)
+    dropShadow(c, p, 3.4, 2, 0.5)
+    fill(c, p, color)
+    inside(c, p, () => {
+      fill(c, box(-w * 1.5, -len * 1.1, w * 3, len * 1.2), across(c, -w, w, alpha(tint(color, 0.6), 0.75), alpha(color, 0), alpha(shade(color, 0.55), 0.7)))
+      fill(c, box(-w * 1.5, -len * 1.1, w * 3, len * 1.2), down(c, -len, 0, alpha(tip, 0.85), alpha(tip, 0), 'rgba(0,0,0,0)', alpha(shade(color, 0.6), 0.45)))
+      const q = random(Math.round(len * 7 + w))
+      for (let i = 0; i < len * 2; i++) fill(c, oval((q() - 0.5) * w * 2, -q() * len, 0.2 + q() * 0.3), `rgba(240,248,244,${0.06 + q() * 0.14})`)
+      line(c, svg(`M0,-3 Q${w * 0.1},${-len * 0.5} 0,${-len * 0.88}`), w * 0.25, alpha(shade(color, 0.3), 0.25))
+      detail?.(len, w)
+      fill(c, oval(-w * 0.45, -len * 0.5, w * 0.16, len * 0.3), 'rgba(255,255,255,.22)')
+    })
+    line(c, p, 0.5, alpha(shade(color, 0.7), 0.5))
+  })
+}
+
+/** Ґрунт у розрізі від y до низу: торф, пісок, пемза, перліт */
+export function soilBed(c: Ctx, y: number, seed: number) {
+  const p = blob([[-6, y + 1], [14, y - 1.5], [34, y + 1], [55, y - 1], [78, y + 1.5], [106, y - 1], [106, 106], [-6, 106]])
+  fill(c, p, down(c, y, 100, '#5a3a2a', '#3b261d', '#2a1a14'))
+  inside(c, p, () => {
+    const q = random(seed)
+    for (let i = 0; i < 70; i++) {
+      const [x, yy] = [q() * 100, y + q() * (102 - y)]
+      const pt = new Path2D()
+      pt.moveTo(x, yy)
+      pt.quadraticCurveTo(x + (q() - 0.5) * 6, yy + (q() - 0.5) * 3, x + (q() - 0.5) * 8, yy + (q() - 0.5) * 4)
+      line(c, pt, 0.4 + q() * 0.4, alpha(q() < 0.5 ? '#1a100c' : '#7a5238', 0.7))
+    }
+    for (let i = 0; i < 90; i++) {
+      const [x, yy, s] = [q() * 100, y + q() * (102 - y), 0.6 + q() * 2]
+      const kind = q()
+      const col = kind < 0.12 ? '#f1efe6' : kind < 0.4 ? '#a58a6c' : kind < 0.6 ? '#6f6a66' : '#4a3024'
+      const g = blob(Array.from({ length: 6 }, (_, k) => [x + Math.cos(k * 1.05) * s * (0.7 + q() * 0.4), yy + Math.sin(k * 1.05) * s * 0.75 * (0.7 + q() * 0.4)] as P2))
+      ghost(c, 'rgba(10,5,2,.6)', 1, () => fill(c, g, '#000'), 0.3, 0.5)
+      fill(c, g, glow(c, x - s * 0.4, yy - s * 0.4, s * 1.4, tint(col, 0.4), col, shade(col, 0.5)))
+    }
+    fill(c, ALL, down(c, y, y + 6, 'rgba(255,230,200,.12)', 'rgba(0,0,0,0)'))
+  })
+}
+
+/** Корінець: кремова трубка з тінню, блиском і волосками */
+export function rootTube(c: Ctx, pts: readonly P2[], w: number, seed = 1) {
+  const p = blob(pts, false)
+  ghost(c, 'rgba(10,5,2,.7)', 2, () => line(c, p, w, '#000'), 0.7, 1)
+  line(c, p, w, '#c8ad80')
+  line(c, p, w * 0.7, '#ddc89e')
+  c.save()
+  c.translate(-w * 0.18, -w * 0.18)
+  line(c, p, w * 0.22, 'rgba(255,248,225,.75)')
+  c.restore()
+  const q = random(seed)
+  for (let i = 1; i < pts.length; i++)
+    for (let k = 0; k < 4; k++) {
+      const t = q()
+      const [x, y] = [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]
+      const a = q() * 6.28
+      line(c, svg(`M${x},${y} q${Math.cos(a) * 2},${Math.sin(a) * 2} ${Math.cos(a + 0.4) * 3.6},${Math.sin(a + 0.4) * 3.6}`), 0.18, 'rgba(240,225,195,.6)')
+    }
+}
+
+/** Липка падь чи крапля: прозора, з відблиском і темним заломленням знизу */
+export function dew(c: Ctx, x: number, y: number, r: number, col = '#f2d27a') {
+  ghost(c, 'rgba(20,20,10,.35)', 1.4, () => fill(c, oval(x, y, r, r * 0.85), '#000'), 0.5, 0.9)
+  fill(c, oval(x, y, r, r * 0.85), glow(c, x + r * 0.2, y + r * 0.3, r, alpha(tint(col, 0.6), 0.55), alpha(col, 0.35), alpha(shade(col, 0.6), 0.7)))
+  fill(c, oval(x - r * 0.35, y - r * 0.32, r * 0.28, r * 0.18, -0.6), 'rgba(255,255,255,.95)')
+  fill(c, oval(x + r * 0.3, y + r * 0.45, r * 0.4, r * 0.14, -0.3), alpha(tint(col, 0.8), 0.7))
+}
+
+/** Пляма неправильної форми */
+export const patch = (x: number, y: number, r: number, seed: number, rough = 0.35, flat = 0.85) => {
+  const q = random(seed)
+  return blob(Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * 6.283
+    const d = r * (1 - rough / 2 + q() * rough)
+    return [x + Math.cos(a) * d, y + Math.sin(a) * d * flat] as P2
+  }))
+}
+
+/* ——— Сцени ——— */
+
 function mealy(c: Ctx) {
-  // Пазуха між листками: там ховається вата з яйцями
-  leaf(c, 50, 92, 84, 21, 0.1, '#639a70', { tip: '#d9788a', width: 2.1 })
-  leaf(c, 57, 98, 88, 25, 0.86, '#79b281', { tip: '#d9788a', width: 2.3 })
-  leaf(c, 42, 100, 96, 30, -0.6, '#8cc48c', { tip: '#d9788a', width: 2.3 })
-  cotton(c, 53, 78, 14, 3)
-  cotton(c, 66, 87, 8, 8)
-  for (const [x, y] of [[50, 75], [55, 78], [52, 81], [58, 75], [47, 79]]) {
-    fill(c, oval(x, y, 1.7, 1.3), '#f2c08a')
-    line(c, oval(x, y, 1.7, 1.3), 0.7, '#a8734a')
-  }
-  mealybug(c, 34, 47, -0.5, 1.2)
-  mealybug(c, 72, 60, 0.95, 0.62)
-  mealybug(c, 56, 34, 0.2, 0.46)
+  bokeh(c, [[18, 20, 16, 'rgba(160,200,150,.6)'], [82, 18, 12, 'rgba(230,240,200,.5)'], [88, 60, 14, 'rgba(60,100,70,.7)']], 8)
+  // Пазуха розетки: там червець ховає вату з яйцями
+  fleshLeaf(c, 50, 112, 92, 30, -0.62, '#8fb4a0')
+  fleshLeaf(c, 54, 112, 90, 28, 0.66, '#86ad98')
+  fleshLeaf(c, 52, 118, 84, 30, 0.02, '#9ac0aa')
+  eggSac(c, 52, 70, 12, 3)
+  eggSac(c, 66, 80, 7, 8)
+  // Бродяжки — щойно вилуплені, ще без воску
+  for (const [x, y, a] of [[40, 86, 0.5], [72, 66, -0.6], [58, 92, 0.2], [34, 64, -0.3]]) at(c, x, y, a, () => body(c, oval(0, 0, 1.2, 1.9), '#eaa56f', [0, 0, 1.2, 1.9], { gloss: 0.7 }))
+  mealybug(c, 38, 46, -0.45, 1.75, { seed: 3 })
+  mealybug(c, 70, 44, 0.7, 0.72, { seed: 7 })
+  mealybug(c, 54, 18, 0.15, 0.5, { seed: 11 })
+  dew(c, 78, 74, 3.2)
 }
 
 function rootMealy(c: Ctx) {
-  earth(c, -8, 4)
-  root(c, [[58, -6], [55, 20], [47, 44], [50, 72], [42, 106]], 7)
-  root(c, [[54, 22], [72, 36], [84, 58], [98, 70]], 4.6)
-  root(c, [[47, 42], [30, 50], [20, 68], [4, 78]], 4.6)
-  root(c, [[49, 66], [64, 78], [70, 100]], 3.6)
-  for (const d of ['M74,38 q8,-6 18,-5', 'M28,52 q-10,-8 -20,-6', 'M44,86 q-12,-2 -18,8', 'M86,60 q-4,12 2,22']) {
-    line(c, svg(d), 2.8, '#5b3f2c')
-    line(c, svg(d), 1.4, '#ecd9ae')
-  }
-  // Білий віск на коренях
-  for (const [x, y, s, k] of [[56, 12, 7, 2], [67, 32, 6, 5], [38, 47, 5, 7], [47, 78, 7, 9], [12, 73, 6, 4], [88, 64, 5.5, 6]]) cotton(c, x, y, s, k)
-  mealybug(c, 49, 38, 0.2, 1.12, true)
-  mealybug(c, 78, 48, -0.65, 0.78, true)
-  mealybug(c, 26, 58, 0.95, 0.78, true)
-  mealybug(c, 58, 78, -0.75, 0.62, true)
+  soilBed(c, -8, 4)
+  rootTube(c, [[58, -6], [55, 20], [47, 44], [50, 72], [42, 106]], 6, 1)
+  rootTube(c, [[54, 22], [72, 36], [84, 58], [98, 70]], 3.8, 2)
+  rootTube(c, [[47, 42], [30, 50], [20, 68], [4, 78]], 3.8, 3)
+  rootTube(c, [[49, 66], [64, 78], [70, 100]], 3, 4)
+  // Білий віск на корінцях і по ґрунту
+  for (const [x, y, s, k] of [[57, 12, 5, 2], [68, 33, 4.5, 5], [36, 48, 4, 7], [46, 80, 5, 9], [14, 72, 4.4, 4], [86, 60, 4, 6], [74, 88, 3.6, 12]]) eggSac(c, x, y, s, k)
+  mealybug(c, 50, 36, 0.2, 1.1, { root: true, seed: 2 })
+  mealybug(c, 78, 47, -0.65, 0.78, { root: true, seed: 5 })
+  mealybug(c, 26, 58, 0.95, 0.78, { root: true, seed: 8 })
+  mealybug(c, 57, 80, -0.75, 0.6, { root: true, seed: 9 })
 }
 
 function aphids(c: Ctx) {
-  // Квітконіс із бутонами
-  const stem = svg('M34,106 C44,78 48,52 58,-6')
-  line(c, stem, 17, inkOf('#e08f86'))
-  line(c, stem, 14.6, '#dd8f85')
-  line(c, svg('M30,104 C40,78 44,52 54,-6'), 4, '#f5bfae')
-  for (const [x, y, a] of [[66, 22, 0.95], [38, 34, -0.95]]) at(c, x, y, a, () => {
-    line(c, poly([[0, 10], [0, -2]], false), 5, inkOf('#e08f86'))
-    line(c, poly([[0, 10], [0, -2]], false), 3, '#e59a8d')
-    solid(c, svg('M-8,0 C-11,-10 -6,-20 0,-25 C6,-20 11,-10 8,0 Q0,5 -8,0 Z'), '#ef8663', [-10, -25, 20, 28], { width: 2, detail: () => fill(c, svg('M-4,-25 L4,-25 L2,-10 L-2,-10 Z'), '#f9cf63') })
+  bokeh(c, [[16, 22, 16, 'rgba(240,200,190,.6)'], [86, 84, 16, 'rgba(120,160,120,.7)']], 9)
+  // Квітконіс ехеверії: колонія сидить уздовж стебла
+  const stem = svg('M22,108 C36,80 50,48 70,-8')
+  ghost(c, 'rgba(20,30,15,.5)', 3, () => line(c, stem, 15, '#000'), 1.4, 2)
+  line(c, stem, 15, '#c9917c')
+  line(c, stem, 15, across(c, 30, 60, 'rgba(255,225,205,.55)', 'rgba(255,220,200,0)', 'rgba(90,40,30,.5)'))
+  line(c, svg('M25,104 C38,78 51,48 67,-6'), 2.4, 'rgba(255,240,225,.55)')
+  // Шкурка після линьки
+  at(c, 70, 66, 0.4, () => {
+    const sk = svg('M0,-5 C3,-4 4,2 2.4,5 Q0,6 -2.4,5 C-4,2 -3,-4 0,-5 Z')
+    fill(c, sk, 'rgba(250,248,235,.85)')
+    line(c, sk, 0.3, 'rgba(160,150,120,.6)')
+    for (const s of [-1, 1]) line(c, svg(`M${s * 2},-2 l${s * 3},-2 M${s * 2.4},1 l${s * 3},1.4`), 0.25, 'rgba(230,225,205,.8)')
   })
-  aphid(c, 46, 59, 2.95, 1.3)
-  aphid(c, 72, 60, 2.5, 0.72, '#a3cc55')
-  aphid(c, 29, 78, 3.5, 0.6, '#a3cc55')
-  aphid(c, 59, 88, 2.8, 0.56, '#b4d66c')
-  aphid(c, 53, 26, 3.3, 0.5, '#b4d66c')
-  aphid(c, 20, 55, 2.2, 0.42, '#f4efdd')
-  // Липка падь
-  for (const [x, y, s] of [[80, 80, 4.4], [73, 88, 3], [86, 70, 2.4]]) drop(c, x, y, s, '#f3cf6a')
+  // Доросла безкрила, крилата й личинки різного віку
+  aphid(c, 47, 52, 2.75, 1.75, '#8fbc4a', { seed: 3 })
+  aphid(c, 74, 22, 2.6, 0.9, '#86b04c', { winged: true, seed: 4 })
+  aphid(c, 28, 84, 2.9, 0.7, '#a8cc62', { seed: 5 })
+  aphid(c, 38, 74, 2.8, 0.45, '#b9da78', { seed: 7 })
+  dew(c, 78, 80, 4)
 }
 
 function mites(c: Ctx) {
-  surface(c, 'M-10,60 C10,30 40,10 110,-6 V110 H-10 Z', '#8fbb72')
-  const r = random(3)
-  for (let i = 0; i < 95; i++) {
-    const [x, y] = [r() * 100, 22 + r() * 78]
-    if (x + y * 1.4 < 78) continue
-    fill(c, oval(x, y, 0.7 + r() * 1.2), r() < 0.8 ? '#f4efb0' : '#b9924e')
+  const lf = svg('M-10,58 C10,30 44,12 112,-6 V112 H-10 Z')
+  bokeh(c, [[16, 20, 14, 'rgba(180,210,170,.6)']], 8)
+  leafPlane(c, lf, '#8fb27c', { light: [60, 30], seed: 3 })
+  // Світлі цятки — висмоктані клітини
+  inside(c, lf, () => {
+    const q = random(3)
+    for (let i = 0; i < 260; i++) {
+      const [x, y] = [q() * 100, q() * 100]
+      fill(c, oval(x, y, 0.35 + q() * 0.6), `rgba(250,245,190,${0.35 + q() * 0.5})`)
+    }
+  })
+  // Яйця — прозорі кульки
+  for (const [x, y] of [[74, 78], [78, 74], [70, 82], [80, 80], [26, 68]]) {
+    ghost(c, 'rgba(20,30,10,.4)', 1, () => fill(c, oval(x, y, 1.5), '#000'), 0.4, 0.6)
+    fill(c, oval(x, y, 1.5), glow(c, x - 0.5, y - 0.5, 1.8, 'rgba(255,255,245,.95)', 'rgba(245,240,200,.7)', 'rgba(190,180,120,.7)'))
   }
-  // Павутинка від краю листка
-  const web = (d: string, w = 0.9) => {
-    line(c, svg(d), w + 1.1, 'rgba(70,90,90,.28)')
-    line(c, svg(d), w, 'rgba(255,255,255,.95)')
+  // Павутинка: багато тонких ниток, що ловлять світло, з пилом
+  const q = random(7)
+  const anchors: P2[] = [[2, 50], [8, 40], [18, 30], [30, 20], [44, 12], [60, 4], [4, 70], [12, 82]]
+  for (let i = 0; i < 46; i++) {
+    const [ax, ay] = anchors[Math.floor(q() * anchors.length)]
+    const [bx, by] = [30 + q() * 66, 30 + q() * 66]
+    const p = svg(`M${ax},${ay} Q${(ax + bx) / 2 + (q() - 0.5) * 8},${(ay + by) / 2 + (q() - 0.5) * 8} ${bx},${by}`)
+    line(c, p, 0.5, 'rgba(60,80,60,.12)')
+    line(c, p, 0.18 + q() * 0.15, `rgba(255,255,255,${0.45 + q() * 0.45})`)
   }
-  for (const d of ['M0,52 Q30,34 62,0', 'M-2,30 Q24,26 46,-2', 'M8,64 Q28,28 34,0', 'M2,14 Q22,40 20,52', 'M20,2 Q34,28 42,30', 'M0,40 Q36,16 78,4', 'M42,2 Q54,18 64,14']) web(d)
-  for (const [x, y] of [[76, 78], [82, 72], [72, 84]]) {
-    fill(c, oval(x, y, 3), glow(c, x - 1, y - 1, 4, '#ffffff', '#f5efcf', '#d9c98a'))
-    line(c, oval(x, y, 3), 1, '#8a7a45')
-  }
-  spiderMite(c, 47, 52, -0.45, 1.18)
-  for (const d of ['M6,74 Q44,58 94,60', 'M30,96 Q54,60 96,40']) web(d, 0.7)
-  spiderMite(c, 80, 33, 0.9, 0.34)
-  spiderMite(c, 23, 84, 2, 0.34)
+  for (let i = 0; i < 30; i++) fill(c, oval(20 + q() * 60, 20 + q() * 60, 0.3 + q() * 0.4), 'rgba(250,250,240,.7)')
+  spiderMite(c, 50, 52, -0.45, 2.5)
+  spiderMite(c, 80, 32, 0.9, 0.55, true)
+  spiderMite(c, 24, 84, 2, 0.5)
+  spiderMite(c, 66, 84, -2.6, 0.4)
 }
 
-/** Бляшка щитівки: коричневий горбик, що не рухається */
-function dome(c: Ctx, x: number, y: number, rx: number, ry: number, rot: number, color: string) {
-  at(c, x, y, rot, () => {
-    fill(c, oval(1.5, 2.5, rx + 1.6, ry + 1.4), 'rgba(30,40,30,.35)')
-    const p = oval(0, 0, rx, ry)
-    fill(c, p, glow(c, -rx * 0.3, -ry * 0.35, rx * 1.5, tint(color, 0.55), color, shade(color, 0.5)))
-    inside(c, p, () => {
-      line(c, p, rx * 0.24, alpha(tint(color, 0.7), 0.65))
-      for (const k of [0.72, 0.46]) line(c, oval(-rx * 0.05, -ry * 0.05, rx * k, ry * k), 0.9, alpha(shade(color, 0.8), 0.5))
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * 6.283
-        line(c, poly([[Math.cos(a) * rx * 0.74, Math.sin(a) * ry * 0.74], [Math.cos(a) * rx, Math.sin(a) * ry]], false), 0.8, alpha(shade(color, 0.8), 0.6))
-      }
-    })
-    line(c, p, 1.9, inkOf(color))
-    fill(c, oval(-rx * 0.34, -ry * 0.36, rx * 0.24, ry * 0.16, -0.5), 'rgba(255,255,255,.75)')
-  })
-}
 function scales(c: Ctx) {
-  leaf(c, 58, 54, 66, 21, 1.15, LEAF, { tip: '#d9788a', width: 2.1 })
-  leaf(c, 40, 34, 60, 19, -1.05, '#79b281', { tip: '#d9788a', width: 2.1 })
-  const stem = svg('M30,106 C36,70 34,40 42,-8 L66,-8 C60,38 64,72 62,106 Z')
-  solid(c, stem, '#93a866', [30, -8, 36, 114], {
-    width: 2.3,
-    depth: 0.6,
-    detail: () => {
-      for (const y of [12, 40, 70, 92]) line(c, svg(`M28,${y} q20,9 40,-1`), 1.3, alpha('#59683a', 0.6))
-    },
+  bokeh(c, [[86, 80, 16, 'rgba(90,130,100,.7)'], [14, 14, 14, 'rgba(210,230,200,.6)']], 9)
+  fleshLeaf(c, 52, 70, 62, 20, 1.2, '#86ad98')
+  fleshLeaf(c, 46, 46, 58, 18, -1.1, '#8fb4a0')
+  // Здерев'яніле стебло
+  const stem = svg('M30,110 C36,70 34,40 41,-10 L64,-10 C59,38 63,72 62,110 Z')
+  dropShadow(c, stem, 4, 2.4, 0.5)
+  fill(c, stem, '#8e9a68')
+  inside(c, stem, () => {
+    fill(c, ALL, across(c, 30, 66, 'rgba(255,250,210,.4)', 'rgba(255,250,210,0)', 'rgba(40,50,20,.55)'))
+    for (const y of [12, 40, 70, 94]) {
+      line(c, svg(`M28,${y} q20,7 40,-1`), 1.6, 'rgba(70,70,40,.4)')
+      line(c, svg(`M28,${y + 1.2} q20,7 40,-1`), 0.6, 'rgba(230,225,190,.4)')
+    }
+    const q = random(4)
+    for (let i = 0; i < 200; i++) fill(c, oval(30 + q() * 36, q() * 110, 0.3 + q() * 0.5), `rgba(${q() < 0.5 ? '230,230,200' : '60,60,40'},.25)`)
+    // Сажистий гриб на липкій паді
+    ghost(c, 'rgba(25,22,20,.65)', 3, () => fill(c, patch(52, 94, 7, 3), '#000'))
   })
-  dome(c, 47, 54, 15.5, 12.5, -0.25, '#9a5c2e')
-  dome(c, 53, 27, 10, 8, 0.4, '#b0703a')
-  dome(c, 42, 80, 11, 8.6, 0.3, '#8a4e28')
-  dome(c, 57, 74, 6.4, 5.2, -0.5, '#bd8046')
-  dome(c, 80, 42, 8.6, 7, 0.5, '#a3642f')
-  dome(c, 18, 24, 7.4, 6, -0.5, '#a3642f')
-  dome(c, 48, 10, 6, 5, 0, '#bd8046')
-  drop(c, 76, 62, 4.4, '#f3cf6a')
-  drop(c, 83, 70, 2.8, '#f3cf6a')
+  scaleInsect(c, 47, 54, -0.2, 1.6, '#a2703a', false, 2)
+  scaleInsect(c, 53, 28, 0.4, 1.1, '#b07e44', false, 3)
+  scaleInsect(c, 42, 80, 0.3, 1.2, '#94623a', false, 4)
+  scaleInsect(c, 58, 72, -0.5, 0.6, '#b07a42', true, 5)
+  scaleInsect(c, 80, 44, 0.5, 0.85, '#94602e', false, 6)
+  scaleInsect(c, 18, 26, -0.5, 0.75, '#a06a36', false, 7)
+  scaleInsect(c, 49, 8, 0, 0.55, '#b98248', true, 8)
+  scaleInsect(c, 36, 64, 0.8, 0.45, '#c49058', true, 9)
+  dew(c, 74, 62, 3.6)
+  dew(c, 82, 70, 2.2)
 }
 
 function thripses(c: Ctx) {
-  surface(c, 'M-10,26 C20,2 60,-8 110,10 V110 H-10 Z', '#7fb47c')
-  // Сріблясті подряпини й темні цятки посліду
-  const r = random(11)
-  for (const [x, y, a, l] of [[20, 44, -0.5, 25], [78, 30, 0.5, 24], [79, 72, -0.7, 27], [22, 76, 0.45, 25], [48, 89, 0.1, 22], [40, 14, -0.2, 18]])
-    at(c, x, y, a, () => {
-      const p = blob([[-l / 2, 0], [-l / 4, -3.4], [l / 5, -2.6], [l / 2, 0.6], [l / 6, 3.4], [-l / 4, 2.6]])
-      fill(c, p, '#dfe3da')
-      for (let i = 0; i < 4; i++) line(c, svg(`M${-l / 2 + 3 + i * 2},${-1.8 + i * 1.2} h${l * 0.6}`), 0.7, i % 2 ? '#ffffff' : '#a8b3a6')
-      line(c, p, 0.8, 'rgba(110,120,100,.7)')
-      for (let i = 0; i < 6; i++) fill(c, oval((r() - 0.5) * l, (r() - 0.5) * 9, 0.9 + r() * 0.6), '#2b1f1c')
-    })
-  thrips(c, 50, 52, 0.5, 1.22)
-  at(c, 82, 52, -0.5, () => solid(c, blob([[0, -8], [2.4, -5], [2.6, 3], [0, 9], [-2.6, 3], [-2.4, -5]]), '#f3dc86', [-3, -8, 6, 17], { width: 1.4 }))
+  const lf = svg('M-10,22 C20,0 60,-10 112,8 V112 H-10 Z')
+  bokeh(c, [[20, 8, 12, 'rgba(230,240,210,.6)']], 6)
+  leafPlane(c, lf, '#86b183', { light: [40, 30], seed: 9 })
+  // Сріблясті рубці на місці висмоктаних клітин і чорні цятки посліду
+  const q = random(11)
+  inside(c, lf, () => {
+    for (const [x, y, r, k] of [[22, 44, 11, 1], [80, 30, 10, 2], [78, 74, 12, 3], [24, 78, 11, 4], [52, 92, 9, 5], [44, 16, 7, 6]]) {
+      const p = patch(x, y, r, k, 0.6, 0.6)
+      ghost(c, 'rgba(215,225,215,.8)', 0.8, () => fill(c, p, '#000'))
+      inside(c, p, () => {
+        fill(c, ALL, glow(c, x - r * 0.3, y - r * 0.3, r * 1.2, 'rgba(255,255,255,.55)', 'rgba(255,255,255,0)', 'rgba(140,150,140,.25)'))
+        for (let i = 0; i < 26; i++) fill(c, oval(x + (q() - 0.5) * r * 2, y + (q() - 0.5) * r * 1.2, 0.8 + q() * 2.2, 0.25 + q() * 0.35, -0.2 + (q() - 0.5) * 0.4), `rgba(${q() < 0.5 ? '255,255,255' : '150,165,150'},.55)`)
+      })
+      for (let i = 0; i < 10; i++) {
+        const [dx, dy] = [x + (q() - 0.5) * r * 1.8, y + (q() - 0.5) * r * 1.1]
+        fill(c, oval(dx, dy, 0.45 + q() * 0.4), glow(c, dx - 0.2, dy - 0.2, 0.8, '#4a3a30', '#120c0a'))
+      }
+    }
+  })
+  thrips(c, 46, 54, 0.45, 1.95)
+  thrips(c, 82, 58, -0.4, 0.9, { rest: true })
+  thrips(c, 26, 20, -2.4, 0.6, { larva: true })
 }
 
 function gnat(c: Ctx) {
-  earth(c, 62, 9)
-  root(c, [[78, 60], [74, 74], [80, 90], [76, 104]], 4)
-  root(c, [[75, 72], [86, 82], [96, 84]], 2.6)
-  // Личинки: прозорі, з чорною голівкою
-  for (const [d, hx, hy] of [['M20,86 Q28,76 36,83 T52,79', 20, 86], ['M36,96 Q46,98 50,92 T62,90', 62, 90]] as const) {
-    line(c, svg(d), 7, '#6b5a52')
-    line(c, svg(d), 4.8, '#f3eee2')
-    line(c, svg(d), 1.3, 'rgba(150,120,100,.5)')
-    fill(c, oval(hx, hy, 3.1), '#1d1517')
-    fill(c, oval(hx - 0.8, hy - 1, 0.8), '#fff')
-  }
-  const dark = '#4a3f45'
-  const far = '#75666b'
-  for (const p of [[[40, 36], [34, 46], [38, 54], [33, 63]], [[47, 38], [54, 48], [56, 55], [62, 63]]] as P2[][]) limb(c, p, 1.4, far, 1)
-  // Крила з жилкою-виделкою
-  const wing = (rot: number, a: number) =>
-    at(c, 46, 27, rot, () => {
-      const p = svg('M0,0 C10,-11 34,-14 42,-4 C42,5 18,8 0,0 Z')
-      fill(c, p, `rgba(226,232,240,${a})`)
-      for (const d of ['M1,-1 Q18,-9 40,-5', 'M3,0 Q16,-2 24,-2 M24,-2 Q32,-5 41,-3 M24,-2 Q32,1 38,2']) line(c, svg(d), 0.9, '#6f7686')
-      line(c, p, 1.7, '#4d4b58')
-    })
-  wing(-0.32, 0.75)
-  const belly = blob([[45, 30], [56, 31], [70, 40], [79, 50], [75, 52], [62, 46], [50, 41]])
-  solid(c, belly, '#5d4d50', [45, 30, 34, 22], {
-    width: 1.8,
-    detail: () => {
-      for (let i = 0; i < 6; i++) line(c, svg(`M${52 + i * 4.6},${27 + i * 3.6} l-4.6,10`), 1.5, '#a08c82')
-    },
-  })
-  wing(0.06, 0.82)
-  solid(c, blob([[34, 34], [36, 25], [44, 21], [52, 26], [52, 36], [44, 41], [37, 40]]), dark, [34, 21, 18, 20], { width: 1.9, depth: 0.7 })
-  for (const p of [[[39, 38], [27, 42], [26, 53], [18, 63]], [[44, 40], [43, 50], [48, 56], [46, 64]], [[49, 38], [63, 46], [66, 56], [76, 63]]] as P2[][]) limb(c, p, 1.9, dark, 1.2)
-  solid(c, oval(31, 38, 5, 5.4), dark, [26, 33, 10, 10], { width: 1.7 })
-  fill(c, oval(29.4, 37, 2.6, 3), '#8d2b2f')
-  fill(c, oval(28.7, 36, 0.9), '#fff')
-  for (const q of [[[29, 33], [22, 24], [12, 22], [5, 26]], [[31, 33], [27, 20], [18, 12], [11, 13]]] as P2[][]) {
-    const p = blob(q, false)
-    line(c, p, 1.2, '#2c2226')
-    c.setLineDash([0.1, 2.6])
-    line(c, p, 2.5, '#2c2226')
-    c.setLineDash([])
-  }
-  fill(c, oval(42, 26, 3, 1.6, -0.4), 'rgba(255,255,255,.45)')
+  bokeh(c, [[20, 20, 18, 'rgba(200,215,190,.8)'], [76, 14, 14, 'rgba(240,235,215,.8)'], [90, 44, 10, 'rgba(150,170,140,.7)']], 9)
+  soilBed(c, 62, 9)
+  rootTube(c, [[80, 60], [76, 74], [82, 90], [78, 106]], 3.4, 5)
+  rootTube(c, [[77, 72], [88, 82], [98, 84]], 2.2, 6)
+  // Блискучий слід слизу на поверхні
+  line(c, svg('M10,63.4 Q26,61 40,63.6 T66,62.8'), 1.6, 'rgba(230,240,240,.45)')
+  line(c, svg('M10,63.4 Q26,61 40,63.6 T66,62.8'), 0.4, 'rgba(255,255,255,.85)')
+  gnatLarva(c, [[18, 82], [24, 78], [31, 79], [37, 83], [44, 81], [50, 77]], 2.6)
+  gnatLarva(c, [[62, 92], [56, 95], [49, 94], [43, 96], [37, 95]], 2.3)
+  gnatLarva(c, [[66, 76], [62, 72], [58, 73]], 1.6)
+  fungusGnat(c, 50, 33.6, 0, 1.45)
 }
 
 function slug(c: Ctx) {
-  surface(c, 'M-10,60 C20,50 70,48 110,58 V110 H-10 Z', '#7fb87f')
-  // Вигризені дірки
-  for (const pts of [[[58, 77], [68, 73], [78, 76], [81, 84], [72, 90], [61, 88]], [[26, 80], [35, 77], [41, 83], [34, 89], [26, 87]]] as P2[][]) {
-    const p = blob(pts)
-    fill(c, p, '#3f6b52')
-    line(c, p, 3.6, '#e3dfa0')
-    line(c, p, 1.6, '#5d6b3a')
+  const lf = svg('M-10,52 C20,44 70,42 112,52 V112 H-10 Z')
+  bokeh(c, [[20, 20, 18, 'rgba(160,190,170,.7)'], [80, 18, 14, 'rgba(220,230,210,.6)']], 9)
+  leafPlane(c, lf, '#82b07e', { light: [50, 60], seed: 4 })
+  // Вигризені дірки з рваним краєм
+  for (const [x, y, r, k] of [[64, 84, 9, 2], [26, 84, 6.5, 5], [88, 70, 5, 7]]) {
+    const p = patch(x, y, r, k, 0.55)
+    fill(c, p, 'rgba(30,50,40,.92)')
+    line(c, p, 1.6, 'rgba(225,215,170,.9)')
+    line(c, p, 0.5, 'rgba(100,90,50,.8)')
   }
-  // Слиз
-  const trail = svg('M104,58 C92,60 90,68 78,67 S50,70 34,67')
-  line(c, trail, 7, 'rgba(225,245,245,.8)')
-  line(c, trail, 1.8, '#ffffff')
-  for (const [x, y, s] of [[88, 71, 1.6], [94, 68, 1.2], [80, 73, 1]]) fill(c, oval(x, y, s), '#fff')
-  const col = '#b98f66'
-  const feel = (pts: P2[], s: number, tip = true) => {
-    limb(c, pts, s, col, 1.8)
-    const [x, y] = pts[pts.length - 1]
-    if (!tip) return
-    fill(c, oval(x, y, s * 0.85), '#2a1d1b')
-    fill(c, oval(x - 0.6, y - 0.7, 0.7), '#fff')
+  // Слизовий слід: сріблястий, з райдужним полиском
+  const trail = svg('M14,62 C4,64 -2,70 -8,74 M14,62 C10,61 4,60 -6,60')
+  line(c, trail, 6, 'rgba(225,235,240,.35)')
+  line(c, trail, 2.4, 'rgba(240,245,255,.55)')
+  line(c, trail, 0.6, 'rgba(255,255,255,.95)')
+  c.save()
+  c.translate(44, 54)
+  c.scale(1.15, 1.15)
+  c.translate(-56, -52)
+  // Слизень дивиться праворуч — видно правий бік з дихальним отвором на мантії
+  const shape = svg('M88,58 C90,52 86,46 78,45 C72,44 68,41 60,40 C50,38 40,40 33,44 C25,48 17,53 9,58.4 C13,61 24,63 36,63 L78,63 C84,63 87,61 88,58 Z')
+  dropShadow(c, shape, 3, 2, 0.55)
+  const col = '#6e5644'
+  // Нижні щупальця й верхні з очима на кінчиках
+  for (const [pts, w, eye] of [[[[80, 47], [84, 38], [88, 30], [89.6, 27]], 2.8, true], [[[82, 47], [88, 40], [93, 34], [94.6, 32]], 2.4, true], [[[86, 55], [91, 56], [93.6, 58]], 1.8, false]] as [P2[], number, boolean][]) {
+    leg(c, pts, w, shade(col, 0.15), { joints: false, taper: 0.55, tip: shade(col, 0.3) })
+    if (eye) {
+      const [ex, ey] = pts[pts.length - 1]
+      body(c, oval(ex, ey, 1.5), '#6b584a', [ex, ey, 1.5, 1.5], { gloss: 0.9 })
+      fill(c, oval(ex + 0.3, ey - 0.4, 0.6), '#0e0a08')
+    }
   }
-  feel([[30, 42], [29, 30], [24, 20]], 2.8)
-  // М'яке довге тіло: голова піднята, хвіст загострений
-  const body = svg('M19,55 C15,47 18,38 26,37 C32,36 35,42 41,42 C50,36 62,38 72,46 C80,53 86,60 92,63 C92,67 84,68 76,68 H34 C25,68 21,62 19,55 Z')
-  solid(c, body, col, [16, 36, 76, 32], {
-    width: 2.4,
-    depth: 0.65,
+  body(c, shape, col, [50, 52, 40, 12], {
+    gloss: 0,
+    dark: 0.9,
+    rim: 0.6,
     detail: () => {
-      const r = random(8)
-      // Зморшки шкіри
-      for (let i = 0; i < 12; i++) line(c, svg(`M${58 + i * 3},${38 + i * 2} q1,10 -6,24`), 1, alpha('#6d4c38', 0.42))
-      for (let i = 0; i < 7; i++) line(c, svg(`M${56 + i * 4},${52 + i * 1.4} q7,-3 14,2`), 0.8, alpha('#6d4c38', 0.38))
-      for (let i = 0; i < 48; i++) fill(c, oval(18 + r() * 70, 38 + r() * 24, 0.6 + r() * 0.9), alpha('#5d3f30', 0.5))
-      fill(c, svg('M14,64 H98 V72 H14 Z'), '#e0c6a2')
-      for (let x = 16; x < 92; x += 3) line(c, poly([[x, 64], [x - 1, 69]], false), 0.8, alpha('#8a6a50', 0.6))
+      const q = random(8)
+      // Сітка борозенок і горбики
+      for (let i = 0; i < 90; i++) {
+        const [x, y] = [12 + q() * 74, 40 + q() * 22]
+        line(c, svg(`M${x},${y} q${(q() - 0.5) * 4},${1 + q() * 2} ${(q() - 0.5) * 3},${3 + q() * 2}`), 0.4, 'rgba(50,38,30,.45)')
+        fill(c, oval(x + 1.2, y + 1.6, 0.9 + q() * 0.6, 0.6, q()), 'rgba(200,180,160,.25)')
+      }
+      for (let i = 0; i < 60; i++) fill(c, oval(14 + q() * 70, 41 + q() * 18, 0.6 + q() * 1.8, 0.5 + q() * 1.2, q() * 3), 'rgba(30,20,15,.65)')
+      // Кіль на хвості
+      line(c, svg('M33,45.4 C25,49 18,53 10,58'), 1.2, 'rgba(200,180,155,.6)')
+      // Підошва
+      fill(c, svg('M6,60.6 H94 V66 H6 Z'), 'rgba(210,195,170,.85)')
+      for (let x = 10; x < 88; x += 2.6) line(c, svg(`M${x},60.6 l-0.6,3`), 0.4, 'rgba(120,100,80,.5)')
     },
   })
-  // Мантія — гладка складка шкіри за головою, з дихальним отвором; мушлі немає
-  const mantle = svg('M36,44 C42,38 56,37 63,43 C67,48 62,54 52,55 C43,55 36,51 36,44 Z')
-  fill(c, mantle, alpha('#8f6a4a', 0.75))
-  line(c, svg('M36,44 C36,51 43,55 52,55 C62,54 67,48 63,43'), 1.5, '#6d4c38')
-  fill(c, oval(55, 49, 2.6, 1.9), '#4a2f27')
-  feel([[24, 41], [18, 31], [12, 25]], 3)
-  feel([[20, 53], [15, 57], [13, 60]], 2.2, false)
-  line(c, svg('M20,59 q4,2 8,-0.4'), 1.2, '#5d3f30')
-  fill(c, oval(46, 41.6, 6.5, 1.6, -0.12), 'rgba(255,255,255,.7)')
-  fill(c, oval(25, 41, 2.6, 1.6, -0.5), 'rgba(255,255,255,.7)')
-  fill(c, oval(72, 49.5, 5, 1.3, 0.7), 'rgba(255,255,255,.5)')
+  // Мантія з «відбитком пальця» і дихальний отвір
+  const mantle = svg('M71,46 C67,39 55,37 45,39 C38,41 35,46 37,51 C41,55 55,56 63,55 C69,54 72,50 71,46 Z')
+  ghost(c, 'rgba(30,20,15,.45)', 1.6, () => line(c, mantle, 1, '#000'), 0.4, 0.8)
+  fill(c, mantle, alpha(shade(col, 0.1), 0.9))
+  inside(c, mantle, () => {
+    for (let i = 1; i < 6; i++) line(c, oval(56 - i * 0.6, 46 + i * 0.4, 3 + i * 3.4, 1.6 + i * 1.6, 0.05), 0.35, 'rgba(50,38,30,.2)')
+    fill(c, ALL, glow(c, 50, 41, 18, 'rgba(255,240,220,.35)', 'rgba(255,240,220,0)', 'rgba(30,20,15,.35)'))
+  })
+  // Дихальний отвір — щілинка на нижньому краї мантії
+  line(c, svg('M41,52.2 q1.6,1.4 3.4,1'), 1.3, 'rgba(225,205,180,.7)')
+  line(c, svg('M41,52 q1.6,1.4 3.4,1'), 0.7, '#2a1c16')
+  // Мокрий блиск
+  for (const [x, y, rx, ry, a] of [[52, 40.6, 7, 1, -0.1], [77, 46.4, 3.6, 0.8, 0.25], [24, 49.4, 5, 0.7, -0.5], [63, 51, 3, 0.5, 0.1], [36, 45, 2.4, 0.5, -0.35], [44, 41.6, 2, 0.5, -0.2], [68, 43, 2.6, 0.6, 0.3], [30, 47, 1.6, 0.4, -0.5], [57, 58, 4, 0.5, 0], [18, 53, 2, 0.4, -0.6]] as const) {
+    fill(c, oval(x, y, rx * 1.7, ry * 3, a), 'rgba(255,255,255,.16)')
+    fill(c, oval(x, y, rx, ry, a), 'rgba(255,255,255,.95)')
+  }
+  c.restore()
 }
 
 function whiteflies(c: Ctx) {
-  surface(c, 'M-10,34 C20,16 60,4 110,0 V110 H-10 Z', '#8cc07e')
-  for (const d of ['M0,96 Q40,60 100,34', 'M34,66 Q36,44 30,26', 'M56,52 Q72,66 98,70', 'M30,70 Q40,86 62,98']) {
-    line(c, svg(d), 2.6, alpha('#5f9459', 0.5))
-    line(c, svg(d), 1, alpha('#d3eab5', 0.8))
-  }
-  // Нерухомі личинки й яйця
-  for (const [x, y, a] of [[74, 80, 0.4], [84, 64, -0.3], [20, 72, 0.8], [60, 90, 1.2]])
+  const lf = svg('M-10,30 C20,14 60,2 112,-2 V112 H-10 Z')
+  bokeh(c, [[16, 12, 12, 'rgba(230,240,220,.6)']], 6)
+  // Зворот листка: світліший, жилки випуклі
+  leafPlane(c, lf, '#a2c49a', { light: [40, 40], seed: 12, bloom: 0.6 })
+  inside(c, lf, () => {
+    for (const d of ['M0,96 Q40,60 104,32', 'M34,68 Q36,44 30,24', 'M58,52 Q72,66 100,70', 'M28,72 Q40,88 62,100']) {
+      ghost(c, 'rgba(40,70,40,.4)', 1.4, () => line(c, svg(d), 2.4, '#000'), 0.6, 0.8)
+      line(c, svg(d), 2.4, '#b6d3ab')
+      line(c, svg(d), 0.7, 'rgba(240,250,230,.7)')
+    }
+  })
+  // Яйця дугою, личинки й «лялечки»
+  const q = random(5)
+  for (let i = 0; i < 12; i++) {
+    const a = -0.4 + i * 0.16
+    const [x, y] = [70 + Math.cos(a) * 14, 82 + Math.sin(a) * 9]
     at(c, x, y, a, () => {
-      const p = oval(0, 0, 6.2, 4.4)
-      for (let i = 0; i < 12; i++) line(c, poly([[Math.cos(i * 0.524) * 5, Math.sin(i * 0.524) * 3.6], [Math.cos(i * 0.524) * 8, Math.sin(i * 0.524) * 6]], false), 0.6, '#fffdf0')
-      solid(c, p, '#eee69a', [-6, -4, 12, 9], { width: 1.4, depth: 0.5 })
-      for (const s of [-1, 1]) fill(c, oval(3.2, s * 1.5, 0.8), '#c0392b')
-      line(c, svg('M-5,0 H1'), 0.7, '#b5a64c')
+      fill(c, oval(0, 0, 0.55, 1.2), i < 5 ? '#6e6a5e' : '#f3eec6')
+      fill(c, oval(-0.2, -0.4, 0.2, 0.4), 'rgba(255,255,255,.8)')
     })
-  whitefly(c, 47, 44, -0.45, 1.4, 0.72)
-  whitefly(c, 81, 37, 0.9, 0.6, 0.45)
-  whitefly(c, 30, 85, -1.2, 0.54, 0.45)
+  }
+  for (const [x, y, a, s, p] of [[22, 72, 0.8, 1, true], [60, 92, 1.2, 0.8, false], [86, 58, -0.3, 0.9, true], [40, 86, 0.2, 0.7, false]] as const) whiteflyNymph(c, x, y, a, s, p)
+  for (let i = 0; i < 40; i++) fill(c, oval(10 + q() * 80, 30 + q() * 60, 0.25 + q() * 0.3), 'rgba(255,255,255,.8)')
+  whitefly(c, 48, 50, -0.45, 2.8, 1)
+  whitefly(c, 80, 32, 0.9, 0.95, 2)
+  whitefly(c, 26, 46, -1.3, 0.9, 3)
+  // Одна летить — не в фокусі
+  ghost(c, 'rgba(255,255,255,.9)', 2.4, () => {
+    fill(c, oval(70, 12, 6, 3, -0.3), '#000')
+    fill(c, oval(78, 14, 6, 3, 0.4), '#000')
+  })
 }
 
-/** Скосар збоку: короткий хоботок, колінчасті вусики; поруч — його личинка на корені */
-function weevil(c: Ctx) {
-  earth(c, 69, 12)
-  root(c, [[66, 66], [60, 78], [68, 98]], 4)
-  c.save()
-  c.translate(15, 5)
-  c.scale(0.83, 0.83)
-  // Листок із вигризеними півколами по краю
-  const edge = svg('M112,40 L112,74 C70,78 34,76 4,66 C8,62 12,61 15,60 A5.5,5.5 0 0 0 25.5,58.5 L29,58 A6,6 0 0 0 41,57.5 L58,57 L74,56 A5,5 0 0 0 84,54 L112,48 Z')
-  solid(c, edge, LEAF, [4, 50, 108, 27], { width: 2.3, depth: 0.5 })
-  for (const d of ['M15,60 A5.5,5.5 0 0 0 25.5,58.5', 'M29,58 A6,6 0 0 0 41,57.5', 'M74,56 A5,5 0 0 0 84,54']) {
-    line(c, svg(d), 3.4, '#e6dc9c')
-    line(c, svg(d), 1.4, '#7a6a3a')
+function weevils(c: Ctx) {
+  bokeh(c, [[16, 18, 14, 'rgba(200,215,190,.7)'], [86, 10, 12, 'rgba(240,235,215,.6)']], 8)
+  soilBed(c, 64, 12)
+  rootTube(c, [[70, 62], [64, 76], [72, 98]], 3.6, 7)
+  rootTube(c, [[66, 74], [84, 84], [100, 82]], 2.4, 8)
+  // Обгризений корінь
+  line(c, svg('M30,66 Q26,72 20,74'), 2.4, '#c8ad80')
+  fill(c, oval(19.6, 74.2, 1.3), '#8a6a44')
+  // Листок з півкруглими вигризами по краю — так їсть дорослий довгоносик
+  const lf = svg('M-10,0 H112 V40 C96,44 92,40 88,46 A5,5 0 0 1 79,48 C70,50 60,52 52,53 A6,6 0 0 1 41,54 C32,55 26,58 20,60 A5,5 0 0 1 11,62 C4,62 -4,62 -10,62 Z')
+  leafPlane(c, lf, '#86ad8a', { light: [40, 10], seed: 2 })
+  inside(c, lf, () => {
+    for (const [x, y, r] of [[83.5, 47, 5], [46.5, 53.5, 6], [15.5, 61, 5]]) line(c, oval(x, y + 0.5, r + 0.2), 1.2, 'rgba(210,200,150,.75)')
+  })
+  weevil(c, 50, 34, 0.3, 1.55)
+  weevilGrub(c, 36, 82, 0.3, 1.5)
+}
+
+/** Борошниста роса: білі пудрові колонії з тонкими нитками по краю, під ними листок буріє */
+function mildew(c: Ctx) {
+  bokeh(c, [[84, 86, 14, 'rgba(90,120,100,.7)'], [14, 12, 12, 'rgba(220,235,220,.6)']], 8)
+  fleshLeaf(c, 26, 112, 104, 34, -0.34, '#8db29c')
+  fleshLeaf(c, 76, 116, 100, 32, 0.4, '#86ac98')
+  const q = random(14)
+  const colony = (x: number, y: number, r: number, seed: number) => {
+    ghost(c, 'rgba(150,120,70,.45)', r * 0.35, () => fill(c, patch(x, y, r * 0.9, seed), '#000'))
+    ghost(c, 'rgba(250,250,246,.95)', r * 0.18, () => fill(c, patch(x, y, r * 0.8, seed + 1, 0.5), '#000'))
+    ghost(c, 'rgba(255,255,255,.8)', r * 0.1, () => fill(c, patch(x - r * 0.1, y - r * 0.1, r * 0.5, seed + 2, 0.6), '#000'))
+    // Нитки грибниці розходяться від центру
+    for (let i = 0; i < r * 6; i++) {
+      const a = q() * 6.283
+      const [d0, d1] = [r * (0.55 + q() * 0.25), r * (0.85 + q() * 0.3)]
+      const p = new Path2D()
+      p.moveTo(x + Math.cos(a) * d0, y + Math.sin(a) * d0 * 0.85)
+      p.quadraticCurveTo(x + Math.cos(a + 0.3) * (d0 + d1) / 2, y + Math.sin(a + 0.3) * (d0 + d1) / 2 * 0.85, x + Math.cos(a + (q() - 0.5) * 0.4) * d1, y + Math.sin(a) * d1 * 0.85)
+      line(c, p, 0.18, 'rgba(255,255,255,.55)')
+    }
+    // Пудра спор
+    for (let i = 0; i < r * 9; i++) {
+      const a = q() * 6.283
+      const d = r * 0.8 * Math.sqrt(q())
+      fill(c, oval(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.85, 0.3 + q() * 0.5), `rgba(255,255,255,${0.6 + q() * 0.4})`)
+    }
+    for (let i = 0; i < r * 2; i++) fill(c, oval(x + (q() - 0.5) * r, y + (q() - 0.5) * r * 0.8, 0.4), 'rgba(150,150,140,.35)')
   }
-  const col = '#4b3a36'
-  // Ніжки: три з цього боку, далекі — темніші
-  for (const p of [[[46, 44], [40, 49], [44, 55], [41, 58]], [[70, 44], [79, 46], [82, 52], [88, 53]]] as P2[][]) limb(c, p, 2.4, '#2f2423', 1)
-  const shell = svg('M43,40 C43,22 56,12 69,14 C83,16 92,30 91,43 C88,49 78,51 66,51 C54,51 44,48 43,40 Z')
-  solid(c, shell, col, [43, 13, 48, 38], {
-    width: 2.3,
-    depth: 0.75,
-    detail: () => {
-      // Борозенки й жовтуваті цятки
-      for (let i = 0; i < 6; i++) {
-        const d = svg(`M${43 + i},${40 + i * 1.8 - 12} C${52 + i * 2},${16 + i * 6.4} ${74 + i},${13 + i * 6.6} ${93},${40 + i * 2 - 4}`)
-        line(c, d, 1.5, '#251b1c')
-        c.setLineDash([0.1, 3.2])
-        line(c, d, 1.2, '#8c7468')
-        c.setLineDash([])
+  // Старі бурі рубці
+  for (const [x, y, r, k] of [[60, 80, 5, 4], [22, 56, 4, 9]]) {
+    fill(c, patch(x, y, r, k, 0.5), 'rgba(140,95,55,.75)')
+    fill(c, patch(x, y, r * 0.55, k + 1, 0.5), 'rgba(90,55,30,.7)')
+  }
+  for (const [x, y, r, s] of [[34, 48, 12, 1], [62, 58, 9, 2], [30, 80, 9.5, 3], [18, 26, 6.5, 6], [70, 86, 7, 12], [74, 32, 8, 7], [50, 22, 5, 8]]) colony(x, y, r, s)
+}
+
+/** Сіра гниль: на відмерлій бурій тканині — сірий пух з ніжок-спороносців і хмарка спор */
+function botrytis(c: Ctx) {
+  bokeh(c, [[84, 18, 14, 'rgba(170,190,160,.7)'], [14, 84, 12, 'rgba(90,120,90,.7)']], 9)
+  fleshLeaf(c, 88, 112, 70, 22, 0.5, '#86ac98')
+  fleshLeaf(c, 10, 116, 74, 24, -0.45, '#8db29c')
+  // Відмерлий зморщений листок, напівпрозорий від гнилі
+  const dead = svg('M2,64 C14,46 40,40 60,46 C80,50 92,60 100,74 C86,88 62,94 42,90 C24,88 10,78 2,64 Z')
+  dropShadow(c, dead, 3.4, 2, 0.5)
+  fill(c, dead, '#6e4a32')
+  inside(c, dead, () => {
+    fill(c, ALL, glow(c, 40, 52, 60, 'rgba(210,160,110,.5)', 'rgba(140,90,55,0)', 'rgba(50,28,16,.6)'))
+    for (const d of ['M4,64 Q46,60 98,74', 'M20,56 Q44,72 70,88', 'M28,86 Q50,70 82,58', 'M40,48 Q36,66 52,90']) {
+      line(c, svg(d), 1.8, 'rgba(60,35,20,.55)')
+      line(c, svg(d), 0.5, 'rgba(220,180,140,.35)')
+    }
+    ghost(c, 'rgba(60,40,28,.6)', 4, () => fill(c, patch(70, 76, 10, 3), '#000'))
+  })
+  line(c, dead, 0.5, 'rgba(50,30,18,.6)')
+  // Сірий пух: густа щітка спороносців, що росте з гнилої тканини
+  const q = random(17)
+  const top = (x: number) => 66 - Math.sin(((x - 12) / 78) * Math.PI) * 22
+  ghost(c, 'rgba(120,116,114,.95)', 3, () => fill(c, svg('M14,70 C18,50 36,42 52,43 C68,44 84,54 88,72 C70,80 34,82 14,70 Z'), '#000'))
+  for (let layer = 0; layer < 3; layer++)
+    for (let i = 0; i < 260; i++) {
+      const x = 14 + q() * 74
+      const base = top(x) + 6 + q() * 10 + layer * 2
+      const h = 5 + q() * 9 - layer * 1.5
+      const ang = (q() - 0.5) * 0.6 + (x - 50) * 0.012
+      const [tx, ty] = [x + Math.sin(ang) * h, base - Math.cos(ang) * h]
+      line(c, svg(`M${x},${base} Q${x + (q() - 0.5) * 2},${base - h * 0.5} ${tx},${ty}`), 0.25, layer === 2 ? 'rgba(70,66,64,.85)' : 'rgba(110,106,104,.75)')
+      if (q() < 0.55) {
+        const light = layer === 2 ? 0.95 : 0.7
+        for (let k = 0; k < 4; k++) fill(c, oval(tx + (q() - 0.5) * 2, ty + (q() - 0.5) * 1.6, 0.4 + q() * 0.35), q() < 0.5 ? `rgba(150,146,143,${light})` : `rgba(222,219,215,${light})`)
       }
-      const r = random(6)
-      for (let i = 0; i < 20; i++) fill(c, oval(48 + r() * 40, 18 + r() * 28, 0.8 + r() * 0.5), '#d9b467')
-    },
-  })
-  solid(c, blob([[29, 42], [30, 32], [37, 27], [44, 29], [46, 38], [43, 46], [34, 47]]), '#54413c', [29, 27, 17, 20], {
-    width: 2.1,
-    depth: 0.7,
-    detail: () => {
-      const r = random(2)
-      for (let i = 0; i < 26; i++) line(c, oval(30 + r() * 15, 28 + r() * 18, 1), 0.6, '#2a1f1f')
-    },
-  })
-  solid(c, svg('M33,35 C27,32 22,35 20,39 L12,46 C11,50 14,52 17,51 L24,47 C29,49 33,47 34,43 Z'), '#54413c', [12, 33, 22, 18], { width: 2, depth: 0.6 })
-  fill(c, oval(25.5, 39, 2.3), '#150e10')
-  fill(c, oval(24.8, 38.2, 0.8), '#fff')
-  // Вусики колінцем, на кінці булава
-  for (const [pts, x, y, a] of [[[[16, 46], [21, 31], [23, 22]], 13, 13, -0.75], [[[15, 47], [10, 36], [9, 30]], 1.5, 22, -0.8]] as [P2[], number, number, number][]) {
-    limb(c, pts, 1.7, '#6b5047', 1)
-    const [kx, ky] = pts[2]
-    const p = poly([[kx, ky], [x + 1.5, y + 1]], false)
-    line(c, p, 2.2, '#2a1f1f')
-    c.setLineDash([0.1, 2.2])
-    line(c, p, 2, '#8c7468')
-    c.setLineDash([])
-    at(c, x, y, a, () => solid(c, oval(0, 0, 1.9, 3.2), '#8c6a58', [-2, -3, 4, 6], { width: 1.2 }))
+    }
+  // Кілька спороносців ближче — видно розгалужене «гроно» спор
+  for (const [x, y, h] of [[36, 56, 18], [54, 50, 20], [70, 56, 16]]) {
+    line(c, svg(`M${x},${y} q1.4,${-h * 0.5} 0,${-h}`), 0.5, 'rgba(60,56,54,.95)')
+    for (const [dx, dy] of [[-3, -h + 1], [3, -h + 1.4]]) line(c, svg(`M${x},${y - h + 3} L${x + dx},${y + dy}`), 0.35, 'rgba(60,56,54,.9)')
+    for (const [bx, by] of [[0, -h - 1.6], [-1.6, -h - 0.6], [1.8, -h - 0.4], [-3, -h + 0.6], [-3.6, -h + 2.2], [3.2, -h + 1], [3.6, -h + 2.8], [-0.4, -h + 0.8]]) body(c, oval(x + bx, y + by, 1.05), '#bdb8b4', [x + bx, y + by, 1.05, 1.05], { gloss: 0.7, edge: 0.35 })
   }
-  for (const p of [[[38, 44], [30, 48], [31, 55], [26, 57]], [[56, 48], [52, 54], [56, 57], [52, 60]], [[74, 48], [84, 48], [80, 56], [86, 59]]] as P2[][]) {
-    limb(c, p, 2.8, '#54413c', 1.6)
-    limb(c, p.slice(0, 2), 4.2, '#54413c', 1.4)
-  }
-  fill(c, oval(60, 19.5, 6.5, 2.2, -0.35), 'rgba(255,255,255,.5)')
-  c.restore()
-  // Личинка-підківка
-  c.translate(4, -8)
-  const larva = svg('M42,81 C33,77 22,82 23,91 C24,99 36,102 43,96')
-  line(c, larva, 10.5, '#6b4e3c')
-  line(c, larva, 8.2, '#f4e6c6')
-  for (const [x1, y1, x2, y2] of [[34, 75.5, 33, 83.5], [25, 79, 29, 86], [19, 87, 27, 89], [20, 96, 27, 93], [28, 102.5, 31, 95.5]]) line(c, poly([[x1, y1], [x2, y2]], false), 1, '#b99b72')
-  solid(c, oval(44.5, 83, 4.6, 4.2, 0.4), '#a5602f', [40, 78, 10, 9], { width: 1.6 })
-  line(c, svg('M46.5,87 l1.6,1.6 M44,87.6 l0.6,2'), 1.2, '#4a2a18')
+  // Хмарка спор у повітрі
+  for (let i = 0; i < 30; i++) ghost(c, 'rgba(200,196,192,.7)', 1, () => fill(c, oval(16 + q() * 70, 8 + q() * 26, 0.5 + q() * 0.6), '#000'))
 }
 
-export const PEST_SCENES: Omit<Record<PestId, PestScene>, 'mildew' | 'botrytis'> = {
-  mealybug: { bg: '#4f7d62', draw: mealy },
-  rootMealybug: { bg: '#5a3a2c', draw: rootMealy },
-  aphid: { bg: '#8fb3a8', draw: aphids },
-  spiderMite: { bg: '#6f9c94', draw: mites },
-  scale: { bg: '#86b0a4', draw: scales },
-  thrips: { bg: '#5f8a72', draw: thripses },
-  fungusGnat: { bg: '#bcd0b4', draw: gnat },
-  slug: { bg: '#6d93a0', draw: slug },
-  whitefly: { bg: '#5f8a72', draw: whiteflies },
-  weevil: { bg: '#b9cfae', draw: weevil },
+export const PEST_SCENES: Record<PestId, PestScene> = {
+  mealybug: { bg: '#4f7462', draw: mealy },
+  rootMealybug: { bg: '#3b261d', draw: rootMealy },
+  aphid: { bg: '#a9b8a6', draw: aphids },
+  spiderMite: { bg: '#6f8f80', draw: mites },
+  scale: { bg: '#7f9e90', draw: scales },
+  thrips: { bg: '#6b8c78', draw: thripses },
+  fungusGnat: { bg: '#a7b6a0', draw: gnat },
+  slug: { bg: '#6d8a86', draw: slug },
+  whitefly: { bg: '#6b8c78', draw: whiteflies },
+  weevil: { bg: '#a7b6a0', draw: weevils },
+  mildew: { bg: '#6f8f84', draw: mildew },
+  botrytis: { bg: '#8a9c86', draw: botrytis },
 }

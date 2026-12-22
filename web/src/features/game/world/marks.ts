@@ -1,14 +1,18 @@
 import { blob, box, type Ctx, fill, INK, line, oval, poly } from '../art/ink'
+import type { PestId } from '../engine/types'
+import { PEST_ICON } from './pestMarks'
 
 /** Позначки над рослинами (спрагла, шкідник, цвіте…) і дрібні іскри: краплі, сердечка, монетки */
-export type MarkKind = 'drop' | 'bug' | 'gift' | 'seed' | 'flower' | 'dead' | 'heart' | 'star' | 'leaf' | 'coin'
+type BaseMark = 'drop' | 'bug' | 'gift' | 'seed' | 'flower' | 'dead' | 'heart' | 'star' | 'leaf' | 'coin'
+/** pest:<id> — над рослиною зі шкідником: свій значок для кожного шкідника */
+export type MarkKind = BaseMark | `pest:${PestId}`
 
 const DROP = blob([[0, -11], [7.5, 2], [5, 9], [0, 11], [-5, 9], [-7.5, 2]])
 const LEAF = blob([[0, 10], [-8, 2], [-5, -8], [4, -11], [9, -3], [6, 6]])
 const HEART = blob([[0, 10], [-10, 0], [-9, -8], [-3, -9], [0, -4], [3, -9], [9, -8], [10, 0]])
 const STAR = poly(Array.from({ length: 10 }, (_, i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? 4.5 : 11), -Math.cos((i * Math.PI) / 5) * (i % 2 ? 4.5 : 11)] as const))
 
-const ICON: Record<MarkKind, (c: Ctx) => void> = {
+const ICON: Record<BaseMark, (c: Ctx) => void> = {
   drop: (c) => {
     fill(c, DROP, '#4aa3cf')
     line(c, DROP, 2, '#1f4f6b')
@@ -86,6 +90,7 @@ export function paintMark(c: Ctx, kind: MarkKind, x: number, y: number, k = 1) {
     line(c, b, 2.2)
     c.scale(0.95, 0.95)
   }
-  ICON[kind](c)
+  if (kind.startsWith('pest:')) PEST_ICON[kind.slice(5) as PestId](c)
+  else ICON[kind as BaseMark](c)
   c.restore()
 }

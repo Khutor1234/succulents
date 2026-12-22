@@ -1,5 +1,5 @@
 import type { PotKind } from '../plantArtTypes'
-import { across, alpha, blob, box, castShadow, type Ctx, fill, INK, inside, line, mix, oval, type P2, random, shade, tint } from './ink'
+import { across, alpha, blob, box, castShadow, type Ctx, fill, glow, inside, line, mix, oval, type P2, random, shade, tint } from './ink'
 
 /** Горщики з ґрунтом і пемзою, лоток для сіянців. Середина горщика — x 60, край ґрунту — y 95, низ — 137 */
 
@@ -40,17 +40,6 @@ function band(y0: number, y1: number, r0: number, r1: number, ry: number) {
   p.closePath()
   return p
 }
-/** Об'єм круглої речі: світло ліворуч, тінь праворуч, відбите світло на краю */
-const round = (c: Ctx, color: string, r: number) => {
-  const g = c.createLinearGradient(X - r, 0, X + r, 0)
-  g.addColorStop(0, shade(color, 0.16))
-  g.addColorStop(0.2, tint(color, 0.3))
-  g.addColorStop(0.46, color)
-  g.addColorStop(0.82, shade(color, 0.42))
-  g.addColorStop(1, shade(color, 0.26))
-  return g
-}
-const inkOf = (color: string) => mix(INK, shade(color, 0.8), 0.4)
 
 function soil(c: Ctx, rx: number, ry: number, wet: number, px: number, seed: number) {
   const bed = oval(X, Y, rx, ry)
@@ -58,15 +47,21 @@ function soil(c: Ctx, rx: number, ry: number, wet: number, px: number, seed: num
   fill(c, bed, across(c, X - rx, X + rx, shade(dirt, 0.35), dirt, shade(dirt, 0.2)))
   inside(c, bed, () => {
     const r = random(seed)
-    const tones = ['#f1e4cc', '#d9c4a2', '#e9a97c', '#b9a48b', '#fff3df']
-    const n = px > 1.6 ? 64 : 40
+    // Сипкий шар: пемза, кварцовий пісок, трохи цегляної крихти
+    const tones = ['#f1e4cc', '#d9c4a2', '#e9a97c', '#b9a48b', '#fff3df', '#cfc6bb', '#a89a8c']
+    const n = px > 2.6 ? 150 : px > 1.6 ? 105 : 60
+    for (let i = 0; i < n * 1.4; i++) {
+      const a = r() * 6.28
+      const q = Math.sqrt(r())
+      fill(c, oval(X + Math.cos(a) * q * rx, Y + Math.sin(a) * q * ry, 0.35 + r() * 0.3), alpha(r() < 0.5 ? '#e9dcc4' : '#2a1a14', 0.45))
+    }
     const stones = Array.from({ length: n }, (): P2 => {
       const a = r() * 6.28
       const q = Math.sqrt(r())
       return [X + Math.cos(a) * q * rx, Y + Math.sin(a) * q * ry]
     }).sort((a, b) => a[1] - b[1])
     for (const [x, y] of stones) {
-      const z = 1.1 + r() * 1.25
+      const z = (0.7 + r() * 1.1) * (px > 1.6 ? 1 : 1.25)
       const tone = mix(tones[Math.floor(r() * tones.length)], '#5b4636', wet * 0.55)
       const turn = r() * 3
       const stone = blob([0, 1, 2, 3, 4].map((i): P2 => [x + Math.cos(i * 1.257 + turn) * z * (0.8 + r() * 0.4), y + Math.sin(i * 1.257 + turn) * z * 0.72 * (0.8 + r() * 0.4)]))
@@ -87,44 +82,143 @@ function soil(c: Ctx, rx: number, ry: number, wet: number, px: number, seed: num
   })
 }
 
+/** Тонкий м'який край замість темного контуру */
+const edge = (c: Ctx, path: Path2D, w: number, color: string) => line(c, path, w * 0.6, alpha(shade(color, 0.55), 0.42))
+
+/** Об'ємний циліндр: світло зліва, глибока тінь справа і відбите світло на самому краю */
+const cyl = (c: Ctx, color: string, r: number, gloss = 0) => {
+  const g = c.createLinearGradient(X - r, 0, X + r, 0)
+  g.addColorStop(0, shade(color, 0.2))
+  g.addColorStop(0.1, tint(color, 0.12 + gloss * 0.1))
+  g.addColorStop(0.28, tint(color, 0.2 + gloss * 0.12))
+  g.addColorStop(0.5, color)
+  g.addColorStop(0.74, shade(color, 0.26))
+  g.addColorStop(0.92, shade(color, 0.46))
+  g.addColorStop(1, shade(color, 0.32))
+  return g
+}
+
+/** Дрібна пориста фактура: одна плитка шуму на всі горщики */
+let tile: HTMLCanvasElement | null = null
+function grainTile() {
+  if (tile) return tile
+  tile = document.createElement('canvas')
+  tile.width = tile.height = 128
+  const g = tile.getContext('2d')!
+  const img = g.createImageData(128, 128)
+  const r = random(91)
+  for (let i = 0; i < img.data.length; i += 4) {
+    const q = r()
+    const dark = q < 0.55
+    const a = q < 0.08 ? 0.55 : q < 0.14 ? 0.4 : 0.1 * r()
+    img.data[i] = dark ? 60 : 255
+    img.data[i + 1] = dark ? 28 : 244
+    img.data[i + 2] = dark ? 18 : 228
+    img.data[i + 3] = a * 255
+  }
+  g.putImageData(img, 0, 0)
+  return tile
+}
+/** Зерно всередині контуру: strength — видимість, size — розмір зернини в одиницях малюнка */
+function grain(c: Ctx, path: Path2D, strength: number, size: number) {
+  inside(c, path, () => {
+    const p = c.createPattern(grainTile(), 'repeat')
+    if (!p) return
+    p.setTransform(new DOMMatrix().scale(size))
+    c.globalAlpha = strength
+    c.fillStyle = p
+    c.fillRect(10, 85, 100, 60)
+  })
+}
+/** М'які плями іншого відтінку — глина неоднорідна */
+function mottle(c: Ctx, path: Path2D, tones: string[], r: () => number, n: number, y0: number, y1: number) {
+  inside(c, path, () => {
+    for (let i = 0; i < n; i++) {
+      const x = 32 + r() * 56
+      const y = y0 + r() * (y1 - y0)
+      const s = 5 + r() * 9
+      c.fillStyle = glow(c, x, y, s, alpha(tones[i % tones.length], 0.26), alpha(tones[i % tones.length], 0.12), alpha(tones[i % tones.length], 0))
+      c.fillRect(x - s, y - s, s * 2, s * 2)
+    }
+  })
+}
+/** Тінь під обідком і темніший низ */
+function depth(c: Ctx, path: Path2D, y0: number, under: number) {
+  inside(c, path, () => {
+    const g = c.createLinearGradient(0, y0, 0, BOTTOM)
+    g.addColorStop(0, `rgba(60,22,16,${under})`)
+    g.addColorStop(0.22, 'rgba(60,22,16,0)')
+    g.addColorStop(0.8, 'rgba(50,20,20,0)')
+    g.addColorStop(1, 'rgba(50,20,20,.22)')
+    c.fillStyle = g
+    c.fillRect(10, y0, 100, BOTTOM - y0 + 4)
+  })
+}
+/** Відблиск: широкий м'який і вузький яскравий (для поливи) */
+function sheen(c: Ctx, path: Path2D, x: number, y0: number, y1: number, soft: number, sharp: number) {
+  inside(c, path, () => {
+    const g = c.createLinearGradient(x - 7, 0, x + 7, 0)
+    g.addColorStop(0, 'rgba(255,255,255,0)')
+    g.addColorStop(0.5, `rgba(255,255,255,${soft})`)
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    c.fillStyle = g
+    c.fillRect(x - 7, y0, 14, y1 - y0)
+    if (sharp) {
+      const v = c.createLinearGradient(0, y0, 0, y1)
+      v.addColorStop(0, 'rgba(255,255,255,0)')
+      v.addColorStop(0.3, `rgba(255,255,255,${sharp})`)
+      v.addColorStop(0.75, `rgba(255,255,255,${sharp * 0.7})`)
+      v.addColorStop(1, 'rgba(255,255,255,0)')
+      line(c, blob([[x - 1.2, y0], [x - 2, (y0 + y1) / 2], [x - 0.6, y1]], false), 1.3, v)
+    }
+  })
+}
+
 export function paintPot(c: Ctx, pot: PotKind, wet: number, px: number, seed: number) {
   if (pot === 'none') return
   const r = random(seed * 7 + 3)
   const w = Math.min(1.5, Math.max(0.9, 1.3 / px))
-  castShadow(c, X + 1, BOTTOM - 0.6, 30, 3.4, 0.42)
+  castShadow(c, X + 2, BOTTOM - 0.4, 32, 3.8, 0.34)
+  // Щільна тінь просто під дном
+  castShadow(c, X + 1, BOTTOM - 0.2, 22, 1.9, 0.5)
 
   if (pot === 'terracotta') {
-    const clay = '#d9703f'
+    // Матова пориста глина, трохи різна від горщика до горщика
+    const clay = mix('#cf6a3e', ['#d98a5a', '#b85a36', '#d4704a'][Math.floor(r() * 3)], 0.35)
+    const tones = [shade(clay, 0.2), tint(clay, 0.2), mix(clay, '#c9a080', 0.4)]
     const body = cone(101, 26.5, 19.5)
-    fill(c, body, round(c, clay, 27))
+    fill(c, body, cyl(c, clay, 27))
+    mottle(c, body, tones, r, 9, 104, 136)
+    grain(c, body, 0.55, 0.3)
+    depth(c, body, 101, 0.5)
+    // Білястий сольовий наліт біля дна — ледь-ледь
     inside(c, body, () => {
-      // Крапки глини, білий сольовий наліт, нерівні мазки
-      for (let i = 0; i < 34; i++) fill(c, oval(34 + r() * 52, 106 + r() * 32, 0.3 + r() * 0.6, 0.25 + r() * 0.4), r() < 0.5 ? alpha('#7d3420', 0.4) : alpha('#ffd9b4', 0.6))
-      for (let i = 0; i < 5; i++) fill(c, oval(40 + r() * 34, 128 + r() * 10, 5 + r() * 7, 1.6 + r() * 2), 'rgba(255,240,222,.16)')
-      for (let i = 0; i < 4; i++) {
-        const y = 113 + i * 6.5 + r() * 2
-        line(c, blob([[X - 26, y], [X - 8, y + 3.2], [X + 10, y + 3.2], [X + 26, y]], false), 0.7, 'rgba(120,48,28,.2)')
+      for (let i = 0; i < 3; i++) {
+        const x = 42 + r() * 34
+        const y = 129 + r() * 6
+        c.fillStyle = glow(c, x, y, 9, 'rgba(250,236,220,.18)', 'rgba(250,236,220,.07)', 'rgba(250,236,220,0)')
+        c.fillRect(x - 9, y - 9, 18, 18)
       }
-      fill(c, band(101, 108.5, 27, 27, 6.6), 'rgba(96,30,30,.36)')
     })
-    line(c, blob([[40.6, 115], [41.6, 122], [43, 129]], false), 2.4, 'rgba(255,236,214,.55)')
-    line(c, body, w, inkOf(clay))
+    sheen(c, body, 41, 104, 136, 0.12, 0)
+    edge(c, body, w, clay)
     const rim = band(Y, 104.4, 31, 30, 7.4)
-    fill(c, rim, round(c, '#e27b47', 31))
-    inside(c, rim, () => {
-      line(c, blob([[X - 30, 97.4], [X - 12, 105.6], [X + 12, 105.6], [X + 30, 97.4]], false), 1.2, 'rgba(255,226,190,.6)')
-      for (let i = 0; i < 9; i++) fill(c, oval(32 + r() * 56, 100 + r() * 11, 0.4 + r() * 0.5), alpha('#7d3420', 0.35))
-      line(c, blob([[35, 101], [39.5, 104.5], [45, 107]], false), 2.6, 'rgba(255,240,222,.55)')
-    })
-    line(c, rim, w, inkOf(clay))
+    fill(c, rim, cyl(c, tint(clay, 0.06), 31))
+    mottle(c, rim, tones, r, 4, 97, 106)
+    grain(c, rim, 0.5, 0.3)
+    inside(c, rim, () => line(c, blob([[X - 30, 97.4], [X - 12, 105.6], [X + 12, 105.6], [X + 30, 97.4]], false), 0.9, 'rgba(255,226,196,.35)'))
+    sheen(c, rim, 41, 95, 107, 0.14, 0)
+    edge(c, rim, w, clay)
     const top = oval(X, Y, 31, 8.4)
-    fill(c, top, across(c, 29, 91, '#f7a873', '#ee9059', '#c4603a'))
-    line(c, top, w, inkOf(clay))
+    fill(c, top, across(c, 29, 91, tint(clay, 0.32), tint(clay, 0.16), shade(clay, 0.12)))
+    grain(c, top, 0.45, 0.3)
+    edge(c, top, w, clay)
   } else if (pot === 'ceramic') {
     const kind = Math.floor(r() * 4)
-    const [glaze, pale, accent] = GLAZE[kind]
+    const [glaze, pale, accent0] = GLAZE[kind]
+    const accent = mix(accent0, glaze, 0.15)
     const body = cone(Y, 29.5, 21, 3.4)
-    fill(c, body, round(c, glaze, 32))
+    fill(c, body, cyl(c, glaze, 32, 1))
     inside(c, body, () => {
       const wave = (y: number, d: number, n: number) => Array.from({ length: n + 1 }, (_, i): P2 => {
         const t = (i / n) * 2 - 1
@@ -133,19 +227,19 @@ export function paintPot(c: Ctx, pot: PotKind, wet: number, px: number, seed: nu
       if (kind === 0) {
         // Патьоки поливи на світлій глині
         const drip = blob([[20, 150], [20, 112], ...wave(113, 2.6, 9), [100, 112], [100, 150]], false)
-        fill(c, drip, round(c, pale, 32))
-        line(c, blob(wave(113, 2.6, 9), false), 1.1, alpha(shade(glaze, 0.7), 0.55))
-        for (let i = 0; i < 22; i++) fill(c, oval(36 + r() * 48, 122 + r() * 16, 0.4 + r() * 0.45), alpha('#8a5a3a', 0.55))
+        fill(c, drip, cyl(c, pale, 32))
+        line(c, blob(wave(113, 2.6, 9), false), 1.1, alpha(shade(glaze, 0.5), 0.45))
+        for (let i = 0; i < 22; i++) fill(c, oval(36 + r() * 48, 122 + r() * 16, 0.3 + r() * 0.35), alpha('#8a5a3a', 0.4))
       } else if (kind === 1) {
         for (let row = 0; row < 4; row++)
           for (let i = 0; i < 8; i++) {
             const t = ((i + (row % 2) / 2) / 7.5) * 2 - 1
-            fill(c, oval(X + Math.sin(t * 1.45) * 30, 109 + row * 8 + Math.cos(t * 1.45) * 5, 2.1 * Math.cos(t * 1.3) + 0.3, 2.1), pale)
+            fill(c, oval(X + Math.sin(t * 1.45) * 30, 109 + row * 8 + Math.cos(t * 1.45) * 5, 2.1 * Math.cos(t * 1.3) + 0.3, 2.1), alpha(pale, 0.85))
           }
       } else if (kind === 2) {
-        for (const [y, col, z] of [[110, pale, 3], [117, accent, 1.6], [124, pale, 3]] as const) line(c, new Path2D(`M${wave(y, 2.6, 14).map((p) => p.join(' ')).join('L')}`), z, col)
+        for (const [y, col, z] of [[110, pale, 3], [117, accent, 1.6], [124, pale, 3]] as const) line(c, new Path2D(`M${wave(y, 2.6, 14).map((p) => p.join(' ')).join('L')}`), z, alpha(col, 0.9))
       } else {
-        fill(c, band(107, 122, 36, 36, 7), pale)
+        fill(c, band(107, 122, 36, 36, 7), alpha(pale, 0.92))
         for (let i = 0; i < 9; i++) {
           const t = (i / 8) * 2 - 1
           const x = X + Math.sin(t * 1.4) * 30
@@ -156,42 +250,48 @@ export function paintPot(c: Ctx, pot: PotKind, wet: number, px: number, seed: nu
           fill(c, oval(x, y - 1, 1 * k + 0.2, 3.6), accent)
         }
       }
-      c.fillStyle = across(c, 27, 93, 'rgba(60,20,60,.14)', 'rgba(255,255,255,.1)', 'rgba(60,20,60,.06)', 'rgba(50,16,60,.3)', 'rgba(50,16,60,.2)')
+      // Візерунок під поливою теж круглий: тінь справа
+      c.fillStyle = across(c, 27, 93, 'rgba(40,16,50,.16)', 'rgba(255,255,255,.08)', 'rgba(40,16,50,.04)', 'rgba(30,12,40,.36)', 'rgba(30,12,40,.22)')
       c.fillRect(20, 90, 80, 52)
-      fill(c, band(Y, 98.5, 34, 34, 8.6), 'rgba(50,16,40,.2)')
+      fill(c, band(Y, 98.5, 34, 34, 8.6), 'rgba(40,14,34,.24)')
     })
-    line(c, blob([[36.6, 106], [35.4, 114], [37, 123]], false), 3, 'rgba(255,255,255,.75)')
-    fill(c, oval(39.2, 129, 1.3, 1.6, -0.4), 'rgba(255,255,255,.7)')
-    line(c, body, w, inkOf(glaze))
+    depth(c, body, Y, 0.2)
+    // Блиск поливи: вікно відбивається широкою смугою й тонкою яскравою лінією, праворуч — слабкий відсвіт
+    sheen(c, body, 39, 99, 135, 0.32, 0.9)
+    sheen(c, body, 84, 104, 130, 0.08, 0)
+    fill(c, oval(41.5, 130.5, 1.1, 1.5, -0.4), 'rgba(255,255,255,.55)')
+    edge(c, body, w, glaze)
     const top = oval(X, Y, 29.8, 8.2)
-    fill(c, top, across(c, 30, 90, tint(glaze, 0.65), tint(glaze, 0.25), shade(glaze, 0.18)))
-    line(c, top, w, inkOf(glaze))
+    fill(c, top, across(c, 30, 90, tint(glaze, 0.6), tint(glaze, 0.22), shade(glaze, 0.22)))
+    inside(c, top, () => line(c, blob([[36, 93], [46, 89.4], [60, 88.4]], false), 1.1, 'rgba(255,255,255,.7)'))
+    edge(c, top, w, glaze)
   } else {
-    // Розсадний горщик: веселий пластик з ребрами
+    // Розсадний горщик: атласний пластик з ребрами
     const color = PLASTIC[Math.floor(r() * PLASTIC.length)]
     const body = cone(100, 27, 20)
-    fill(c, body, round(c, color, 27.5))
+    fill(c, body, cyl(c, color, 27.5, 0.4))
     inside(c, body, () => {
       for (const t of [-0.82, -0.5, -0.16, 0.2, 0.54, 0.84]) {
-        line(c, blob([[X + t * 27, 100], [X + t * 20, 140]], false), 1.1, alpha(shade(color, 0.7), 0.42))
-        line(c, blob([[X + t * 27 + 1.1, 100], [X + t * 20 + 0.9, 140]], false), 0.8, alpha(tint(color, 0.9), 0.5))
+        line(c, blob([[X + t * 27, 100], [X + t * 20, 140]], false), 1, alpha(shade(color, 0.6), 0.28))
+        line(c, blob([[X + t * 27 + 1.1, 100], [X + t * 20 + 0.9, 140]], false), 0.7, alpha(tint(color, 0.8), 0.3))
       }
-      fill(c, band(100, 107.5, 28, 28, 6.6), alpha(shade(color, 0.9), 0.35))
-      fill(c, oval(X, BOTTOM + 4, 30, 7), alpha(shade(color, 0.8), 0.3))
+      fill(c, band(100, 107.5, 28, 28, 6.6), alpha(shade(color, 0.85), 0.32))
     })
-    line(c, body, w, inkOf(color))
+    depth(c, body, 100, 0.2)
+    grain(c, body, 0.12, 0.25)
+    sheen(c, body, 40, 103, 134, 0.22, 0.35)
+    edge(c, body, w, color)
     const rim = band(Y, 101.8, 30.8, 30.2, 7.4)
-    fill(c, rim, round(c, tint(color, 0.12), 31))
-    inside(c, rim, () => line(c, blob([[X - 31, 97.2], [X - 12, 105], [X + 12, 105], [X + 31, 97.2]], false), 1.3, alpha('#ffffff', 0.5)))
-    line(c, blob([[34.5, 100.4], [38.5, 103.4], [43, 105.2]], false), 1.8, 'rgba(255,255,255,.85)')
-    line(c, blob([[39.4, 113], [40.4, 121], [41.8, 128]], false), 2.4, 'rgba(255,255,255,.5)')
-    line(c, rim, w, inkOf(color))
+    fill(c, rim, cyl(c, tint(color, 0.1), 31, 0.4))
+    inside(c, rim, () => line(c, blob([[X - 31, 97.2], [X - 12, 105], [X + 12, 105], [X + 31, 97.2]], false), 1, alpha('#ffffff', 0.35)))
+    sheen(c, rim, 40, 95, 104, 0.3, 0)
+    edge(c, rim, w, color)
     const top = oval(X, Y, 30.8, 8.3)
-    fill(c, top, across(c, 29, 91, tint(color, 0.6), tint(color, 0.3), shade(color, 0.16)))
-    line(c, top, w, inkOf(color))
+    fill(c, top, across(c, 29, 91, tint(color, 0.5), tint(color, 0.25), shade(color, 0.18)))
+    edge(c, top, w, color)
   }
   soil(c, 26.8, 6.5, wet, px, seed)
-  line(c, oval(X, Y, 26.8, 6.5), w * 0.8, 'rgba(59,32,30,.85)')
+  line(c, oval(X, Y, 26.8, 6.5), w * 0.7, 'rgba(50,28,24,.55)')
 }
 
 /** Низький лоток для сіянців */
@@ -203,7 +303,7 @@ export function paintTray(c: Ctx, wet: number, px: number, seed: number) {
   // Задня стінка й ґрунт
   const top = blob([[12, 111], [17, 101], [60, 99.4], [103, 101], [108, 111], [60, 113.4]])
   fill(c, top, across(c, 10, 110, tint(color, 0.5), tint(color, 0.2), shade(color, 0.2)))
-  line(c, top, w, inkOf(color))
+  edge(c, top, w, color)
   c.save()
   c.translate(X, 107)
   c.scale(1.72, 0.98)
@@ -228,9 +328,9 @@ export function paintTray(c: Ctx, wet: number, px: number, seed: number) {
     c.fillStyle = alpha(shade(color, 0.9), 0.32)
     c.fillRect(8, 112, 104, 7)
   })
-  line(c, body, w, inkOf(color))
+  edge(c, body, w, color)
   const lip = box(9.5, 109.6, 101, 6.6, 3)
   fill(c, lip, across(c, 10, 110, tint(color, 0.2), tint(color, 0.4), tint(color, 0.05), shade(color, 0.3)))
   line(c, blob([[14, 111.6], [44, 111.6]], false), 1.5, 'rgba(255,255,255,.8)')
-  line(c, lip, w, inkOf(color))
+  edge(c, lip, w, color)
 }

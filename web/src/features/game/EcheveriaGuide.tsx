@@ -176,7 +176,7 @@ function PlantPage({ p, game, level, onOpen }: { p: GamePlant; game: GameState; 
         <div className="grid shrink-0 grid-cols-2 gap-3 self-start sm:w-64 sm:grid-cols-1">
           <img src={p.photo} alt={p.name} className="aspect-square w-full rounded-2xl bg-sand-200 object-cover" />
           <div className="flex items-center rounded-2xl bg-sand-100 p-3">
-            <PlantArt look={l} seed={seedOf(p.id)} pot="terracotta" className="mx-auto w-full max-w-44" />
+            <PlantArt look={l} seed={seedOf(p.id)} pot="terracotta" rarity={rarityOfPrice(p.price)} className="mx-auto w-full max-w-44" />
           </div>
         </div>
         <div className="min-w-0 flex-1 space-y-4 leading-relaxed">

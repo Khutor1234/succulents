@@ -4,19 +4,31 @@ import type { Ctx, P2 } from './ink'
 import { TAU, at, crate, decorPlant, dots, floorShadow, foliage, inkFor, label, lantern, leaf, panel, potStack, slab, snowCap, stringLights, wood } from './props'
 import type { DecorKind } from './props'
 import type { SceneLook } from './scene'
-import { METAL, bar, bricks, glassPane, icicles } from './yardHouses'
+import { METAL as GREEN, bricks, glassPane, icicles } from './yardHouses'
+import { FRAME_PAINT, type GreenhouseFrame } from './greenhouseLook'
 
-type Look = SceneLook & { level: number; size?: 1 | 2 | 3 | 4 }
+type Look = SceneLook & { level: number; size?: 1 | 2 | 3 | 4; /** колір рам; без нього — світлі рами з зеленою оздобою */ frame?: GreenhouseFrame }
 const KINDS: readonly DecorKind[] = ['aloe', 'cactus', 'rosette', 'opuntia', 'jade', 'trail', 'snake', 'barrel', 'euphorbia']
 const POTS = ['#c96f45', '#e9dcc3', '#5f95a8', '#d88e8a', '#e0a94b'] as const
 const GOLD = '#e3bd62'
 const CX = 304
 
+/** Кольори рам поточного малюнка (задає greenhouseFacade) */
+let TRIM = GREEN
+let BAR = '#e9f2e6'
+let DOOR = '#e6efe2'
+let PORCH: string | null = null
+let COLUMN: string | null = null
+function bar(c: Ctx, a: P2, b: P2, w: number) {
+  const p = poly([a, b], false)
+  line(c, p, w + 2, inkFor(TRIM))
+  line(c, p, w, BAR)
+}
 const gleams = (c: Ctx, x0: number, x1: number, y0: number, y1: number, a = 0.28) => {
   for (let x = x0 + 20; x < x1; x += 92) for (const [d, w] of [[0, 26], [34, 7]]) fill(c, poly([[x + d + 40, y0], [x + d + 40 + w, y0], [x + d + w - 10, y1], [x + d - 10, y1]]), `rgba(255,255,255,${a})`)
 }
 const finial = (c: Ctx, x: number, y: number, s = 1) => at(c, x, y, () => {
-  slab(c, -4, -12, 8, 14, METAL, { r: 2 })
+  slab(c, -4, -12, 8, 14, TRIM, { r: 2 })
   solid(c, oval(0, -17, 6), GOLD, [-6, -23, 12, 12], { width: 1.8 })
   line(c, poly([[0, -23], [0, -31]], false), 2.2, GOLD)
 }, s)
@@ -50,8 +62,8 @@ function glassWall(c: Ctx, o: Look, x0: number, x1: number, eave: number, arched
   if (arched) for (let x = x0; x < x1 - 1; x += step) {
     const p = new Path2D()
     p.ellipse(x + step / 2, eave + 24, step / 2 - 2, 22, 0, Math.PI, TAU)
-    line(c, p, 5, inkFor(METAL))
-    line(c, p, 2.8, '#e9f2e6')
+    line(c, p, 5, inkFor(TRIM))
+    line(c, p, 2.8, BAR)
   }
   for (let i = 0, x = x0; x <= x1 + 1; i++, x += step) bar(c, [x, eave], [x, -52], i % 4 ? 2.6 : 5)
   for (const y of [-148, -100]) bar(c, [x0, y], [x1, y], 2)
@@ -71,11 +83,11 @@ function glassRoof(c: Ctx, o: Look, x0: number, x1: number, eave: number, ridge:
   for (const k of [0.36, 0.7]) bar(c, [x0 - 10 + s * (1 - k), ridge + (eave - ridge) * k], [x1 + 10 - s * (1 - k), ridge + (eave - ridge) * k], 1.8)
   bar(c, low(0), top(0), 4.6)
   bar(c, low(1), top(1), 4.6)
-  slab(c, x0 + s - 20, ridge - 7, x1 - x0 - 2 * s + 40, 9, METAL, { r: 3 })
-  slab(c, x0 - 14, eave - 5, x1 - x0 + 28, 10, METAL, { r: 3 })
+  slab(c, x0 + s - 20, ridge - 7, x1 - x0 - 2 * s + 40, 9, TRIM, { r: 3 })
+  slab(c, x0 - 14, eave - 5, x1 - x0 + 28, 10, TRIM, { r: 3 })
 }
 const cresting = (c: Ctx, x0: number, x1: number, y: number) => {
-  for (let x = x0 + 8; x < x1 - 4; x += 19) { line(c, oval(x, y - 5, 6, 5), 2.2, METAL); fill(c, oval(x + 9.5, y - 5, 1.8), GOLD) }
+  for (let x = x0 + 8; x < x1 - 4; x += 19) { line(c, oval(x, y - 5, 6, 5), 2.2, TRIM); fill(c, oval(x + 9.5, y - 5, 1.8), GOLD) }
 }
 /** Скляний купол на барабані */
 function dome(c: Ctx, o: Look, x: number, y: number, rx: number, h: number, ribs: number) {
@@ -94,45 +106,45 @@ function dome(c: Ctx, o: Look, x: number, y: number, rx: number, h: number, ribs
       const p = new Path2D()
       p.moveTo(x + rx * k, y)
       p.bezierCurveTo(x + rx * 1.04 * k, y - h * 0.62, x + rx * 0.5 * k, y - h * 0.93, x, y - h)
-      line(c, p, 4, inkFor(METAL))
-      line(c, p, 2.2, '#e9f2e6')
+      line(c, p, 4, inkFor(TRIM))
+      line(c, p, 2.2, BAR)
     }
-    for (const k of [0.34, 0.66]) { const p = new Path2D(); p.ellipse(x, y - h * k + 5, rx * (1.02 - k * 0.42), 7, 0, Math.PI, TAU); line(c, p, 3.6, inkFor(METAL)); line(c, p, 1.9, '#e9f2e6') }
+    for (const k of [0.34, 0.66]) { const p = new Path2D(); p.ellipse(x, y - h * k + 5, rx * (1.02 - k * 0.42), 7, 0, Math.PI, TAU); line(c, p, 3.6, inkFor(TRIM)); line(c, p, 1.9, BAR) }
   })
-  line(c, shape, 6, inkFor(METAL))
-  line(c, shape, 3.4, '#e9f2e6')
-  slab(c, x - rx - 8, y - 5, rx * 2 + 16, 10, METAL, { r: 3 })
+  line(c, shape, 6, inkFor(TRIM))
+  line(c, shape, 3.4, BAR)
+  slab(c, x - rx - 8, y - 5, rx * 2 + 16, 10, TRIM, { r: 3 })
   for (let i = 0; i < rx / 7; i++) fill(c, oval(x - rx + 4 + i * 14, y, 2), GOLD)
   if (o.season === 'winter') at(c, x, y - h * 0.8, () => snowCap(c, -rx * 0.56, 8, rx * 1.12, h * 0.26, 4))
   finial(c, x, y - h + 4, rx > 70 ? 1.15 : 0.8)
 }
 /** Ґанок із дверима — однаковий у всіх розмірів */
-function porch(c: Ctx, o: Look, color = METAL) {
+function porch(c: Ctx, o: Look, color = TRIM) {
   const { night, season } = o
   const [l, r, pe, pk] = [238, 370, -188, -252]
   fill(c, poly([[l + 8, 0], [l + 8, pe], [CX, pk], [r + 16, pe], [r + 16, 0]]), 'rgba(40,40,60,.22)')
   const gable = poly([[l, 0], [l, pe], [CX, pk], [r, pe], [r, 0]])
   fill(c, gable, across(c, l, r, '#fbfaf0', '#eef3e8', '#d5ddd0'))
-  line(c, gable, 3, inkFor(METAL))
+  line(c, gable, 3, inkFor(TRIM))
   const win = poly([[l + 16, pe - 2], [CX, pk + 18], [r - 16, pe - 2]])
   glassPane(c, win, pk, pe, night, () => {
     const cols = ['#e58c7a', '#f2c25a', '#7fb88a', '#6fb0c4', '#c79bc6']
     if ((o.size ?? 1) > 2) for (let i = 0; i < 5; i++) { const a = (k: number): P2 => [CX + Math.cos(Math.PI + (k / 5) * Math.PI) * 70, pe - 2 + Math.sin(Math.PI + (k / 5) * Math.PI) * 60]; fill(c, poly([[CX, pe - 2], a(i), a(i + 1)]), alpha(cols[i], 0.8)) }
   })
-  line(c, win, 2, inkFor(METAL))
-  for (let i = 0; i < 5; i++) { const a = Math.PI + ((i + 0.5) / 5) * Math.PI; line(c, poly([[CX, pe - 2], [CX + Math.cos(a) * 48, pe - 2 + Math.sin(a) * 40]], false), 2, METAL) }
+  line(c, win, 2, inkFor(TRIM))
+  for (let i = 0; i < 5; i++) { const a = Math.PI + ((i + 0.5) / 5) * Math.PI; line(c, poly([[CX, pe - 2], [CX + Math.cos(a) * 48, pe - 2 + Math.sin(a) * 40]], false), 2, TRIM) }
   for (const s of [-1, 1]) solid(c, poly([[CX, pk - 10], [CX + s * 78, pe + 2], [CX + s * 78, pe + 14], [CX, pk + 4]]), color, [226, pk - 10, 156, 80], { width: 2.4 })
   solid(c, oval(CX, pk - 12, 7), GOLD, [297, pk - 19, 14, 14], { width: 2 })
   slab(c, 250, -172, 108, 172, color, { r: [8, 8, 0, 0], width: 2.6 })
   for (const d of [0, 1]) {
     const x = 257 + d * 48
-    slab(c, x, -164, 46, 162, '#e6efe2', { r: 2, width: 1.8, depth: 0.2 })
+    slab(c, x, -164, 46, 162, DOOR, { r: 2, width: 1.8, depth: 0.2 })
     const g = box(x + 6, -156, 34, 98, 2)
     glassPane(c, g, -156, -58, night, () => {
       decorPlant(c, x + 10 + d * 24, -56, 0.8, d ? 'aloe' : 'opuntia', { pot: '#c96f45' })
       fill(c, poly([[x + 22, -156], [x + 34, -156], [x + 16, -58], [x + 4, -58]]), 'rgba(255,255,255,.35)')
     })
-    line(c, g, 1.8, inkFor(METAL))
+    line(c, g, 1.8, inkFor(TRIM))
     bar(c, [x + 23, -156], [x + 23, -58], 1.6)
     bar(c, [x + 6, -108], [x + 40, -108], 1.6)
     panel(c, x + 6, -50, 34, 40, '#cfdccb')
@@ -183,6 +195,12 @@ function kitchenGarden(c: Ctx, o: Look) {
 
 /** Низ ліворуч у (0, 0); до 400 завширшки, двері — посередині на x = 304 */
 export function greenhouseFacade(c: Ctx, o: Look) {
+  const paint = o.frame && o.frame !== 'white' ? FRAME_PAINT[o.frame] : null
+  TRIM = paint?.trim ?? GREEN
+  BAR = paint?.bar ?? '#e9f2e6'
+  DOOR = paint?.door ?? '#e6efe2'
+  PORCH = paint?.trim ?? null
+  COLUMN = paint?.bar ?? null
   const size = o.size ?? 1
   const { night, season } = o
   const snow = season === 'winter'
@@ -192,7 +210,7 @@ export function greenhouseFacade(c: Ctx, o: Look) {
     floorShadow(c, 134, 0, 268, 40, 0.4)
     glassRoof(c, o, 134, 400, -180, -266)
     glassWall(c, o, 134, 400, -180)
-    slab(c, 120, -185, 294, 10, METAL, { r: 3 })
+    slab(c, 120, -185, 294, 10, TRIM, { r: 3 })
     porch(c, o)
     if (snow) { snowCap(c, 166, -268, 208, 16, 3); snowCap(c, 124, -182, 100, 14, 2); icicles(c, 126, -175, 108, 5) }
     if (lvl >= 2) stringLights(c, [[124, -176], [236, -176]], 7, night)
@@ -205,10 +223,10 @@ export function greenhouseFacade(c: Ctx, o: Look) {
     for (const x of [26, 374]) finial(c, x, -306, 0.9)
     const vent = poly([[150, -294], [222, -294], [228, -320], [144, -320]])
     fill(c, vent, night ? '#ffe9a6' : '#e2f5f0')
-    line(c, vent, 4.4, inkFor(METAL))
-    line(c, vent, 2.2, '#e9f2e6')
+    line(c, vent, 4.4, inkFor(TRIM))
+    line(c, vent, 2.2, BAR)
     glassWall(c, o, 0, 400, -196)
-    slab(c, -14, -201, 428, 10, METAL, { r: 3 })
+    slab(c, -14, -201, 428, 10, TRIM, { r: 3 })
     porch(c, o)
     climber(c, o, 2, 130, 1, 5)
     stringLights(c, [[-8, -192], [116, -192], [232, -192]], 7, night)
@@ -224,9 +242,9 @@ export function greenhouseFacade(c: Ctx, o: Look) {
     for (const x of [100, 300]) finial(c, x, -386, 0.9)
     glassRoof(c, o, 0, 400, -206, -310)
     glassWall(c, o, 0, 400, -206, true)
-    slab(c, -16, -212, 432, 12, METAL, { r: 3, detail: () => { for (let i = 0; i < 21; i++) fill(c, oval(-6 + i * 21, -206, 2.4), GOLD) } })
-    for (const x of [-6, 394]) { slab(c, x - 6, -206, 13, 206, '#f3eedb', { r: 1, width: 2, depth: 0.4 }); slab(c, x - 9, -214, 19, 9, GOLD, { r: 2, width: 1.8 }) }
-    porch(c, o, '#3f7565')
+    slab(c, -16, -212, 432, 12, TRIM, { r: 3, detail: () => { for (let i = 0; i < 21; i++) fill(c, oval(-6 + i * 21, -206, 2.4), GOLD) } })
+    for (const x of [-6, 394]) { slab(c, x - 6, -206, 13, 206, (COLUMN ?? '#f3eedb'), { r: 1, width: 2, depth: 0.4 }); slab(c, x - 9, -214, 19, 9, GOLD, { r: 2, width: 1.8 }) }
+    porch(c, o, (PORCH ?? '#3f7565'))
     climber(c, o, 8, 190, 1, 5)
     climber(c, o, 392, 96, -1, 9)
     stringLights(c, [[2, -198], [120, -198], [232, -198]], 8, night)
@@ -244,16 +262,16 @@ export function greenhouseFacade(c: Ctx, o: Look) {
   glassWall(c, o, 0, 400, -206, true)
   drum(-4, 88, -232, -206)
   dome(c, o, 42, -232, 46, 66, 6)
-  slab(c, 188, -236, 226, 34, '#f3eedb', { r: 2, width: 2.2, depth: 0.3 })
+  slab(c, 188, -236, 226, 34, (COLUMN ?? '#f3eedb'), { r: 2, width: 2.2, depth: 0.3 })
   drum(198, 404, -232, -208)
   dome(c, o, 301, -236, 104, 130, 8)
-  slab(c, -16, -211, 432, 11, METAL, { r: 3 })
+  slab(c, -16, -211, 432, 11, TRIM, { r: 3 })
   for (const x of [-4, 88, 196, 404]) {
-    slab(c, x - 7, -206, 14, 206, '#f6f0de', { r: 1, width: 2, depth: 0.45, detail: () => fill(c, box(x - 1, -206, 2, 206), 'rgba(120,110,90,.25)') })
+    slab(c, x - 7, -206, 14, 206, (COLUMN ?? '#f6f0de'), { r: 1, width: 2, depth: 0.45, detail: () => fill(c, box(x - 1, -206, 2, 206), 'rgba(120,110,90,.25)') })
     slab(c, x - 10, -216, 20, 11, GOLD, { r: 2, width: 1.8 })
     slab(c, x - 10, -8, 20, 9, '#d9cdb6', { r: 2, width: 1.8 })
   }
-  porch(c, o, '#3f7565')
+  porch(c, o, (PORCH ?? '#3f7565'))
   // Вази з агавами обабіч входу й віконниця з назвою
   for (const x of [222, 392]) at(c, x, 2, () => {
     solid(c, blob([[-13, -34], [-10, -16], [-4, -9], [-10, 0], [10, 0], [4, -9], [10, -16], [13, -34]]), '#efe6d2', [-14, -34, 28, 34], { width: 2 })

@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button, Input } from '../../shared/ui'
-import { blooming, broodReady, freeSlot, keepSeedlings, pollinate, sow } from './engine/actions'
+import { blooming, broodReady, fathersFor, freeSlot, keepSeedlings, pollinate, sow } from './engine/actions'
 import { colourOf } from './engine/colour'
 import { canCross, seedling } from './engine/genetics'
 import { SLOTS } from './engine/sim'
@@ -53,7 +53,9 @@ export function BreedingTab({ game, act, onChoose, onBuyBrush }: { game: GameSta
   const [motherId, setMother] = useState('')
   const [fatherId, setFather] = useState('')
   const mother = flowers.find((p) => p.id === motherId)
-  const father = flowers.find((p) => p.id === fatherId && p.id !== motherId)
+  // Тато — квітуча рослина або та, з якої пилок зібрали не більш як тиждень тому
+  const fathers = mother ? fathersFor(game, mother) : []
+  const father = fathers.find((p) => p.id === fatherId)
   const ok = mother && father && canCross(mother.breed, father.breed)
   // Приклади — з окремим зерном: вони не підказують, що саме виросте
   const examples = useMemo(() => {
@@ -80,7 +82,7 @@ export function BreedingTab({ game, act, onChoose, onBuyBrush }: { game: GameSta
           <>
             <div className="grid gap-5 md:grid-cols-2">
               <PickParent title={B.mother} list={flowers} value={motherId} onPick={setMother} />
-              <PickParent title={B.father} list={flowers.filter((p) => p.id !== motherId)} value={fatherId} onPick={setFather} />
+              <PickParent title={B.father} list={mother ? fathers : flowers.filter((p) => p.id !== motherId)} value={fatherId} onPick={setFather} />
             </div>
             {mother && father && !ok && <p className="mt-4 font-bold text-sunset-600">{B.tooFar}</p>}
             {ok && (

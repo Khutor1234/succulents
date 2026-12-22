@@ -30,6 +30,8 @@ export interface Skin {
   blush: V3
   flush: number
   gloss: number
+  /** Просвічування тонкого краю */
+  glow: number
   farina: number
   wax: V3
   /** Наскільки видно світлу смужку краю */
@@ -43,6 +45,8 @@ export interface Skin {
   slit?: boolean
   /** Розтруб трубчастого листка */
   mouth?: V3
+  /** Колір збирається на кінчику (як в agavoides 'Ebony'), а не йде всім краєм */
+  tipHeavy?: boolean
 }
 /** Один листок у шарі */
 export interface Part {
@@ -66,10 +70,15 @@ export interface Part {
   flat?: boolean
   /** Точки для шкідників */
   spot?: readonly [number, number, number, number, number]
+  /** Свій відтінок листка: множники каналів — щоб листя не було однаковим */
+  tint?: V3
+  /** Ледь помітні плями на старому листку, 0..1 */
+  blotch?: number
 }
 
 export const STEPS = 64
-const MAX = 60 * 18
+/** Найбільша сітка: 60 кілець × 21 точка */
+const MAX = 64 * 24
 const VX = new Float32Array(MAX)
 const VY = new Float32Array(MAX)
 const VZ = new Float32Array(MAX)
@@ -77,6 +86,10 @@ const VU = new Float32Array(MAX)
 const VP = new Float32Array(MAX)
 const VL = new Float32Array(MAX)
 const VH = new Float32Array(MAX)
+/** Наскільки точка дивиться на глядача: 1 — прямо, 0 — боком */
+const VV = new Float32Array(MAX)
+/** Наскільки точка дивиться в небо — холодний відсвіт згори */
+const VS = new Float32Array(MAX)
 export const mesh = { VX, VY, VZ, VU, VP }
 
 const unit = (x: number, y: number, z: number): V3 => {
@@ -87,6 +100,8 @@ const L = unit(-0.5, -0.66, 0.6)
 const H = unit(L[0], L[1], L[2] + 1)
 /** Відбите світло знизу праворуч */
 const B = unit(0.5, 0.84, 0.15)
+/** Небо: угору від рослини, як його бачить камера */
+const S = unit(0, -0.6, 0.8)
 
 /** Плавний шум для прожилків і плям */
 const NOISE = (() => {
@@ -113,10 +128,14 @@ let U = new Float32Array(0)
 let P = new Float32Array(0)
 let LA = new Float32Array(0)
 let NH = new Float32Array(0)
+let NV = new Float32Array(0)
+let NS = new Float32Array(0)
 let INKED = new Uint8Array(0)
 let stamp: HTMLCanvasElement | null = null
 
 const HAIR = 65535
+/** Світло й тіні: контраст листка, сила й довжина тіні від верхніх листків, крок розмитої висоти */
+const TUNE = { kOff: 0.02, kDiv: 0.95, ao: 0.85, off: 4, aoDiv: 0.4, aoLen: 0.03, cell: 2 }
 
 export class Sculpt {
   private w: number
@@ -149,6 +168,8 @@ export class Sculpt {
       P = new Float32Array(size)
       LA = new Float32Array(size)
       NH = new Float32Array(size)
+      NV = new Float32Array(size)
+      NS = new Float32Array(size)
       INKED = new Uint8Array(size)
     }
   }
@@ -161,7 +182,8 @@ export class Sculpt {
   }
 
   /** Сітка rows × (around + 1), точки вже в mesh; side — з якого боку лицьова сторона */
-  surface(id: number, rows: number, around: number, side: number) {
+  /** both — малювати й виворіт (хвилястий край загинається до глядача) */
+  surface(id: number, rows: number, around: number, side: number, both = false) {
     const { k } = this
     const n = around + 1
     const total = rows * n
@@ -192,6 +214,8 @@ export class Sculpt {
         const bounce = (nx * B[0] + ny * B[1] + nz * B[2]) * q
         VL[c] = (nx * L[0] + ny * L[1] + nz * L[2]) * q + (bounce > 0 ? bounce * 0.3 : 0)
         VH[c] = Math.max(0, (nx * H[0] + ny * H[1] + nz * H[2]) * q)
+        VV[c] = Math.abs(nz * q)
+        VS[c] = Math.max(0, (nx * S[0] + ny * S[1] + nz * S[2]) * q)
       }
     for (let i = 0; i < total; i++) {
       VX[i] *= k
@@ -206,12 +230,12 @@ export class Sculpt {
     for (let j = 0; j < rows - 1; j++)
       for (let i = 0; i < around; i++) {
         const c = j * n + i
-        this.tri(id, c, c + n, c + 1, side)
-        this.tri(id, c + n, c + n + 1, c + 1, side)
+        this.tri(id, c, c + n, c + 1, side, both)
+        this.tri(id, c + n, c + n + 1, c + 1, side, both)
       }
   }
 
-  private tri(id: number, a: number, b: number, c: number, side: number) {
+  private tri(id: number, a: number, b: number, c: number, side: number, both: boolean) {
     const ax = VX[a]
     const ay = VY[a]
     const bx = VX[b] - ax
@@ -219,7 +243,10 @@ export class Sculpt {
     const cx = VX[c] - ax
     const cy = VY[c] - ay
     const area = bx * cy - cx * by
-    if (area * side <= 1e-5) return
+    const back = area * side <= 1e-5
+    if (back && (!both || Math.abs(area) < 1e-5)) return
+    // Виворіт освітлений навпаки й без блиску
+    const turn = back ? -0.7 : 1
     const lo = Math.min(0, by, cy) + ay
     const hi = Math.max(0, by, cy) + ay
     const yy0 = Math.max(0, Math.ceil(lo - 0.5))
@@ -243,6 +270,12 @@ export class Sculpt {
     const h0 = VH[a]
     const hx = dx(h0, VH[b], VH[c])
     const hy = dy(h0, VH[b], VH[c])
+    const v0 = VV[a]
+    const vx = dx(v0, VV[b], VV[c])
+    const vy = dy(v0, VV[b], VV[c])
+    const s0 = VS[a]
+    const sx = dx(s0, VS[b], VS[c])
+    const sy = dy(s0, VS[b], VS[c])
     for (let y = yy0; y < yy1; y++) {
       const ty = y + 0.5 - ay
       // Межі рядка — перетин із трьома сторонами
@@ -268,8 +301,10 @@ export class Sculpt {
         ID[i] = id
         U[i] = u0 + ux * tx + uy * ty
         P[i] = p0 + px * tx + py * ty
-        LA[i] = l0 + lx * tx + ly * ty
-        NH[i] = h0 + hx * tx + hy * ty
+        LA[i] = (l0 + lx * tx + ly * ty) * turn
+        NH[i] = back ? 0 : h0 + hx * tx + hy * ty
+        NV[i] = v0 + vx * tx + vy * ty
+        NS[i] = back ? 0 : s0 + sx * tx + sy * ty
       }
     }
   }
@@ -302,6 +337,8 @@ export class Sculpt {
         P[i] = nx
         LA[i] = nx * L[0] + ny * L[1] + nz * L[2] + (bounce > 0 ? bounce * 0.3 : 0)
         NH[i] = Math.max(0, nx * H[0] + ny * H[1] + nz * H[2])
+        NV[i] = nz
+        NS[i] = Math.max(0, nx * S[0] + ny * S[1] + nz * S[2])
       }
     }
   }
@@ -335,21 +372,29 @@ export class Sculpt {
   private lines(x0: number, y0: number, x1: number, y1: number) {
     const { w, parts } = this
     const hard = clamp(0.5 * this.px, 0.62, 2.4) * this.ss
-    const reach = Math.ceil(hard)
+    const reach = Math.ceil(hard * 2.4)
     const disc: [number, number, number][] = []
     for (let y = -reach; y <= reach; y++) for (let x = -reach; x <= reach; x++) disc.push([x, y, Math.hypot(x, y)])
+    // Від середини назовні — щоб зупинятись, щойно точки стали далі за радіус
+    disc.sort((a, b) => a[2] - b[2])
     const mark = (f: number, b: number) => {
       const own = ID[f]
       if (own === HAIR) return
       const same = ID[b] === own
       const gap = ID[b] ? Z[f] - Z[b] : 9
-      if (gap < (same ? 1.3 : 0.08)) return
-      const r = hard * parts[own - 1].line * (ID[b] ? 1 : 1.15)
-      const power = same ? 150 : 235 * clamp(0.25 + gap * 0.9)
+      if (gap < (same ? 2.2 : 0.08)) return
+      // Обрис рослини — ледь помітний; там, де листок лежить на іншому, — м'яка тінь, а не лінія
+      const outside = !ID[b]
+      const r = outside ? hard * 0.7 : hard * parts[own - 1].line * (same ? 1 : 2.3)
+      const power = outside ? 110 : same ? 55 : 170 * clamp(0.3 + gap * 0.9)
       const bx = b % w
       const by = (b - bx) / w
+      // Широкі м'які плями сусідніх точок майже однакові — досить кожної другої
+      if (!outside && !same && (bx + by) & 1) return
       for (const [dx, dy, d] of disc) {
-        const a = (r - d + 0.5) * power
+        if (d > r + 0.5) break
+        const f = 1 - d / (r + 0.5)
+        const a = outside ? Math.min(1, r - d + 0.5) * power : f * f * power
         if (a <= 0) continue
         const x = bx + dx
         const y = by + dy
@@ -374,7 +419,7 @@ export class Sculpt {
   /** Розмита висота листя — з неї м'яка тінь від верхніх листків */
   private heights(x0: number, y0: number, x1: number, y1: number) {
     const { w, parts } = this
-    const cell = Math.max(2, Math.round(this.k * 1.15))
+    const cell = Math.max(2, Math.round(this.k * TUNE.cell))
     const cw = Math.ceil((x1 - x0) / cell) + 1
     const ch = Math.ceil((y1 - y0) / cell) + 1
     const a = new Float32Array(cw * ch).fill(-1e6)
@@ -477,7 +522,7 @@ export class Sculpt {
     const { w, ss, parts } = this
     const { a: HM, cw, ch, cell } = high
     // Тінь падає вниз праворуч: дивимось, хто вищий угорі ліворуч
-    const off = this.k * 1.5
+    const off = this.k * TUNE.off
     const C = [0, 0, 0]
     const look = (i: number, x: number, y: number) => {
       const id = ID[i]
@@ -502,14 +547,16 @@ export class Sculpt {
       const ty = fy - iy
       const o = iy * cw + ix
       const hb = (HM[o] * (1 - tx) + HM[o + 1] * tx) * (1 - ty) + (HM[o + cw] * (1 - tx) + HM[o + cw + 1] * tx) * ty
-      let ao = (hb - (Z[i] - part.shift) - 0.15) / (0.8 + part.len * 0.06)
+      let ao = (hb - (Z[i] - part.shift) - 0.1) / (TUNE.aoDiv + part.len * TUNE.aoLen)
       ao = ao < 0 ? 0 : ao > 1 ? 1 : ao
       ao = ao * (2 - ao)
       // ---- Світло
-      let k = (LA[i] + 0.16) / 1.14
+      let k = (LA[i] + TUNE.kOff) / TUNE.kDiv
       k = k < 0 ? 0 : k > 1 ? 1 : k
       k = k * k * (3 - 2 * k)
       const nh = GLOSS[(NH[i] * 256) | 0]
+      const nv = 1 - NV[i]
+      const fr = nv * nv * nv
       const sheen = SHEEN[(NH[i] * 256) | 0]
       const at = ((u * (STEPS - 1)) | 0) * 3
       let v = 0
@@ -524,7 +571,7 @@ export class Sculpt {
         if (end < e) e = end
         if (!part.flat) k *= 0.38 + 0.62 * (u > 0.55 ? 1 : u * 1.82)
       }
-      k *= 1 - ao * 0.9
+      k *= 1 - ao * TUNE.ao
       const { tones } = skin
       let r: number
       let gg: number
@@ -566,6 +613,8 @@ export class Sculpt {
         b += (A[at + 2] + (D[at + 2] - A[at + 2]) * t - b) * m
       }
       const lum = 0.5 + k * 0.62
+      /** Наскільки тут голий червоний кінчик — без нальоту */
+      let bare = 0
       if (skin.ball) {
         if (skin.slit) {
           const d = Math.abs(ph - 0.42 - U[i] * 0.1)
@@ -597,21 +646,32 @@ export class Sculpt {
           b += (skin.blush[2] * lum - b) * m
         }
         if (skin.edgeWidth) {
-          const W = skin.edgeWidth * part.len
-          let m = 1.55 - e / W
-          const halo = 1 - e / (W * 3.6)
-          m = (m < 0 ? 0 : m > 1 ? 1 : m) * skin.edgeStrength
-          if (halo > 0) m = Math.max(m, halo * halo * skin.edgeStrength * 0.5)
+          // Кольоровий край м'яко тане всередину й густішає до кінчика
+          const W = skin.edgeWidth * part.len * (0.45 + 0.75 * u) * (skin.tipHeavy ? 0.6 : 1)
+          const q = e / W
+          let along = 0.35 + 0.65 * u * u
+          if (skin.tipHeavy) {
+            // Лише верхня частина краю, густішає до самого кінчика
+            const t = (u - 0.68) / 0.3
+            along = t <= 0 ? 0 : t >= 1 ? 1 : t * t
+          }
+          const m = (q < 0.7 ? 1 : 1 / (1 + (q - 0.7) * (q - 0.7) * 1.3)) * skin.edgeStrength * along
           r += (skin.edge[0] * lum - r) * m
           gg += (skin.edge[1] * lum - gg) * m
           b += (skin.edge[2] * lum - b) * m
         }
         if (skin.tip) {
-          let m = (u - 1 + skin.tip) / skin.tip
-          m = m < 0 ? 0 : m > 1 ? 1 : m
-          r += (skin.tipColor[0] * lum - r) * m
-          gg += (skin.tipColor[1] * lum - gg) * m
-          b += (skin.tipColor[2] * lum - b) * m
+          const z = skin.tip * (skin.tipHeavy ? 1.3 : 1.6)
+          let m = (u - 1 + z) / z
+          m = m < 0 ? 0 : m > 1 ? 1 : m * m * (3 - 2 * m)
+          // Кінчик-колючка — суцільного кольору
+          if (skin.tipHeavy && u > 0.95) m = 1
+          // Колючка яскрава й не припорошена
+          const l = skin.tipHeavy ? (lum < 0.85 ? 0.85 : lum) : lum
+          if (skin.tipHeavy) bare = m
+          r += (skin.tipColor[0] * l - r) * m
+          gg += (skin.tipColor[1] * l - gg) * m
+          b += (skin.tipColor[2] * l - b) * m
         }
         if (skin.mouth && u > 0.93) {
           const m = u > 0.985 ? 0.4 : 0.85
@@ -652,24 +712,60 @@ export class Sculpt {
           b += (tones.light[at + 2] + 18 - b) * m
         }
       }
+      // ---- Тонкий край і кінчик просвічують теплим світлом
+      if (!skin.ball && skin.glow) {
+        let m = 1 - e / (part.half * 0.42)
+        m = m > 0 ? m * m * skin.glow * (0.55 + (1 - k) * 0.6) : 0
+        if (m > 0) {
+          r += (skin.blush[0] * 0.35 + 255 * 0.65 - r) * m
+          gg += (skin.blush[1] * 0.35 + 236 * 0.65 - gg) * m
+          b += (skin.blush[2] * 0.35 + 190 * 0.65 - b) * m
+        }
+      }
+      // ---- Плями: старе листко буває трохи плямистим — притертості, сліди сонця
+      if (part.blotch && !skin.ball) {
+        const n = noise(u * 4.3 + seed * 2.1 + noise(v * 2.2 + seed) * 1.5) * noise(v * 3.1 + seed * 0.7 + u * 1.3)
+        let m = (n - 0.3) * 4
+        m = (m < 0 ? 0 : m > 1 ? 1 : m) * part.blotch * 0.26
+        r += (skin.blush[0] * 0.5 + r * 0.32 - r) * m
+        gg += (skin.blush[1] * 0.5 + gg * 0.32 - gg) * m
+        b += (skin.blush[2] * 0.5 + b * 0.32 - b) * m
+      }
       // ---- Наліт: білястий, густіший на світлі, рідший біля основи
       if (skin.farina) {
         const cloud = skin.ball ? 0.5 : noise(u * 2.6 + seed) * 0.5 + noise(v * 1.7 + u + seed * 2) * 0.5
-        const m = skin.farina * (0.02 + 0.36 * k + 0.26 * sheen) * (0.72 + cloud * 0.56)
+        // Пилок розсіює світло: на ребрах, що дивляться вбік, вуаль густіша
+        const m = skin.farina * (0.02 + 0.36 * k + 0.26 * sheen + fr * 0.3) * (0.72 + cloud * 0.56) * (1 - bare * 0.85)
         r += (skin.wax[0] - r) * m
         gg += (skin.wax[1] - gg) * m
         b += (skin.wax[2] - b) * m
       }
       if (skin.gloss) {
-        const m = (nh * 0.85 + sheen * 0.13) * skin.gloss * (1 - ao * 0.8)
+        const m = (nh * 0.75 + sheen * 0.09 + fr * 0.16) * skin.gloss * (1 - ao * 0.85)
         r += (255 - r) * m
         gg += (252 - gg) * m
         b += (244 - b) * m
       }
-      const dim = 1 - ao * 0.32
-      C[0] = r * dim
-      C[1] = gg * dim
-      C[2] = b * dim * (1 + ao * 0.05)
+      // Холодний відсвіт неба на верхньому боці; на глянцевих — сильніший і більше на ребрах
+      const sky = NS[i]
+      if (sky > 0.3) {
+        const m = (sky - 0.3) * (sky - 0.3) * (0.16 + skin.gloss * 0.3) * (0.4 + fr * 2) * (1 - ao)
+        r += (214 - r) * m
+        gg += (230 - gg) * m
+        b += (248 - b) * m
+      }
+      if (part.tint) {
+        r *= part.tint[0]
+        gg *= part.tint[1]
+        b *= part.tint[2]
+      }
+      const dim = 1 - ao * 0.22
+      // Дрібне зерно шкірки — щоб листок не був пластиковим
+      const px = ((((x * 73856093) ^ (y * 19349663)) >>> 0) % 255) / 255 - 0.5
+      const grain = px * 6 + (noise(u * 23 + seed * 1.3 + v * 3) - 0.5) * 7
+      C[0] = r * dim + grain
+      C[1] = gg * dim + grain
+      C[2] = b * dim * (1 + ao * 0.05) + grain * 0.8
     }
     const n2 = ss * ss
     for (let oy = 0; oy < oh; oy++)
@@ -707,19 +803,24 @@ export class Sculpt {
             const id = ID[i]
             if (!id) {
               if (!inked) continue
-              const { ink } = parts[U[i] - 1].skin
-              r += ink[0] * inked
-              gg += ink[1] * inked
-              b += ink[2] * inked
-              a += inked
+              // Просвіт між листками — глибока тінь листка, а не чорна лінія
+              const { ink, tones } = parts[U[i] - 1].skin
+              const q = STEPS * 1.5 - 1.5
+              const o = inked * 0.5
+              r += (ink[0] + tones.dark[q]) * 0.5 * o
+              gg += (ink[1] + tones.dark[q + 1]) * 0.5 * o
+              b += (ink[2] + tones.dark[q + 2]) * 0.5 * o
+              a += o
               continue
             }
             look(i, x + dx, y + dy)
             if (inked && id !== HAIR) {
+              // Тінь від сусіднього листка: темніший тон того ж кольору
               const { ink } = parts[id - 1].skin
-              C[0] += (ink[0] - C[0]) * inked
-              C[1] += (ink[1] - C[1]) * inked
-              C[2] += (ink[2] - C[2]) * inked
+              const m = inked * 0.8
+              C[0] += (C[0] * 0.32 + ink[0] * 0.22 - C[0]) * m
+              C[1] += (C[1] * 0.32 + ink[1] * 0.22 - C[1]) * m
+              C[2] += (C[2] * 0.36 + ink[2] * 0.22 - C[2]) * m
             }
             r += C[0]
             gg += C[1]

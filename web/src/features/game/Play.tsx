@@ -1,8 +1,10 @@
-import { ListChecks, Store, Warehouse, X } from 'lucide-react'
+import { ListChecks, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Action } from './art/people'
 import type { Spot } from './art/scene'
 import { BreedingTab, SeedlingPicker } from './BreedingTab'
+import { drawWater } from './engine/actions'
+import { canHarvestBed } from './engine/garden'
 import { behead, canTrim, cleanKnife, discard, harvest, inspect, move, repot, takePollen, thirsty, treat, trim, water, waterAll, type Cure } from './engine/actions'
 import { owned, placeWants, priceOf, problems, tasks, type BuyId, type Fix, type Task } from './engine/advice'
 import { quarantine } from './engine/quarantine'
@@ -11,7 +13,7 @@ import { FACTS } from './facts'
 import { DAY_MS, useGame } from './gameStore'
 import { GoalsWindow } from './GoalsWindow'
 import { GrowWindow } from './GrowWindow'
-import { GuideTab } from './GuideTab'
+import { GuideTab, type GuideTabId } from './GuideTab'
 import { Clock, SideButtons, TopBar } from './Hud'
 import { MARKET, MarketWindow, sectionOf, type MarketSection } from './MarketTab'
 import { artOf, ItemArt } from './Picture'
@@ -20,11 +22,17 @@ import { TaskLine } from './Problems'
 import { Portrait } from './Portrait'
 import { RatingWindow } from './RatingWindow'
 import { LabelWindow, LevelUp, WalletWindow } from './SmallWindows'
+import { MAP_POINTS, MiniMap } from './MiniMap'
+import { levelOf } from './engine/sim'
+import { StoryWindow } from './StoryWindow'
+import { BedWindow } from './BedWindow'
+import { PlantsWindow } from './PlantsWindow'
+import { DecorWindow } from './DecorWindow'
 import { buyName, fixName, say, T } from './texts'
 import { plantPainter, plantSpot, sceneKey, sceneOf, thingsOf, type Place } from './world/places'
 import { Stage, type Spark, type Tap } from './world/stage'
 
-type Window = { kind: 'market'; section: MarketSection } | { kind: 'breeding' | 'guide' | 'tasks' | 'goals' | 'rating' | 'wallet' | 'grow' } | { kind: 'label'; shelf: number } | { kind: 'tray'; id: string }
+type Window = { kind: 'market'; section: MarketSection } | { kind: 'guide'; tab?: GuideTabId } | { kind: 'breeding' | 'tasks' | 'story' | 'decor' | 'plants' | 'goals' | 'rating' | 'wallet' | 'grow' } | { kind: 'label'; shelf: number } | { kind: 'bed'; bed: number } | { kind: 'tray'; id: string }
 /** По що пішли в крамницю і що зробити потім */
 interface Errand {
   plantId: string | null
@@ -41,7 +49,7 @@ const watchTheme = (changed: () => void) => {
 }
 const isNight = () => document.documentElement.dataset.theme === 'dark'
 
-const EXIT: Record<Place, string> = { greenhouse: 'exit', shop: 'exit', yard: '' }
+const EXIT: Record<Place, string> = { greenhouse: 'exit', shop: 'exit', library: 'exit', lab: 'exit', expo: 'exit', yard: '' }
 const SPARK: Partial<Record<Action, Spark>> = { water: 'drop', cut: 'leaf', feed: 'leaf', spray: 'drop', repot: 'leaf' }
 /** Скільки секунд триває робота: один повний рух — 0,8 с */
 const LASTS: Partial<Record<Action, number>> = { water: 1.6, repot: 2.4, feed: 1.6, spray: 1.6, look: 1.6, care: 1.6, cut: 0.8 }
@@ -104,6 +112,21 @@ export function Play({ game }: { game: GameState }) {
     [place, game, carried, bringing, selected],
   )
   useEffect(() => stage.current?.setThings(things ?? { props: [], spots: [], marks: [], targets: [] }), [things])
+  // Рослина підросла (листок → паросток → молода → доросла) — хвиля світла й зірочки
+  const stages = useRef(new Map<string, string>())
+  useEffect(() => {
+    const s = stage.current
+    const order = ['leaf', 'seedling', 'cutting', 'young', 'adult']
+    for (const p of game.plants) {
+      const was = stages.current.get(p.id)
+      if (s && place === 'greenhouse' && was && order.indexOf(p.stage) > order.indexOf(was)) {
+        const { area } = plantSpot(p)
+        s.ring(area[0] + 48, area[1] + 104, '#ffd36b')
+        s.burst('star', area[0] + 48, area[1] + 50, 12)
+      }
+      stages.current.set(p.id, p.stage)
+    }
+  }, [game.plants, place])
   useEffect(() => stage.current?.carry(inHands ? plantPainter(game, inHands, 0.78) : null), [inHands, game])
   useEffect(() => {
     if (stage.current) stage.current.locked = !!open
@@ -168,6 +191,7 @@ export function Play({ game }: { game: GameState }) {
       if (p) {
         const { area } = plantSpot(p)
         s.burst('star', area[0] + 48, area[1] + 50)
+        s.ring(area[0] + 48, area[1] + 104)
       }
       setBringing((list) => list.filter((x) => x !== id))
       if (!alive(t)) break
@@ -186,7 +210,10 @@ export function Play({ game }: { game: GameState }) {
     if (!(await travel(t, to))) return
     const spot = spotId && sceneOf(to, now(), isNight()).spots.find((x) => x.id === spotId)
     if (spot) {
-      if ((await stage.current!.walk(spot.stand, true)) && alive(t)) setOpen(spotId === 'work' ? { kind: 'breeding' } : { kind: 'market', section: spotId as MarketSection })
+      if (!(await stage.current!.walk(spot.stand, true)) || !alive(t)) return
+      if (spotId === 'well') act(drawWater)
+      else if (spotId.startsWith('bed:')) setOpen({ kind: 'bed', bed: Number(spotId.slice(4)) })
+      else setOpen(spotId === 'work' ? { kind: 'breeding' } : { kind: 'market', section: spotId as MarketSection })
     } else if (to === 'greenhouse') await unpack(t)
   }
 
@@ -208,7 +235,10 @@ export function Play({ game }: { game: GameState }) {
     const result = act(run, quiet)
     if (!result) return null
     gained(before, result.state).forEach((text) => s.float(text, x, area[1] + 20))
-    if (result.ok && result.tone !== 'bad') s.burst(result.tone === 'wow' ? 'heart' : 'star', x, area[1] + 40, result.tone === 'wow' ? 16 : 6)
+    if (result.ok && result.tone !== 'bad') {
+      s.burst(result.tone === 'wow' ? 'heart' : 'star', x, area[1] + 40, result.tone === 'wow' ? 16 : 6)
+      s.ring(x, area[1] + 104, result.tone === 'wow' ? '#ffc24a' : kind === 'drop' ? '#7cc4ff' : '#9ee07f')
+    }
     return result
   }
   /** Підійти й зробити */
@@ -368,6 +398,8 @@ export function Play({ game }: { game: GameState }) {
     if (task.kind === 'harvest') return void approach(task.plant.id).then((ok) => ok && workOn(task.plant.id, (s) => harvest(s, task.plant.id), 'cut'))
     if (task.kind === 'discard') return void approach(task.plant.id).then((ok) => ok && workOn(task.plant.id, (s) => discard(s, task.plant.id)))
     if (task.kind === 'grow') return setSpeed(4)
+    if (task.kind === 'well') return void goTo('yard', 'well')
+    if (task.kind === 'garden') return void goTo('yard', `bed:${(now().garden ?? []).find((g) => canHarvestBed(now(), g))?.bed ?? 0}`)
     if (task.kind === 'sow' || task.kind === 'cross') return void goTo('greenhouse', 'work')
     void goTo('shop', task.kind === 'sell' ? 'counter' : 'plants')
   }
@@ -386,21 +418,33 @@ export function Play({ game }: { game: GameState }) {
     if (target) setSelected(target.id)
     const t = begin()
     const s = stage.current!
-    if (here === 'yard' && (spot.id === 'greenhouse' || spot.id === 'shop')) {
+    const gate = MAP_POINTS.find((x) => x.id === spot.id)
+    if (here === 'yard' && gate && levelOf(now().xp) < gate.level) return void act((s) => ({ state: s, tone: 'info', text: `placeLocked:${gate.level}`, ok: false }))
+    if (here === 'yard' && (spot.id === 'greenhouse' || spot.id === 'shop' || spot.id === 'library' || spot.id === 'lab' || spot.id === 'expo')) {
       if ((await travel(t, spot.id)) && spot.id === 'greenhouse') await unpack(t)
       return
     }
     if (spot.id === 'exit') return void (await travel(t, 'yard'))
     if (!target) setSelected(null)
     if (!(await s.walk(spot.stand, true)) || !alive(t) || target) return
-    if (spot.id === 'work') setOpen({ kind: 'breeding' })
+    if (spot.id === 'work' || spot.id === 'cross' || spot.id === 'seeds') setOpen({ kind: 'breeding' })
+    else if (spot.id === 'notes') setOpen({ kind: 'guide', tab: 'album' })
+    else if (spot.id === 'microscope') setOpen({ kind: 'guide', tab: 'problems' })
+    else if (spot.id === 'judge') setOpen({ kind: 'rating' })
+    else if (spot.id === 'ribbons') setOpen({ kind: 'goals' })
+    else if (spot.id.startsWith('stand:')) setOpen({ kind: 'plants' })
     else if (spot.id === 'grow' || spot.id.startsWith('place:')) setOpen({ kind: 'grow' })
-    else if (spot.id === 'guide') setOpen({ kind: 'guide' })
+    else if (spot.id === 'guide') setOpen({ kind: 'guide', tab: 'problems' })
+    else if (spot.id === 'echeverias') setOpen({ kind: 'guide', tab: 'echeverias' })
+    else if (spot.id === 'album') setOpen({ kind: 'guide', tab: 'album' })
+    else if (spot.id === 'board') setOpen({ kind: 'goals' })
+    else if (spot.id === 'story' || spot.id === 'mailbox') setOpen({ kind: 'story' })
     else if (spot.id === 'bench') tell('info', FACTS[Math.floor(Math.random() * FACTS.length)].text)
     else if (spot.id === 'well') {
       s.burst('drop', spot.area[0] + spot.area[2] / 2, spot.area[1] + spot.area[3] / 2)
-      tell('info', T.well)
-    } else if (spot.id in MARKET) setOpen({ kind: 'market', section: spot.id as MarketSection })
+      act(drawWater)
+    } else if (spot.id.startsWith('bed:')) setOpen({ kind: 'bed', bed: Number(spot.id.slice(4)) })
+    else if (spot.id in MARKET) setOpen({ kind: 'market', section: spot.id as MarketSection })
   }
   const onTap = (tap: Tap) => {
     if (fade || open) return
@@ -431,6 +475,7 @@ export function Play({ game }: { game: GameState }) {
   const toastAction = (text: string) => {
     const item = text === 'noSpace' || text === 'noRoom' ? placeWants(game)[0] : text.startsWith('need:') ? (text.slice(5) as BuyId) : null
     if (item && !errand) return { label: `${T.problems.buy}: ${buyName(item)}`, run: () => void shopFor({ plantId: selected, items: item === 'grow' ? ['grow', 'shelf'] : [item] }) }
+    if (text === 'noWater' || text.startsWith('waterAllShort')) return { label: T.map.go.well, run: () => void goTo('yard', 'well') }
     if (text === 'noCoins') return { label: T.problems.sellOne, run: () => setOpen({ kind: 'market', section: 'counter' }) }
     return undefined
   }
@@ -460,7 +505,10 @@ export function Play({ game }: { game: GameState }) {
       <TopBar game={game} onWallet={() => show({ kind: 'wallet' })} />
       <div className="pointer-events-none absolute inset-x-0 top-14 flex items-start justify-between gap-2 p-2 sm:p-3">
         <Clock game={game} speed={speed} onChange={setSpeed} />
-        <SideButtons game={game} onOpen={(kind) => show({ kind })} />
+        <div className="relative flex flex-col items-end gap-1.5">
+          <SideButtons game={game} onOpen={(kind) => (kind === 'decor' ? setOpen({ kind: 'market', section: 'decor' }) : show({ kind }))} />
+          <MiniMap place={place} level={levelOf(game.xp)} onGo={(to) => (levelOf(game.xp) >= (MAP_POINTS.find((x) => x.to === to)?.level ?? 1) ? void goTo(to) : undefined)} />
+        </div>
       </div>
 
       {!plant && !open && (
@@ -486,16 +534,6 @@ export function Play({ game }: { game: GameState }) {
           {todo.length > 1 && (
             <Pill onClick={() => show({ kind: 'tasks' })} icon={<ListChecks size={18} strokeWidth={2.25} aria-hidden />}>
               {T.problems.all}: {todo.length}
-            </Pill>
-          )}
-          {place !== 'shop' && (
-            <Pill onClick={() => void goTo('shop')} icon={<Store size={18} strokeWidth={2.25} aria-hidden />}>
-              {T.toShop}
-            </Pill>
-          )}
-          {place !== 'greenhouse' && (
-            <Pill onClick={() => void goTo('greenhouse')} icon={<Warehouse size={18} strokeWidth={2.25} aria-hidden />}>
-              {T.toGreenhouse}
             </Pill>
           )}
         </div>
@@ -527,22 +565,17 @@ export function Play({ game }: { game: GameState }) {
           {open.kind === 'market' && (
             <>
               {errand && <ErrandCard game={game} errand={errand} onSell={() => setOpen({ kind: 'market', section: 'counter' })} onBack={() => void finishErrand()} />}
-              {!errand && (
-                <nav aria-label={T.toShop} className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">
-                  {(Object.keys(MARKET) as MarketSection[]).map((id) => (
-                    <button key={id} type="button" aria-current={id === open.section} onClick={() => setOpen({ kind: 'market', section: id })} className={`min-h-11 shrink-0 rounded-xl px-3 text-sm font-bold ${id === open.section ? 'bg-brand-600 text-sand-50' : 'bg-sand-200 hover:bg-sand-300'}`}>
-                      {T.market.short[id]}
-                    </button>
-                  ))}
-                </nav>
-              )}
-              <MarketWindow key={open.section} section={open.section} game={game} act={buy} carried={carried} focus={errand?.items.filter((x) => !owned(game, x)) ?? []} onHeal={(id) => { setCarried(null); void approach(id) }} />
+              <MarketWindow key={open.section} section={open.section} game={game} act={buy} carried={carried} focus={errand?.items.filter((x) => !owned(game, x)) ?? []} onHeal={(id) => { setCarried(null); void approach(id) }} onSection={(section) => setOpen({ kind: 'market', section })} />
             </>
           )}
           {open.kind === 'breeding' && <BreedingTab game={game} act={act} onChoose={(id) => setOpen({ kind: 'tray', id })} onBuyBrush={() => void shopFor({ plantId: null, items: ['brush'] })} />}
-          {open.kind === 'guide' && <GuideTab game={game} />}
+          {open.kind === 'guide' && <GuideTab game={game} start={open.tab} />}
           {open.kind === 'grow' && <GrowWindow game={game} act={act} onDone={closeWindow} />}
           {open.kind === 'goals' && <GoalsWindow game={game} act={act} />}
+          {open.kind === 'story' && <StoryWindow game={game} act={act} />}
+          {open.kind === 'bed' && <BedWindow game={game} bed={open.bed} act={act} />}
+          {open.kind === 'plants' && <PlantsWindow game={game} onGo={(id) => { setOpen(null); void approach(id) }} />}
+          {open.kind === 'decor' && <DecorWindow game={game} act={act} />}
           {open.kind === 'rating' && <RatingWindow game={game} />}
           {open.kind === 'wallet' && <WalletWindow game={game} act={act} />}
           {open.kind === 'label' && <LabelWindow game={game} shelf={open.shelf} act={act} onDone={closeWindow} />}

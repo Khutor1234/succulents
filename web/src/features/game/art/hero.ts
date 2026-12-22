@@ -19,7 +19,7 @@ export interface Pose {
   /** Фаза кроку чи дії 0…1, по колу */
   phase: number
   /** Що несе в обох руках: (0,0) — низ речі посередині, між долонями */
-  holding?: (c: Ctx) => void
+  holding?: (c: Ctx, time?: number) => void
 }
 
 /** Скільки одиниць проходить за повний цикл кроків, щоб ступні не ковзали */
@@ -394,7 +394,7 @@ function frontOrBack(c: Ctx, pose: Pose, b: Body) {
     if (carry && holding) {
       c.save()
       c.translate(HOLD.up[0], HOLD.up[1])
-      holding(c)
+      holding(c, time)
       c.restore()
     }
     if (isWork(action)) {
@@ -444,7 +444,7 @@ function frontOrBack(c: Ctx, pose: Pose, b: Body) {
     if (holding) {
       c.save()
       c.translate(HOLD.down[0], HOLD.down[1])
-      holding(c)
+      holding(c, time)
       c.restore()
     }
     reach(c, SL, [-11.5, -40.5], 1, 'grip', -1)
@@ -516,7 +516,7 @@ function sideways(c: Ctx, pose: Pose, b: Body) {
     if (holding) {
       c.save()
       c.translate(HOLD.right[0], HOLD.right[1])
-      holding(c)
+      holding(c, pose.time)
       c.restore()
     }
     reach(c, near, [15, -43], -1, 'grip')

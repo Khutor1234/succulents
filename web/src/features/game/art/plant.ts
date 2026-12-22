@@ -1,9 +1,10 @@
 import type { PlantLook } from '../look'
 import { HEALTHY, type PlantCondition, type PotKind } from '../plantArtTypes'
-import { clamp, type Ctx, fill, lerp, oval } from './ink'
+import { clamp, type Ctx, fill, glow, lerp, mix, oval } from './ink'
+import { deep } from './plantColor'
 import { pests, stalk } from './plantExtras'
 import { branch, bush, column, crest, CX, fallen, leafCutting, mat, rosette, seedlings, SOIL, trailing } from './plantGrowth'
-import { Plant } from './plantLeaf'
+import { hashText, Plant } from './plantLeaf'
 import { paintPot, paintTray, TRAY } from './pot'
 
 /*
@@ -24,11 +25,6 @@ export interface PlantPaintOptions {
 /** Розмір рослини за віком: щойно й найбільша */
 const SCALE: Record<PlantCondition['stage'], [number, number]> = { leaf: [1, 1], seedling: [0, 1], cutting: [0.5, 0.64], young: [0.46, 0.74], adult: [0.82, 1] }
 
-function hash(text: string) {
-  let h = 2166136261
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
-  return h >>> 0
-}
 
 function sheet(w: number, h: number) {
   const el = document.createElement('canvas')
@@ -49,6 +45,9 @@ function layer(i: number, w: number, h: number, px: number) {
 /** Уся рослина за віком і видом росту; row — де ґрунт у лотку сіянців */
 function plantAt(p: Plant, k: number, size: number, row: number) {
   const { look, s } = p
+  // Дитяча — рідше й свіжіше листя; доросла з віком пишніша
+  p.juvenile = s.stage === 'seedling' || s.stage === 'leaf' ? 1 : s.stage === 'cutting' ? 0.7 : s.stage === 'young' ? 1 - size * 0.55 : 0
+  p.full = s.stage === 'adult' ? 0.86 + size * 0.2 : 1
   if (!p.dry && (s.stage === 'adult' || s.stage === 'young') && !s.dead && (s.bloom || s.pods)) {
     const low = look.growth === 'mat' || look.growth === 'trailing'
     stalk(p, CX + 5, SOIL - (low ? 18 : look.growth === 'rosette' ? 20 : 40) * k, low ? 28 : 5)
@@ -62,7 +61,7 @@ function plantAt(p: Plant, k: number, size: number, row: number) {
   else if (look.growth === 'column') column(p, k)
   else if (look.growth === 'mat') mat(p, k)
   else if (look.growth === 'trailing') trailing(p, k)
-  else rosette(p, k, { pups: look.clumping && s.stage === 'adult' })
+  else rosette(p, k, { pups: look.clumping && s.stage === 'adult' && size > 0.45 })
   if (!row && (s.soggy > 0.3 || s.dead)) fallen(p)
   p.flush()
 }
@@ -71,7 +70,7 @@ function plantAt(p: Plant, k: number, size: number, row: number) {
 function compose(g: Ctx, w: number, h: number, px: number, look: PlantLook, o: PlantPaintOptions) {
   const s: PlantCondition = { ...HEALTHY, ...o.condition }
   const pot = o.pot ?? 'plastic'
-  const seed = o.seed ?? hash(JSON.stringify(look))
+  const seed = o.seed ?? hashText(JSON.stringify(look))
   const tray = s.stage === 'seedling'
   const size = clamp(s.size)
   const [a, b] = SCALE[s.stage]
@@ -99,17 +98,19 @@ function compose(g: Ctx, w: number, h: number, px: number, look: PlantLook, o: P
     }
   }
   const { top, p } = grow()
-  // Товстий контур лише зовні: під рослину підкладається її ж силует, розсунутий на всі боки
+  // Ледь помітний обрис лише зовні (як на фото — без контуру, лише щоб рослина не зливалась із тлом)
   const rim = layer(1, w, h, 1)
-  const thick = clamp(0.8, 0.95 / px, 1.5) * px * (tray ? 0.7 : 1)
+  const thick = clamp(0.3, 0.5 / px, 0.6) * px * (tray ? 0.7 : 1)
   const turns = thick > 3 ? 20 : 12
-  for (let i = 0; i < turns; i++) rim.g.drawImage(top.el, Math.cos((i / turns) * 6.283) * thick, Math.sin((i / turns) * 6.283) * thick)
+  for (let i = 0; i < turns; i++) rim.g.drawImage(top.el, (Math.cos((i / turns) * 6.283) * 0.8 + 0.3) * thick, (Math.sin((i / turns) * 6.283) * 0.8 + 0.42) * thick)
   rim.g.globalCompositeOperation = 'source-in'
-  rim.g.fillStyle = p.ink(p.body)
+  // Не чорний: просвіти між листками мають бути тінню, а не дірою
+  rim.g.fillStyle = mix(p.ink(p.body), deep(p.body, 0.62), 0.6)
   rim.g.fillRect(0, 0, w, h)
   top.g.save()
   top.g.setTransform(1, 0, 0, 1, 0, 0)
   top.g.globalCompositeOperation = 'destination-over'
+  top.g.globalAlpha = 0.42
   top.g.drawImage(rim.el, 0, 0)
   top.g.restore()
 
@@ -119,6 +120,8 @@ function compose(g: Ctx, w: number, h: number, px: number, look: PlantLook, o: P
   if (pot !== 'none') {
     if (tray) paintTray(g, wet, px, seed)
     else paintPot(g, pot, wet, px, seed)
+    // Мʼяка тінь під розеткою на ґрунті
+    if (!tray && s.stage !== 'leaf') fill(g, oval(CX, SOIL + 0.5, 21 * k + 4, 4.6), glow(g, CX, SOIL + 0.5, 21 * k + 4, 'rgba(30,16,14,.5)', 'rgba(30,16,14,.25)', 'rgba(30,16,14,0)'))
     if (s.rot > 0.05 && !tray) fill(g, oval(CX, SOIL, 9 + s.rot * 12, 2.6 + s.rot * 2.6), 'rgba(28,14,12,.8)')
   }
   g.restore()

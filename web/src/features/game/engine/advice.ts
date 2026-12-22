@@ -1,7 +1,9 @@
-import { blooming, broodReady, canPollen, canSell, canTrim, ill, DEVICE_SHOP, fits, freeSlot, LAMP_PRICE, MAX_SHELVES, nextSize, podsReady, roomOf, shelfPrice, SOIL_RECIPE, SUPPLY_SHOP, thirsty, type Cure } from './actions'
+import { blooming, broodReady, canPollen, canSell, canTrim, ill, DEVICE_SHOP, fits, freeSlot, LAMP_PRICE, MAX_SHELVES, nextSize, podsReady, roomOf, shelfCount, shelfPrice, SOIL_RECIPE, SUPPLY_SHOP, thirsty, type Cure } from './actions'
 import { LIGHT_LOW, PEST_INFO } from './biology'
 import { canCross } from './genetics'
+import { canHarvestBed } from './garden'
 import { levelOf, lightAt } from './sim'
+import { litresFor, waterLeft } from './water'
 import type { DeviceId, GameState, PestId, Plant, SupplyId } from './types'
 
 /**
@@ -41,14 +43,14 @@ export function priceOf(s: GameState, id: BuyId): number {
   return lamp < 2 ? LAMP_PRICE[lamp + 1] : 0
 }
 /** Бракує місця: полиця, а якщо й для неї нема де — спершу більша теплиця */
-export const placeWants = (s: GameState): BuyId[] => (owned(s, 'shelf') || s.shelves.length < roomOf(s) ? ['shelf'] : ['grow', 'shelf'])
+export const placeWants = (s: GameState): BuyId[] => (owned(s, 'shelf') || shelfCount(s) < roomOf(s) ? ['shelf'] : ['grow', 'shelf'])
 const levelFor = (s: GameState, id: BuyId) => (id === 'grow' ? (nextSize(s)?.level ?? 1) : isSupply(id) ? SUPPLY_SHOP[id].level : isDevice(id) ? DEVICE_SHOP[id].level : 1)
 /** Чи цього вже не бракує (лампа — чи стало світла) */
 export function owned(s: GameState, id: BuyId): boolean {
   if (isSupply(id)) return (s.supplies[id] ?? 0) > 0
   if (isDevice(id)) return s.devices.includes(id)
-  if (id === 'grow') return s.shelves.length < roomOf(s) || !nextSize(s)
-  if (id === 'shelf') return !!freeSlot(s) || s.shelves.length >= MAX_SHELVES
+  if (id === 'grow') return shelfCount(s) < roomOf(s) || !nextSize(s)
+  if (id === 'shelf') return !!freeSlot(s) || shelfCount(s) >= MAX_SHELVES
   return (s.shelves[lampShelf(id)!]?.lamp ?? 2) > 0
 }
 
@@ -98,7 +100,7 @@ export type Task =
   | { kind: 'problem'; plant: Plant; problem: Problem }
   | { kind: 'seedlings' | 'harvest' | 'order' | 'discard' | 'pollen'; plant: Plant }
   | { kind: 'water' | 'trim'; count: number }
-  | { kind: 'sow' | 'cross' | 'sell' | 'buy' | 'grow' }
+  | { kind: 'sow' | 'cross' | 'sell' | 'buy' | 'grow' | 'well' | 'garden' }
 
 export function tasks(s: GameState): Task[] {
   const list: Task[] = []
@@ -108,7 +110,8 @@ export function tasks(s: GameState): Task[] {
   const urgent = (x: (typeof sick)[number]) => x.problem.id !== 'stretch' && x.problem.id !== 'burn'
   list.push(...sick.filter(urgent))
   const dry = s.plants.filter((p) => thirsty(s, p)).length
-  if (dry) list.push({ kind: 'water', count: dry })
+  // Води в бочці не вистачить навіть на одну — спершу до криниці
+  if (dry) list.push(waterLeft(s) < Math.min(...s.plants.filter((p) => thirsty(s, p)).map(litresFor)) ? { kind: 'well' } : { kind: 'water', count: dry })
   each('seedlings', broodReady)
   each('harvest', (p) => podsReady(s, p))
   for (const o of s.orders) {
@@ -121,6 +124,7 @@ export function tasks(s: GameState): Task[] {
   const flowers = s.plants.filter((p) => blooming(s, p))
   if (s.devices.includes('brush') && flowers.some((a) => flowers.some((b) => a !== b && canCross(a.breed, b.breed)))) list.push({ kind: 'cross' })
   if (s.devices.includes('brush')) each('pollen', (p) => canPollen(s, p))
+  if ((s.garden ?? []).some((g) => canHarvestBed(s, g))) list.push({ kind: 'garden' })
   const dusty = s.plants.filter((p) => canTrim(s, p)).length
   if (dusty) list.push({ kind: 'trim', count: dusty })
   if (list.length) return list

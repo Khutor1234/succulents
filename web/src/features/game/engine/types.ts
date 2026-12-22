@@ -41,7 +41,14 @@ export interface Breed {
   parents?: [string, string]
   /** Увесь листок без хлорофілу — сама не виживе */
   albino?: boolean
+  /** Мутація, що з'явилась у теплиці (mutation.ts) */
+  sport?: Sport
+  /** З якої рослини магазину походить мутант (щоб ціна йшла від неї) */
+  from?: string
 }
+
+/** Несподівані форми: варієгатна, гребінчаста, монстрозна */
+export type Sport = 'variegata' | 'cristata' | 'monstrose'
 
 export interface Plant {
   id: string
@@ -68,11 +75,13 @@ export interface Plant {
   /** Скільки ще днів діє добриво; overfed — солі від зайвого */
   fed: number
   overfed: number
-  pest: { id: PestId; level: number; seen: boolean } | null
+  pest: PestState | null
   /** Коли відцвіте */
   bloomUntil: number
   /** На якому цвітінні вже збирали пилок */
   pollenOf?: number
+  /** Коли востаннє зібрали пилок (свіжий тиждень — biology.ts POLLEN_KEEP) */
+  pollenDay?: number
   /** Коли востаннє прибирали сухе листя */
   trimDay?: number
   /** Коли востаннє цвіла (щоб не цвіла без перерви) */
@@ -91,9 +100,27 @@ export interface Plant {
   dead?: boolean
 }
 
+/**
+ * Шкідник чи хвороба на рослині. level 0…1; next — до цього дня діє попередня обробка (виживають лише яйця,
+ * тож шкідників не більшає), повторити той самий засіб раніше — марно (biology.ts TREAT_EVERY).
+ */
+export interface PestState {
+  id: PestId
+  level: number
+  seen: boolean
+  /** Рівень, коли помітили (для смужки «скільки лишилось») */
+  first?: number
+  /** Коли й чим обробляли востаннє */
+  treated?: number
+  last?: string
+  next?: number
+}
+
 export interface Shelf {
   /** 0 — без лампи, 1 — проста, 2 — потужна */
   lamp: 0 | 1 | 2
+  /** Лікарня: закрита шафа для хворих — шкідники з неї й на неї не переходять (не займає місця полиці в теплиці) */
+  kind?: 'hospital'
   /** Підпис гравця на табличці */
   label?: string
 }
@@ -106,7 +133,7 @@ export interface SeedLot {
 
 /** Чого хоче покупець */
 export interface Wish {
-  kind: 'genus' | 'leaf' | 'colour' | 'edge' | 'farina' | 'ruffle' | 'bumps' | 'variegated' | 'fuzz' | 'own' | 'stress'
+  kind: 'genus' | 'leaf' | 'colour' | 'edge' | 'farina' | 'ruffle' | 'bumps' | 'variegated' | 'fuzz' | 'own' | 'stress' | 'sport'
   value?: string
 }
 export interface Order {
@@ -126,7 +153,9 @@ export interface Lot {
 }
 
 /** Дії, які рахуємо для завдань і досягнень */
-export type Counted = 'water' | 'trim' | 'feed' | 'sold' | 'leaf' | 'repot' | 'grown' | 'planted' | 'orders' | 'cured' | 'pollen' | 'crossed'
+export type Counted = 'water' | 'trim' | 'feed' | 'sold' | 'leaf' | 'repot' | 'grown' | 'planted' | 'orders' | 'cured' | 'pollen' | 'crossed' | 'pup' | 'sown' | 'rooted'
+/** Що ще рахуємо для сюжету й досягнень (завдань на це немає) */
+export type Tally = Counted | 'cut' | 'mutant' | 'named' | 'inspect' | 'swapped' | 'box' | 'decor' | 'drawn' | 'garden' | 'gardenHarvest'
 export interface Reward {
   coins?: number
   compost?: number
@@ -183,7 +212,29 @@ export interface GameState {
   quests: Quest[]
   /** Отримані досягнення */
   goals: string[]
-  done: Partial<Record<Counted, number>>
+  done: Partial<Record<Tally, number>>
+  /** Коли востаннє міняли завдання на інше (раз на день) */
+  questSwapDay?: number
+  /** Сюжет: розділ (з нуля), отримані нагороди, скільки було зроблено на початку розділу */
+  story?: { chapter: number; claimed: string[]; from?: Partial<Record<string, number>> }
+  /** Куплені прикраси (engine/decor.ts) */
+  decor?: string[]
+  /** Вода в бочці, л (немає — старе збереження, fillIn наливає повну) */
+  water?: number
+  /** Рівень бочки 1…4 (BARRELS у water.ts) */
+  barrel?: number
+  /** Погода сьогодні: дощ поповнює бочку й поливає сад; low — нічна температура надворі, °C */
+  weather?: { kind: 'sun' | 'cloud' | 'rain' | 'snow'; litres: number; low: number }
+  /** Коли востаннє писали, що крапельному поливу забракло води */
+  dripDryDay?: number
+  /** Сад на подвір'ї (garden.ts) і скільки в ньому грядок */
+  garden?: GardenPlant[]
+  beds?: number
+  /** Вигляд теплиці (decor.ts LOOKS) і куплені варіанти: 'floor:wood' */
+  look?: { floor?: Floor; frame?: Frame }
+  looks?: string[]
+  /** Попит дня в крамниці: за такі рослини сьогодні платять більше */
+  demand?: { day: number; wants: { wish: Wish; bonus: number }[] }
   /** Рослина тижня на обмін за пилок */
   swap: { shopId: string; pollen: number; sold?: boolean } | null
   /** Ім'я в рейтингу; немає — гравця в ньому не видно */
@@ -191,6 +242,27 @@ export interface GameState {
   stats: { sold: number; died: number; bred: number; leaves: number; orders: number }
   /** Коли збережено (мс) — щоб порахувати, скільки гравця не було */
   savedAt: number
+}
+
+export type Floor = 'brick' | 'terracotta' | 'wood' | 'pebble'
+export type Frame = 'white' | 'green' | 'black' | 'copper'
+
+export interface GardenPlant {
+  bed: number
+  /** id з GARDEN (garden.ts) */
+  id: string
+  planted: number
+  stage: 'young' | 'adult'
+  /** 0…1 до дорослої */
+  grow: number
+  health: number
+  /** Вологість ґрунту 0…1 */
+  soil: number
+  /** Накрита на зиму (агроволокно) */
+  covered?: boolean
+  /** Коли знову можна збирати (дітки, лопатки, насіння) */
+  harvestDay: number
+  dead?: boolean
 }
 
 /** Що сталося після дії: коротко й чому так (біологія) */

@@ -13,7 +13,7 @@ function emptyPlace(c: Ctx, x: number, y: number) {
   label(c, 'продано', x, y - 48.5, 11, '#a5573a', { italic: true })
 }
 /** Сходинки для рослин: низ ліворуч у (x, base), ширина w. Рослини — по 3 на сходинці. */
-export function plantStand(c: Ctx, x: number, base: number, w: number, plants: readonly (((c: Ctx) => void) | null)[]) {
+export function plantStand(c: Ctx, x: number, base: number, w: number, plants: readonly (((c: Ctx, time?: number) => void) | null)[], time = 0) {
   floorShadow(c, x, base, w, 60)
   const wd = '#b9824e'
   for (const px of [x + 4, x + w - 14]) wood(c, px, base - 128, 10, 128, { color: shade(wd, 0.25), vertical: true, seed: px })
@@ -27,7 +27,7 @@ export function plantStand(c: Ctx, x: number, base: number, w: number, plants: r
       const p = plants[first + i]
       const px = tx + (tw * (i + 0.5)) / 3
       castShadow(c, px + 5, y - 13, 34, 9, 0.4)
-      if (p) at(c, px, y - 11, () => p(c), 0.82)
+      if (p) at(c, px, y - 11, () => p(c, time), 0.82)
       else emptyPlace(c, px, y - 11)
     }
   }

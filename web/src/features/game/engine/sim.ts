@@ -1,10 +1,13 @@
 import {
   ACCLIMATE, BLOOM_DAYS, COLD, DAYLIGHT, DRYING, FAN_COOLING, HEATER_MIN, HOT, LAMP_LIGHT, LEAF_VARIEGATED, LIGHT_BURN, LIGHT_GOOD,
-  LIGHT_LOW, PEST_INFO, POT_DRYING, SEASON_DAYS, SOGGY_LIMIT, SPORT, STAGE_DAYS, TEMPERATURE, WET, leafOdds, shelfLight,
+  LIGHT_LOW, PEST_INFO, POT_DRYING, RAIN, RAIN_LITRES, SEASON_DAYS, SOGGY_LIMIT, SPORT, STAGE_DAYS, TEMPERATURE, WET, leafOdds, shelfLight,
 } from './biology'
+import { gardenDay, nightLow } from './garden'
+import { addWater, litresFor, takeWater } from './water'
 import { colourOf } from './colour'
 import { isVariegated, plain } from './genetics'
 import { count } from './goals'
+import { rollSport, withSport } from './mutation'
 import { SHOP_PLANTS } from './plants'
 import { lotOdds, rank, RARITY_POLLEN, rarityOfPrice, rollRarity } from './rarity'
 import { chance, clamp, pick, roll } from './rng'
@@ -22,15 +25,26 @@ export function climate(s: GameState) {
   const season = seasonOf(s.day)
   const fan = s.devices.includes('fan')
   let temp = TEMPERATURE[season]
+  // Більша теплиця — більше повітря, тож спека й холод у ній м'якші (greenhouseLevelInfo в actions.ts)
+  const calm = BUFFER[(s.size ?? 1) - 1] ?? 0
+  if (temp < 15) temp += calm
+  else if (temp > 24) temp -= calm
   if (s.devices.includes('heater')) temp = Math.max(temp, HEATER_MIN)
   if (fan && temp > 24) temp -= FAN_COOLING
   return { season, temp, fan }
 }
 type Climate = ReturnType<typeof climate>
+/**
+ * На скільки градусів теплиця кожного рівня пом'якшує спеку й холод. Більший об'єм повітря краще гасить перепади
+ * температури (Alabama Extension, ANR-2925: https://www.aces.edu/blog/topics/crop-production/controlling-the-greenhouse-environment-for-vegetable-crops/).
+ * Скільки саме градусів — підібрано для гри.
+ */
+export const BUFFER = [0, 1, 2, 2] as const
 
 /** Скільки світла дістається полиці */
 export function lightAt(s: GameState, shelf: number) {
-  let sun = DAYLIGHT[seasonOf(s.day)] * shelfLight(shelf)
+  // Лікарня — шафа зі своєю лампою, сонця в ній як на середній полиці
+  let sun = DAYLIGHT[seasonOf(s.day)] * (s.shelves[shelf]?.kind === 'hospital' ? 0.75 : shelfLight(shelf))
   // Сітка притіняє лише тоді, коли сонця забагато
   if (s.devices.includes('shade')) sun = Math.min(sun, 0.86)
   return Math.min(1.1, sun + LAMP_LIGHT[s.shelves[shelf]?.lamp ?? 0] * (1.15 - sun))
@@ -111,8 +125,11 @@ export function nextDay(prev: GameState, calm = false): GameState {
   s.day++
   const c = climate(s)
   if (before !== c.season) note(s, 'info', `season:${c.season}`)
+  weather(s, c.season)
   for (const p of s.plants) if (!p.dead) live(s, p, c, calm)
   if (!calm) spread(s, c)
+  gardenDay(s, s.weather!.low, s.weather!.kind === 'rain', calm)
+  s.demand = newDemand(s)
   if (s.day % 7 === 0) {
     s.lots = newLots(s)
     s.swap = newSwap(s)
@@ -128,8 +145,14 @@ function live(s: GameState, p: Plant, c: Climate, calm: boolean) {
   const variegated = isVariegated(p.breed)
   const rooted = p.stage !== 'cutting' && p.stage !== 'leaf'
 
-  // Вода: крапельний полив сам поливає, коли ґрунт висох і листя вже не повне
-  if (s.devices.includes('drip') && p.soil < 0.04 && p.hydration < 0.75 && p.callusUntil <= s.day) p.soil = 0.8
+  // Вода: крапельний полив сам поливає з бочки, коли ґрунт висох і листя вже не повне
+  if (s.devices.includes('drip') && p.soil < 0.04 && p.hydration < 0.75 && p.callusUntil <= s.day && p.rot <= 0.12) {
+    if (takeWater(s, litresFor(p))) p.soil = 1
+    else if (s.dripDryDay === undefined || s.day - s.dripDryDay >= 7) {
+      s.dripDryDay = s.day
+      note(s, 'bad', 'dripDry')
+    }
+  }
   p.soil = Math.max(0, p.soil - DRYING[p.soilType] * POT_DRYING[p.pot] * (0.35 + c.temp / 30) * (c.fan ? 1.2 : 1))
   const wet = p.soil > WET
   p.soggyDays = wet ? p.soggyDays + 1 : Math.max(0, p.soggyDays - 2)
@@ -162,7 +185,8 @@ function live(s: GameState, p: Plant, c: Climate, calm: boolean) {
   if (p.overfed > 0) p.overfed--
   if (p.pest) pestDay(s, p, c, wet)
 
-  let h = 0.9
+  // Без бід рослина відновлюється швидше: нове листя замінює пошкоджене
+  let h = !p.pest && p.rot < 0.12 && p.hydration > 0.3 && c.temp >= COLD ? 1.5 : 0.9
   if (p.hydration < 0.15) h -= 2.2
   h -= p.rot * 5
   if (p.pest) h -= p.pest.level * PEST_INFO[p.pest.id].harm
@@ -188,10 +212,12 @@ function pestDay(s: GameState, p: Plant, c: Climate, wet: boolean) {
   const pest = p.pest!
   const info = PEST_INFO[pest.id]
   const happy = info.likes({ ...c, wet, bloom: p.bloomUntil > s.day }) > 0.3
-  pest.level = clamp(pest.level + info.speed * (0.4 + pest.level) * (happy ? 1 : 0.4))
+  // Після обробки лишились лише яйця: до наступної (pest.next) шкідників не більшає
+  if (pest.next === undefined || s.day >= pest.next) pest.level = clamp(pest.level + info.speed * (0.4 + pest.level) * (happy ? 1 : 0.4))
   const showAt = info.hidden === 'roots' ? 0.75 : s.devices.includes('loupe') ? 0.1 : info.hidden === 'tiny' ? 0.5 : 0.28
   if (pest.seen || pest.level < showAt) return
   pest.seen = true
+  pest.first = pest.level
   meet(s, pest.id)
   note(s, 'bad', `pest:${pest.id}:${p.breed.name}`)
 }
@@ -219,8 +245,9 @@ function grow(s: GameState, p: Plant, c: Climate, light: number) {
     note(s, 'good', `bloom:${p.breed.name}`)
   }
   // Мутація: на звичайній рослині сама з'явилась світла смуга
-  if (!isVariegated(p.breed) && !p.breed.look.crest && chance(s, SPORT / 60)) {
-    p.breed = { ...p.breed, shopId: undefined, name: `${p.breed.name} variegata`, look: { ...p.breed.look, variegation: 'streaks' } }
+  if (!isVariegated(p.breed) && !p.breed.look.crest && !p.breed.albino && chance(s, SPORT / 60)) {
+    p.breed = withSport(s, p.breed, 'variegata')
+    count(s, 'mutant')
     note(s, 'wow', `sport:${p.breed.name}`)
   }
 }
@@ -236,6 +263,7 @@ function ripen(s: GameState, p: Plant) {
   }
   if (p.stage === 'leaf' && !leafResult(s, p)) return
   if (p.stage === 'cutting') note(s, 'good', `rooted:${p.breed.name}`)
+  if (!p.breed.albino) count(s, 'rooted')
   p.stage = 'young'
   p.growth = 0
   p.hydration = Math.max(p.hydration, 0.6)
@@ -263,6 +291,14 @@ function leafResult(s: GameState, p: Plant): boolean {
   }
   // Гребінчастість листком зазвичай не передається
   if (p.breed.look.crest) p.breed = { ...p.breed, shopId: undefined, name: p.breed.name.replace(/ cristata/, ''), look: { ...p.breed.look, crest: false } }
+  // Інколи пагін з листка — мутант (mutation.ts)
+  const mutant = rollSport(s, p.breed, 'leaf')
+  if (mutant) {
+    p.breed = mutant
+    count(s, 'mutant')
+    s.xp += 10
+    note(s, 'wow', `mutant:${mutant.sport}:${mutant.name}`)
+  }
   return true
 }
 
@@ -274,11 +310,13 @@ const PEST_PAUSE = 30
 const SPREAD = 0.4
 function spread(s: GameState, c: Climate) {
   const alive = s.plants.filter((p) => !p.dead && p.stage !== 'leaf')
+  // Лікарня закрита: звідти не виходить і туди не заходить
+  const open = (p: Plant) => s.shelves[p.shelf]?.kind !== 'hospital'
   for (const p of alive) {
-    if (!p.pest) continue
+    if (!p.pest || !open(p)) continue
     const { id, level } = p.pest
     for (const other of alive)
-      if (!other.pest && other.shelf === p.shelf && Math.abs(other.slot - p.slot) === 1 && chance(s, PEST_INFO[id].spreads * level * SPREAD)) infest(other, id)
+      if (!other.pest && open(other) && other.shelf === p.shelf && Math.abs(other.slot - p.slot) === 1 && chance(s, PEST_INFO[id].spreads * level * SPREAD)) infest(other, id)
   }
   // Перші три тижні — спокійні, щоб звикнути
   if (s.day < 21 || !alive.length || alive.some((p) => p.pest)) return
@@ -290,4 +328,38 @@ function spread(s: GameState, c: Climate) {
   const at = chances.findIndex((n) => (r -= n) <= 0)
   infest(p, PESTS[Math.max(0, at)])
   s.pestDay = s.day
+}
+
+/**
+ * Погода: дощ (узимку сніг) і нічна температура надворі. Дощ збирається з даху теплиці в бочку й поливає сад;
+ * сніг бочку не доливає. Вологість у самій теплиці погода не міняє.
+ */
+function weather(s: GameState, season: Season) {
+  const wet = chance(s, RAIN[season])
+  const low = nightLow(s)
+  const kind = wet ? (season === 'winter' ? 'snow' : 'rain') : roll(s) < 0.35 ? 'cloud' : 'sun'
+  const litres = kind === 'rain' ? addWater(s, Math.round(RAIN_LITRES[0] + roll(s) * (RAIN_LITRES[1] - RAIN_LITRES[0]))) : 0
+  s.weather = { kind, litres, low }
+}
+
+/** Попит дня: один-два роди чи форми, за які покупці сьогодні платять більше */
+export const DEMAND_BONUS = [0.3, 0.15] as const
+export function newDemand(s: GameState): NonNullable<GameState['demand']> {
+  if (s.demand?.day === s.day) return s.demand
+  const genera = [...new Set(s.plants.filter((p) => !p.dead).map((p) => p.breed.genus)), 'Echeveria', 'Graptoveria', 'Pachyphytum', 'Sedum', 'Crassula']
+  const pool: Wish[] = [
+    { kind: 'genus', value: pick(s, genera) },
+    { kind: 'genus', value: pick(s, genera) },
+    { kind: 'farina' },
+    { kind: 'stress' },
+    { kind: 'edge' },
+  ]
+  if (levelOf(s.xp) >= 3) pool.push({ kind: 'variegated' }, { kind: 'sport', value: pick(s, ['cristata', 'monstrose']) })
+  const first = pick(s, pool)
+  const wants: { wish: Wish; bonus: number }[] = [{ wish: first, bonus: DEMAND_BONUS[0] }]
+  if (chance(s, 0.5)) {
+    const second = pick(s, pool.filter((w) => w.kind !== first.kind || w.value !== first.value))
+    if (second) wants.push({ wish: second, bonus: DEMAND_BONUS[1] })
+  }
+  return { day: s.day, wants }
 }

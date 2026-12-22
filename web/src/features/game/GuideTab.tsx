@@ -20,8 +20,10 @@ const PROBLEMS: [string, ProblemText][] = [...Object.entries(TROUBLE_TEXT), ...P
 type Tab = keyof typeof G.tabs
 
 /** Довідник: хвороби й шкідники, товари, альбом, цікаве з джерелами й щоденник — усе з малюнками */
-export function GuideTab({ game }: { game: GameState }) {
-  const [tab, setTab] = useState<Tab>('echeverias')
+export type GuideTabId = Tab
+
+export function GuideTab({ game, start = 'echeverias' }: { game: GameState; start?: Tab }) {
+  const [tab, setTab] = useState<Tab>(start)
   return (
     <>
       <nav aria-label={T.tabs.guide} className="-mx-1 mb-4 flex gap-1.5 overflow-x-auto px-1 pb-1">

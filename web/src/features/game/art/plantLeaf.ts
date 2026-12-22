@@ -6,6 +6,13 @@ import { type Part, Sculpt, type Skin, spread, type Tones } from './plantMesh'
 import { along, type Body, bodyOf, curve, GOLDEN, grow, type Grown, RAD, skinLeaf, type LeafSpec } from './plantShape'
 
 const CX = 60
+
+/** Число з тексту — для сталих «випадковостей» */
+export function hashText(text: string) {
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619)
+  return h >>> 0
+}
 /** Відстань між шарами: пізніше намальований листок лежить зверху */
 const LAYER = 400
 
@@ -41,6 +48,12 @@ export class Plant {
   /** Молодше листя розетки — трохи ближче, щоб хвилі сусідів не прохромлювали одне одного */
   private rise = 0
   private skins = new Map<string, Skin>()
+  /** Наскільки рослина ще дитяча: 1 — сіянець, 0 — доросла */
+  juvenile = 0
+  /** Повнота дорослої: старша — більше листя */
+  full = 1
+  /** Характер сорту — сталий для однакових ознак: густота, ширина, вигин, розкритість */
+  char: { count: number; wide: number; curl: number; open: number; base: number }
 
   constructor(g: Ctx, look: PlantLook, s: PlantCondition, seed: number, px: number, w: number, h: number, dy: number) {
     this.g = g
@@ -51,6 +64,8 @@ export class Plant {
     this.px = px
     this.w = clamp(0.74 / px, 0.5, 0.95)
     this.form = bodyOf(look)
+    const c = random(hashText(JSON.stringify(look)))
+    this.char = { count: lerp(0.86, 1.16, c()), wide: lerp(0.9, 1.12, c()), curl: lerp(-9, 12, c()), open: lerp(-3, 7, c()), base: c() }
     this.sculpt = new Sculpt(w, h, px)
     this.sculpt.dy = dy
     const st = s.stress
@@ -119,7 +134,7 @@ export class Plant {
   private tones(stops: [number, string][]): Tones {
     const at = (f: (c: string) => string) => spread(stops.map(([u, c]) => [u, f(c)]))
     return {
-      dark: at((c) => deep(c, lightness(c) < 0.3 ? 0.6 : 0.78)),
+      dark: at((c) => deep(c, lightness(c) < 0.3 ? 0.55 : 0.68)),
       mid: at((c) => (lightness(c) < 0.3 ? deep(c, 0.14) : c)),
       light: at((c) => bright(c, lightness(c) < 0.3 ? 0.07 : 0.42)),
     }
@@ -138,8 +153,11 @@ export class Plant {
     let c = this.body
     // Молоде листя в серединці свіжіше й зеленіше
     const young = clamp((0.5 - a) * 2)
-    if (!s.dead) c = dark ? mix(c, '#93a552', young * 0.62) : mix(bright(c, young * 0.2), '#b9d08a', young * 0.12)
-    if (a > 0.8 && !dark) c = mix(deep(c, 0.07), this.blush, 0.06)
+    if (this.juvenile && !s.dead && !dark) c = mix(c, '#a6c77c', this.juvenile * 0.22)
+    // У темних сортів серцевина яскраво-зелена, як на фото
+    if (!s.dead) c = dark ? mix(c, '#7f9c42', clamp((0.52 - a) * 2.1) * 0.78) : mix(bright(c, young * 0.2), '#b9d08a', young * 0.12)
+    // Старе листя знизу трохи темніше й рум'яніше, серединка світліша
+    if (!dark) c = a > 0.5 ? mix(deep(c, (a - 0.5) * 0.2), this.blush, (a - 0.5) * 0.18) : bright(c, (0.5 - a) * 0.16)
     if (state === 'soggy') c = mix(c, '#e8c84a', 0.5 + s.soggy * 0.3)
     if (state === 'rot') c = mix(c, '#4a3022', 0.8)
     const st = s.stress * (0.7 + a * 0.3)
@@ -150,13 +168,14 @@ export class Plant {
         : state === 'soggy'
           ? [[0, mix(col, '#8a5a1e', 0.5)], [0.5, bright(col, 0.35)], [1, mix(col, '#c08a34', 0.35)]]
           : [
-              [0, deep(mix(col, '#a9c46a', 0.12), 0.34)],
-              [0.3, deep(mix(col, '#a9c46a', 0.06), 0.1)],
+              [0, deep(mix(col, this.char.base > 0.5 ? '#cfd98c' : '#8fae6a', 0.1 + this.char.base * 0.12), 0.3)],
+              [0.3, deep(mix(col, '#a9c46a', 0.06), 0.08)],
               [0.62, mix(col, this.blush, clamp(st - 0.35) * 0.7)],
-              [1, mix(bright(col, 0.14), this.blush, clamp(0.1 + look.tip * 0.03 + st * 0.6))],
+              [1, mix(bright(col, 0.14), this.blush, clamp((0.1 + look.tip * 0.03) * (1 - this.juvenile * 0.6) + st * 0.6))],
             ]
     const rim = margin && ok ? this.varieg : c
     const tipped = ok && !s.dead && look.tip > 0 && !this.form.solid
+    const sharpTip = look.leaf !== 'round' && look.leaf !== 'spoon'
     const skin: Skin = {
       tones: this.tones(ramp(c)),
       pale: ok && look.variegation !== 'none' ? this.tones(ramp(this.varieg)) : undefined,
@@ -165,14 +184,17 @@ export class Plant {
       edge: rgb(this.edge),
       edgeWidth: ok && !s.dead ? [0, 0.011, 0.021, 0.046][look.edgeWidth] * (look.ruffle > 1 ? 2 : 1) : 0,
       edgeStrength: look.ruffle > 1 ? 0.92 : [0, 0.62, 0.86, 0.95][look.edgeWidth],
-      tipColor: rgb(this.tone(mix(look.edgeWidth ? mix(this.edge, this.blush, 0.3) : this.blush, '#b23a3a', 0.25))),
+      // Червоний кінчик-колючка — насичений колір краю
+      tipColor: rgb(this.tone(look.tip > 2 && sharpTip && look.edgeWidth ? this.edge : mix(look.edgeWidth ? mix(this.edge, this.blush, 0.3) : this.blush, '#b23a3a', 0.25))),
       tip: tipped ? 0.03 + look.tip * 0.03 : 0,
+      tipHeavy: tipped && look.tip > 2 && sharpTip,
       blush: rgb(this.blush),
-      flush: ok && !s.dead ? clamp((margin ? 0.08 : 0.16) + st * 0.9) : 0,
+      flush: ok && !s.dead ? clamp((margin ? 0.08 : look.tip > 2 && sharpTip ? 0.04 : 0.16) + st * 0.9) : 0,
       gloss: s.dead || state === 'rot' ? 0 : state === 'soggy' ? 0.5 : look.fuzz ? 0.06 : [0.6, 0.36, 0.12, 0.04][look.farina],
       farina: ok && !s.dead ? [0, 0.22, 0.52, 0.8][look.farina] * (dark ? 0.55 : 1) : 0,
-      wax: rgb(mix('#f2f5fc', liven(look.stress), 0.2)),
+      wax: rgb(mix('#eef2f8', liven(look.stress), 0.07)),
       rim: s.dead || state === 'rot' || look.fuzz > 1 ? 0 : dark ? 0.28 : 0.62,
+      glow: ok && !s.dead ? (dark ? 0.18 : 0.3) * (1 - look.farina * 0.18) : 0,
       window: ok && !s.dead && look.leaf === 'window',
       dry: s.dry,
       mouth: look.leaf === 'tube' ? rgb(ok ? mix(this.edge, this.blush, 0.4) : deep(c, 0.3)) : undefined,
@@ -183,7 +205,11 @@ export class Plant {
 
   private part(skin: Skin, len: number, half: number, thick: number, step: number): Part {
     if (!this.grouped || !this.order) this.order++
-    return { skin, len, half, thick, wide: this.form.wide, seed: this.vary(0, 240), bias: this.vary(-1, 1), shift: this.order * (LAYER - step), line: clamp(len / 26, 0.5, 1), rim: clamp(half * 0.085, 0.8 / this.px, 1.1) }
+    // Кожен листок трохи свій: світліший чи темніший, тепліший чи холодніший
+    const v = this.vary(-0.045, 0.045)
+    const h = this.vary(-0.025, 0.025)
+    const tint: [number, number, number] = [1 + v + h, 1 + v, 1 + v - h]
+    return { skin, len, half, thick, wide: this.form.wide, seed: this.vary(0, 240), bias: this.vary(-1, 1), shift: this.order * (LAYER - step), line: clamp(len / 26, 0.5, 1), rim: clamp(half * 0.085, 0.8 / this.px, 1.1), tint }
   }
 
   /** Один листок з усіма ознаками */
@@ -192,7 +218,9 @@ export class Plant {
     const soggy = s.soggy > 0.05 && spec.age > 1 - s.soggy * 0.5
     const rotten = s.rot > 0.05 && spec.age > 1 - s.rot * 0.5
     const ok = !soggy && !rotten
-    const q = ok ? spec : { ...spec, e0: spec.e0 - 0.2, e1: spec.e1 - 0.5 }
+    // Листки трохи різні завширшки — живі, а не штамповані
+    const q0 = { ...spec, wide: (spec.wide ?? 1) * this.vary(0.94, 1.06) }
+    const q = ok ? q0 : { ...q0, e0: spec.e0 - 0.2, e1: spec.e1 - 0.5 }
     const g = grow(q, form, (1 - s.dry * 0.3) * (s.dead ? 0.6 : 1))
     for (const u of [0.3, 0.55, 0.8, 1])
       for (const v of [-1, 0, 1]) {
@@ -206,6 +234,7 @@ export class Plant {
     const lift = this.order * LAYER + this.rise
     if (s.burn > 0.05 && q.age > 0.12 && this.d() < 0.25 + s.burn * 0.5) part.burn = [this.vary(0.5, 0.8), this.vary(-0.4, 0.4), 0.14 + s.burn * this.vary(0.08, 0.24)]
     part.flat = q.flat
+    if (ok && !s.dead && q.age > 0.55 && this.d() < 0.55) part.blotch = (q.age - 0.5) * 2 * this.vary(0.4, 1)
     const a = g.at(0.78, 0)
     const b = g.at(0.78, g.at(0.78, -1)[0] < g.at(0.78, 1)[0] ? -0.9 : 0.9)
     part.spot = [a[0], a[1], b[0], b[1], g.half]
@@ -278,26 +307,27 @@ export class Plant {
   }
 
   /** Розетка: листя по спіралі під золотим кутом, від старого знизу до бруньки. path — витягнуте стебло */
-  rosette(x: number, y: number, R: number, o: { n?: number; cam?: number; tilt?: number; old?: number; wild?: number; low?: number; path?: P2[] } = {}) {
+  rosette(x: number, y: number, R: number, o: { n?: number; cam?: number; tilt?: number; old?: number; wild?: number; low?: number; path?: P2[]; bare?: boolean } = {}) {
     const { look, s, form } = this
     const thin = look.leaf === 'narrow' || look.leaf === 'finger'
     const tube = look.leaf === 'tube'
     const curled = form.cup < 0
-    let n = o.n ?? [13, 18, 26, 35][look.density] * (thin ? 1.35 : tube ? 1.05 : look.leaf === 'round' && look.density < 3 ? 0.72 : look.leaf === 'spoon' ? 0.9 : 1)
+    let n = o.n ?? [13, 18, 25, 30][look.density] * this.char.count * this.full * (1 - this.juvenile * 0.45) * (thin ? 1.35 : tube ? 1.05 : look.leaf === 'round' && look.density < 3 ? 0.72 : look.leaf === 'spoon' ? 0.9 : 1)
     n = Math.max(5, Math.round(n * (1 - s.stretch * 0.35) * (s.dead ? 0.7 : 1)))
     const cam = o.cam ?? 54 * RAD
     const droop = s.dry * 8 + s.stretch * 20 + (s.dead ? 24 : 0)
     const wild = o.wild ?? 0
-    const low = o.low ?? (look.density > 2 ? 6 : 2) + (thin || tube ? 10 : 0)
+    const low = o.low ?? (look.density > 2 ? 6 : 2) + (thin || tube ? 10 : 0) + this.juvenile * 8
     const turn = this.rand(0, 6.28)
-    if (!o.path) this.fill(oval(x, y, R * 0.26, R * 0.18), deep(this.body, 1))
+    // Темна серединка знизу; bare — головки однієї рослини лягають разом, без окремого шару на кожну
+    if (!o.path && !o.bare) this.fill(oval(x, y, R * 0.26, R * 0.18), deep(this.body, 1))
     if (!this.dry) this.order++
     this.grouped = true
     for (let i = 0; i < n; i++) {
       // t: 0 — найнижчий, 1 — брунька
       const t = i / (n - 1)
       const th = turn - i * GOLDEN + this.rand(-0.05, 0.05) * (1 + wild * 8)
-      const e = lerp(low, 80, t ** (look.density > 2 ? 1.5 : 1.8)) - droop * (1 - t * 0.6)
+      const e = lerp(low, 80, t ** (look.density > 2 ? 1.7 : 1.9)) + this.char.open * (1 - t) - droop * (1 - t * 0.6)
       const up = t * R * 0.2
       let at: P2 = [x, y - up * Math.cos(cam)]
       if (o.path) {
@@ -311,7 +341,7 @@ export class Plant {
       const sn = Math.sin(th)
       // Передні листки трохи розкриті до глядача — видно їхній верх
       const ee = e - Math.max(0, sn) * e * 0.3 * (1 - t)
-      const curl = form.curl * (curled ? 1 - t * 0.55 : 1 - t * 0.62)
+      const curl = (form.curl + this.char.curl) * (curled ? 1 - t * 0.55 : 1 - t * 0.62)
       this.leaf({
         x: at[0] + Math.cos(th) * r0,
         y: at[1] + sn * r0 * Math.sin(cam),
@@ -319,7 +349,7 @@ export class Plant {
         e0: (ee + wild * this.rand(-25, 25)) * RAD,
         e1: (ee + curl + s.dry * 22 + wild * this.rand(-40, 30)) * RAD,
         len: R * (1 - 0.94 * Math.max(0, t - 0.12) ** (look.density > 2 ? 1 : 0.9)) * (curled ? 1.12 : 1) * (1 + this.rand(-0.05, 0.05) + (wild ? this.rand(-wild, wild) * 0.7 : 0)),
-        wide: (1 + 0.16 * t) * [0.84, 0.86, 0.92, 1][look.density] * (1 + wild * this.rand(-0.4, 0.5)),
+        wide: (1 + 0.16 * t) * [0.84, 0.86, 0.92, 1][look.density] * this.char.wide * (1 + this.juvenile * 0.12) * (1 + wild * this.rand(-0.4, 0.5)),
         cam,
         tilt: o.tilt,
         age: clamp((1 - t * 0.98) * (o.old ?? 1) - this.r() * 0.08),

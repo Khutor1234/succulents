@@ -105,7 +105,7 @@ export function LevelUp({ level, onClose }: { level: number; onClose: () => void
             <ul className="grid grid-cols-3 gap-2">
               {some.map((p) => (
                 <li key={p.id} className="rounded-2xl border-2 p-1.5 text-xs leading-tight font-bold" style={{ borderColor: RARITY_COLOR[rarityOfPrice(p.price)] }}>
-                  <PlantArt look={p.look} pot="terracotta" className="mx-auto mb-1 w-20 max-w-full" />
+                  <PlantArt look={p.look} pot="terracotta" rarity={rarityOfPrice(p.price)} className="mx-auto mb-1 w-20 max-w-full" />
                   {p.name}
                 </li>
               ))}

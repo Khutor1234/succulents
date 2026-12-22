@@ -77,7 +77,7 @@ export class Stage {
   private path: Point[] = []
   private arrive: ((ok: boolean) => void) | null = null
   private act: { action: Action; left: number; total: number; done: (ok: boolean) => void } | null = null
-  private holding: ((c: Ctx) => void) | null = null
+  private holding: ((c: Ctx, time?: number) => void) | null = null
   private phase = 0
   private keys = new Set<string>()
   private hover: Spot | null = null
@@ -87,6 +87,8 @@ export class Stage {
   private labels: { area: Rect; spot: Spot }[] = []
   private sparks: Particle[] = []
   private floats: Float[] = []
+  /** Хвилі світла, що розходяться від рослини: «вийшло!» */
+  private rings: { x: number; y: number; color: string; age: number }[] = []
   private wobbling: { x: number; y: number; age: number } | null = null
   private ripple: { x: number; y: number; age: number } | null = null
   private frame = 0
@@ -155,7 +157,7 @@ export class Stage {
   setThings(things: Things) {
     this.things = things
   }
-  carry(paint: ((c: Ctx) => void) | null) {
+  carry(paint: ((c: Ctx, time?: number) => void) | null) {
     this.holding = paint
   }
 
@@ -201,6 +203,11 @@ export class Stage {
         age: -Math.random() * 0.25,
         life: 0.7 + Math.random() * 0.5,
       })
+  }
+
+  /** Хвиля світла від рослини — коли дія вдалась чи рослина підросла */
+  ring(x: number, y: number, color = '#ffd36b') {
+    this.rings.push({ x, y, color, age: 0 }, { x, y, color, age: -0.18 })
   }
 
   float(text: string, x: number, y: number) {
@@ -465,6 +472,23 @@ export class Stage {
 
   private drawSparks(dt: number) {
     const { c } = this
+    this.rings = this.rings.filter((r) => r.age < 0.8)
+    for (const r of this.rings) {
+      r.age += dt
+      if (r.age < 0) continue
+      const t = r.age / 0.8
+      const ease = 1 - (1 - t) ** 3
+      c.save()
+      c.globalAlpha = (1 - t) * 0.9
+      c.lineWidth = 7 * (1 - t) + 1
+      c.strokeStyle = r.color
+      c.shadowColor = r.color
+      c.shadowBlur = 14
+      c.beginPath()
+      c.ellipse(r.x, r.y, 14 + ease * 62, (14 + ease * 62) * 0.42, 0, 0, Math.PI * 2)
+      c.stroke()
+      c.restore()
+    }
     this.sparks = this.sparks.filter((p) => p.age < p.life)
     for (const p of this.sparks) {
       p.age += dt

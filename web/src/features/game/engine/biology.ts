@@ -58,6 +58,12 @@ export const CALLUS_DAYS = 5
 export const PODS_DAYS = 45
 /** Запилення вдається не щоразу */
 export const POLLINATION = 0.6
+/**
+ * Скільки днів зібраний пилок ще годиться (у холодильнику). Для ехеверій досліджень немає; охолоджений пилок
+ * кукурудзи жив 6–7 днів проти 3 при кімнатній температурі (Communications Biology, 2025:
+ * https://link.springer.com/10.1038/s42003-025-07864-9), садівники пишуть про тижні. Беремо обережно — тиждень.
+ */
+export const POLLEN_KEEP = 7
 export const BLOOM_DAYS = 22
 
 /** Близькі роди, що схрещуються між собою. Немає в списку — у грі не схрещується. */
@@ -96,3 +102,28 @@ export const PEST_INFO: Record<PestId, PestInfo> = {
   mildew: { speed: 0.045, harm: 1.6, likes: (c) => (!c.fan && c.temp < 24 ? 0.8 : 0.1), cure: { fungicide: 0.85 }, spreads: 0.05 },
   botrytis: { speed: 0.06, harm: 2.4, likes: (c) => (!c.fan && c.wet && c.temp < 18 ? 1.6 : 0), cure: { fungicide: 0.75, pickOff: 0.4 }, spreads: 0.05 },
 }
+
+/** Чим лікують: засіб із крамниці, змити водою, зняти вручну (пересадка — окрема дія) */
+export type CureId = SupplyId | 'rinse' | 'pickOff'
+/**
+ * Через скільки днів повторювати обробку. Контактні засоби (мило, спирт, вода, руки) не мають залишкової дії й не
+ * беруть яєць, тож повторюють, коли виведуться нові — раз на 4–7 днів (UConn IPM, «Insecticidal soaps»:
+ * https://ipm.cahnr.uconn.edu/?p=13109; UC IPM, «Less toxic insecticides»: https://ipm.ucanr.edu/home-and-landscape/less-toxic-insecticides/;
+ * червець — спирт ваткою й повтор, хвору відставити окремо: Iowa State, https://yardandgarden.extension.iastate.edu/article/2022/03/houseplant-pests-mealybugs). Кліщів — повтор за тиждень, бо яйця переживають
+ * обробку (UC IPM, «Spider mites»: https://ipm.ucanr.edu/PMG/PESTNOTES/pn7405.html). Bti — кілька разів раз на ~5 днів
+ * (UC IPM, «Fungus gnats»: https://ipm.ucanr.edu/PMG/PESTNOTES/pn7448.html). Системний засіб діє тижнями.
+ * Сірка від борошнистої роси — раз на 7–14 днів (UC IPM, «Powdery mildew on ornamentals»: https://ipm.ucanr.edu/PMG/PESTNOTES/pn7493.html).
+ * У грі: до цього дня шкідників не більшає (лишились яйця), той самий засіб раніше — марно.
+ */
+export const TREAT_EVERY: Record<CureId | 'repot', number> = {
+  alcohol: 6, soap: 6, rinse: 3, pickOff: 3, acaricide: 7, bti: 5, slugBait: 7, fungicide: 7, systemic: 21, predators: 14, repot: 14,
+  peat: 0, pumice: 0, perlite: 0, zeolite: 0, potTerracotta: 0, potCeramic: 0, fertilizer: 0,
+}
+/** Нижче — шкідника вже немає */
+export const CURED = 0.06
+
+/** Нічна температура надворі (подвір'я, сад), °C — помірний клімат України, середні мінімуми сезону; щодня ± кілька градусів */
+export const OUTDOOR_LOW: Record<Season, number> = { spring: 4, summer: 14, autumn: 4, winter: -5 }
+/** Шанс дощу (узимку — снігу) за день і скільки літрів збирає ринва з даху теплиці в бочку */
+export const RAIN: Record<Season, number> = { spring: 0.28, summer: 0.16, autumn: 0.3, winter: 0.22 }
+export const RAIN_LITRES = [1, 4] as const

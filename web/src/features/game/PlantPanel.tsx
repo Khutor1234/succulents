@@ -50,9 +50,9 @@ function Do({ art, icon, label, note, strong, onClick }: { art?: ItemId; icon?: 
     <button
       type="button"
       onClick={onClick}
-      className={`relative flex min-h-21 flex-col items-center justify-start rounded-2xl border-2 px-1 pt-1.5 pb-2 text-center text-[13px] leading-tight font-bold transition-colors ${strong ? 'border-brand-700 bg-brand-600 text-sand-50 hover:bg-brand-700' : 'border-sand-200 bg-sand-50 hover:border-brand-500'}`}
+      className={`group relative flex min-h-22 flex-col items-center justify-start rounded-2xl px-1 pt-2 pb-2 text-center text-[13px] leading-tight font-bold shadow-sm transition active:scale-95 ${strong ? 'bg-brand-600 text-sand-50 ring-2 ring-brand-600 ring-offset-2 ring-offset-sand-50 hover:bg-brand-700' : 'bg-sand-100 hover:bg-sand-200'}`}
     >
-      <span className="mb-1 flex h-11 w-11 items-center justify-center">{art ? <ItemArt id={art} size={44} /> : icon}</span>
+      <span className={`mb-1.5 flex h-12 w-12 items-center justify-center rounded-full transition-transform group-hover:scale-110 ${strong ? 'bg-sand-50/90 text-brand-700' : 'bg-sand-50 text-brand-700'}`}>{art ? <ItemArt id={art} size={42} /> : icon}</span>
       {label}
       {note !== undefined && <span className={`absolute top-1 right-1 rounded-full px-1.5 text-xs leading-5 ${strong ? 'bg-sand-50 text-brand-600' : 'bg-sand-200'}`}>{note}</span>}
     </button>
@@ -107,7 +107,7 @@ export function PlantPanel({ game, plant: p, act, onClose, onMove, onShop, onCho
       <header className="relative flex items-center gap-3 overflow-hidden rounded-t-[20px] p-3" style={{ background: `linear-gradient(160deg, ${rarityTint(rarity, 42)}, ${rarityTint(rarity, 10)})` }}>
         <div className="relative w-24 shrink-0 sm:w-32">
           <span className="absolute inset-x-1 top-3 aspect-square rounded-full bg-sand-50/70" aria-hidden />
-          <PlantArt look={p.breed.look} condition={conditionOf(game, p)} seed={seedOf(p.id)} pot={p.pot} className="relative w-full" />
+          <PlantArt look={p.breed.look} condition={conditionOf(game, p)} seed={seedOf(p.id)} pot={p.pot} rarity={rarity} className="relative w-full" />
         </div>
         <div className="min-w-0 flex-1 pr-7">
           <RarityBadge rarity={rarity} />
@@ -140,7 +140,8 @@ export function PlantPanel({ game, plant: p, act, onClose, onMove, onShop, onCho
               </Button>
             ))}
 
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <h3 className="mt-4 mb-1.5 text-xs font-bold tracking-wide text-sand-700 uppercase">{T.careGroup}</h3>
+            <div className="grid grid-cols-3 gap-2">
               {broodReady(p) && <Do strong icon={<Sprout {...BIG} />} label={T.chooseSeedlings} onClick={onChoose} />}
               {podsReady(game, p) && <Do strong icon={<Sprout {...BIG} />} label={T.harvest} onClick={on((s) => harvest(s, p.id), 'cut')} />}
               <Do strong={thirsty(game, p)} art="rinse" label={T.water} onClick={on((s) => water(s, p.id), 'water')} />
@@ -154,10 +155,13 @@ export function PlantPanel({ game, plant: p, act, onClose, onMove, onShop, onCho
                 ))}
               {grown && <Do art="potTerracotta" label={T.repot} onClick={() => setRepotting(!repotting)} />}
               {game.devices.includes('loupe') && <Do art="loupe" label={T.inspect} onClick={on((s) => inspect(s, p.id), 'look')} />}
+              <Do icon={<ArrowLeftRight {...BIG} />} label={T.move} onClick={onMove} />
+            </div>
+            {(canLeaf(game, p) || grown || p.pups > 0) && <h3 className="mt-4 mb-1.5 text-xs font-bold tracking-wide text-sand-700 uppercase">{T.propGroup}</h3>}
+            <div className="grid grid-cols-3 gap-2">
               {canLeaf(game, p) && <Do icon={<Sprout {...BIG} />} label={T.leaf} onClick={on((s) => takeLeaf(s, p.id), 'cut')} />}
               {grown && p.growth >= (p.stage === 'young' ? 0.5 : 0) && <Do icon={<Scissors {...BIG} />} label={T.behead} onClick={on((s) => behead(s, p.id), 'cut')} />}
               {p.pups > 0 && <Do icon={<Sprout {...BIG} />} label={T.pup} note={p.pups} onClick={on((s) => takePup(s, p.id), 'cut')} />}
-              <Do icon={<ArrowLeftRight {...BIG} />} label={T.move} onClick={onMove} />
             </div>
 
             {repotting && (

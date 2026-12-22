@@ -2,8 +2,11 @@ import type { DeviceId, Shelf } from '../engine/types'
 import { across, alpha, blob, box, castShadow, type Ctx, down, fill, glow, INK, inside, line, oval, PAL, planks, poly, random, shade, solid } from './ink'
 import { clayPot, floor, rosette, type Size, W, wall, WALL } from './greenhouseBack'
 import { alongAisle, butterfly, floorStories, GROW, growSign, peg, sideGreens, tableStory } from './greenhouseDecor'
+import { birdhouse, hammock, radioNotes, seedCabinet } from './greenhouseExtras'
 import { at, basket, crate, nightfall, potStack, sack, stringLights, wateringCan } from './props'
 import type { Prop, Rect, Scene, SceneLook, Spot } from './scene'
+import type { GreenhouseLook } from './greenhouseLook'
+import { hospitalBack, hospitalFront, hospitalUnder } from './greenhouseHospital'
 
 /** Теплиця: столи (полиці) у два ряди, робочий стіл, бочка з водою й книжки. Стіна й підлога — greenhouseBack.ts */
 
@@ -30,6 +33,12 @@ interface Options extends SceneLook {
   devices: DeviceId[]
   /** Розмір теплиці: 1 — затишна проста … 4 — ботанічна оранжерея */
   size?: Size
+  /** Куплені прикраси: gh-radio, gh-hammock, gh-birdhouse, gh-stained */
+  decor?: readonly string[]
+  /** Підлога й колір рам, які вибрав гравець */
+  look?: GreenhouseLook
+  /** Скільки води в бочці: 1 — повна … 0 — порожня; без цього — повна й без мірної трубки */
+  water?: number
 }
 
 /** Що стоїть під столом: стоси горщиків, ящики, кошик, лійка, мішечок */
@@ -61,7 +70,8 @@ function benchProps(i: number, shelf: Shelf, o: Options): Prop[] {
     castShadow(c, x + w / 2 + 8, base - 4, w / 2 + 22, 26, 0.36)
     // Унизу — дрібниці: горщики, ящики, лійка
     fill(c, box(x + 14, y + 8, w - 28, 24), 'rgba(62,36,36,.5)')
-    underBench(c, i, x, base)
+    if (shelf.kind === 'hospital') hospitalUnder(c, x, y, w, BENCH.top)
+    else underBench(c, i, x, base)
     const iron = size === 4
     for (const px of [x + 6, x + w - 20, x + w / 2 - 7]) {
       solid(c, box(px, y + 4, 14, BENCH.top - 4, 2), iron ? '#4f8272' : PAL.woodDark, [px, y, 14, BENCH.top], { width: 2, depth: 0.5 })
@@ -105,6 +115,11 @@ function benchProps(i: number, shelf: Shelf, o: Options): Prop[] {
     c.fillText(text, x + 16 + pw / 2, y + 19.5)
   }
   const props: Prop[] = [{ base: base - 30, paint, bounds: [x - 30, y - depth - 6, w + 60, depth + BENCH.top + 36] }]
+  if (shelf.kind === 'hospital') {
+    // Скляна шафа-ізолятор: задня стінка й дах — за рослинами, легке скло й рамка — перед ними
+    props.push({ base: base - 50, bounds: [x - 16, y - 250, w + 32, 260], paint: (c) => hospitalBack(c, x, y, w, depth) })
+    props.push({ base: base + 0.6, bounds: [x - 16, y - 250, w + 32, 276], paint: (c) => hospitalFront(c, x, y, w, depth, o.night) })
+  }
   if (shelf.lamp) {
     const ly = y - 176
     const strong = shelf.lamp === 2
@@ -229,12 +244,13 @@ function workTable(): Prop {
   }
 }
 
-function barrel(): Prop {
+function barrel(water?: number): Prop {
   const x = 392
   const base = 312
+  const level = water === undefined ? 1 : Math.min(1, Math.max(0, water))
   return {
     base,
-    bounds: [x - 92, base - 130, 168, 148],
+    bounds: [x - 92, base - 130, 178, 148],
     paint: (c) => {
       castShadow(c, x + 4, base - 4, 58, 17, 0.36)
       const tap = poly([[x + 30, base - 124], [x + 30, base - 100], [x + 12, base - 100], [x + 12, base - 90]], false)
@@ -248,9 +264,12 @@ function barrel(): Prop {
       })
       for (const [width, col] of [[6.5, INK], [4, '#8c9a98']] as const) for (const y of [base - 60, base - 19]) line(c, blob([[x - 40, y], [x, y + 8], [x + 40, y]], false), width, col)
       solid(c, oval(x, base - 76, 37, 13), '#8a5a33', [x - 37, base - 89, 74, 26])
-      fill(c, oval(x, base - 74.5, 31, 9.5), down(c, base - 85, base - 64, '#3f86a0', '#7cc3d2'))
-      line(c, blob([[x - 20, base - 76], [x - 8, base - 79], [x + 6, base - 77]], false), 2, 'rgba(255,255,255,.75)')
-      line(c, oval(x + 12, base - 74, 9, 3), 1.3, 'rgba(255,255,255,.6)')
+      if (level >= 1) {
+        fill(c, oval(x, base - 74.5, 31, 9.5), down(c, base - 85, base - 64, '#3f86a0', '#7cc3d2'))
+        line(c, blob([[x - 20, base - 76], [x - 8, base - 79], [x + 6, base - 77]], false), 2, 'rgba(255,255,255,.75)')
+        line(c, oval(x + 12, base - 74, 9, 3), 1.3, 'rgba(255,255,255,.6)')
+      } else barrelInside(c, x, base - 74.5, level)
+      if (water !== undefined) gauge(c, x + 30, base, level)
       const lx = x - 50
       line(c, blob([[lx - 8, base - 26], [lx + 2, base - 42], [lx + 14, base - 26]], false), 4, '#2c5e6d')
       for (const [w, col] of [[7, INK], [3.5, '#4f93a6']] as const) line(c, poly([[lx - 8, base - 9], [lx - 30, base - 27], [lx - 35, base - 24]], false), w, col)
@@ -259,52 +278,43 @@ function barrel(): Prop {
   }
 }
 
-/** Шафа з книжками: довідник */
-function books(): Prop {
-  const x = 868
-  const base = 312
-  const w = 218
-  return {
-    base,
-    bounds: [x - 24, base - 236, w + 50, 258],
-    paint: (c) => {
-      castShadow(c, x + w / 2 + 4, base - 2, w / 2 + 20, 19, 0.36)
-      solid(c, box(x, base - 168, w, 168, 5), '#9c6a3e', [x, base - 168, w, 168])
-      const r = random(22)
-      const cols = ['#3f7a5c', '#d9662f', '#5b93ad', '#f2c25a', '#a7546a', '#7a6a9c', '#e9dcc0', '#8db580']
-      for (let s = 0; s < 3; s++) {
-        const y = base - 158 + s * 52
-        fill(c, box(x + 10, y, w - 20, 44, 2), down(c, y, y + 44, '#4e3024', '#6d4630'))
-        let bx = x + 14
-        while (bx < x + w - 34) {
-          if (r() < 0.13) {
-            clayPot(c, bx + 16, y + 44, 24, 18, r() < 0.5 ? PAL.terracotta : '#7fa9b5')
-            rosette(c, bx + 16, y + 24, 14, ['#9ac47f', '#c79bb2', '#93b4bf'][Math.floor(r() * 3)], 0.8)
-            bx += 34
-            continue
-          }
-          const bw = 8 + r() * 8
-          const bh = 27 + r() * 13
-          const col = cols[Math.floor(r() * cols.length)]
-          solid(c, box(bx, y + 44 - bh, bw, bh, 1.5), col, [bx, y + 44 - bh, bw, bh], { width: 1.5 })
-          fill(c, box(bx + 2, y + 50 - bh, bw - 4, 2), alpha('#fff3d0', 0.8))
-          fill(c, box(bx + 2, y + 35, bw - 4, 2), alpha('#fff3d0', 0.8))
-          bx += bw + 0.6
-        }
-        solid(c, box(x + 4, y + 43, w - 8, 8, 2), '#b98554', [x + 4, y + 43, w - 8, 8], { width: 1.8 })
-      }
-      solid(c, box(x - 6, base - 177, w + 12, 13, 4), '#b98554', [x - 6, base - 177, w + 12, 13])
-      // Розгорнута книга й горщик зверху
-      const bx = x + 58
-      const by = base - 178
-      solid(c, blob([[bx - 34, by - 4], [bx - 30, by - 25], [bx - 12, by - 27], [bx, by - 20], [bx + 12, by - 27], [bx + 30, by - 25], [bx + 34, by - 4], [bx, by]]), '#fff8e4', [bx - 34, by - 27, 68, 27], { width: 2 })
-      line(c, poly([[bx, by - 20], [bx, by - 1]], false), 1.5, alpha(INK, 0.5))
-      for (let i = 0; i < 3; i++) line(c, poly([[bx - 26, by - 19 + i * 5], [bx - 7, by - 17 + i * 5]], false), 1.2, alpha(INK, 0.35))
-      rosette(c, bx + 17, by - 13, 8, '#8fb878', 0.9)
-      const px = x + 152
-      for (let i = -3; i < 4; i++) solid(c, blob([[px + i * 3 - 3, by - 18], [px + i * 12, by - 44 + Math.abs(i) * 4], [px + i * 4 + 4, by - 18]]), '#6da06a', [px - 32, by - 50, 64, 30], { width: 1.5 })
-      clayPot(c, px, by + 1, 34, 24, '#6f9fae')
-    },
+/** Бочка зсередини: темні клепки, вода опустилась (порожня — видно мокре дно) */
+function barrelInside(c: Ctx, x: number, y: number, level: number) {
+  const mouth = oval(x, y, 31, 9.5)
+  inside(c, mouth, () => {
+    fill(c, mouth, down(c, y - 9.5, y + 9.5, '#3a2418', '#5d3a24'))
+    for (let i = -3; i <= 3; i++) line(c, poly([[x + i * 9, y - 10], [x + i * 9.6, y + 10]], false), 1, 'rgba(30,15,10,.45)')
+    const d = (1 - level) * 15
+    if (level > 0.02) {
+      const surf = oval(x, y + d, 31, 9.5)
+      fill(c, surf, down(c, y + d - 9.5, y + d + 9.5, '#2f6f86', '#63aabd'))
+      line(c, oval(x, y + d, 31, 9.5), 1.2, 'rgba(230,250,255,.55)')
+      line(c, blob([[x - 18, y + d - 2], [x - 6, y + d - 4], [x + 6, y + d - 2.5]], false), 1.6, 'rgba(255,255,255,.6)')
+    } else {
+      // Порожньо: мокре дно й кілька крапель
+      fill(c, oval(x + 4, y + 7, 18, 3.4), 'rgba(90,140,160,.45)')
+      for (const [dx, dy] of [[-8, 5], [10, 6], [2, 8]]) fill(c, oval(x + dx, y + dy, 1.6, 1), 'rgba(200,240,250,.8)')
+    }
+    // Тінь від краю на внутрішній стінці
+    fill(c, oval(x, y - 5, 31, 6), 'rgba(20,10,5,.35)')
+  })
+  line(c, mouth, 1.6, '#3b2418')
+}
+/** Мірна трубка збоку бочки: скільки води лишилось видно здалеку */
+function gauge(c: Ctx, x: number, base: number, level: number) {
+  const [top, low] = [base - 70, base - 12]
+  const tube = box(x - 4, top, 8, low - top, 4)
+  fill(c, tube, 'rgba(225,245,248,.85)')
+  const y = low - (low - top) * level
+  if (level > 0.01) fill(c, box(x - 3, y, 6, low - y, 3), down(c, y, low, '#5fb3cc', '#2f7f99'))
+  for (let k = 1; k < 4; k++) line(c, poly([[x - 4, low - ((low - top) * k) / 4], [x - 1, low - ((low - top) * k) / 4]], false), 1, 'rgba(40,60,70,.6)')
+  line(c, tube, 1.6, '#3f4b49')
+  fill(c, box(x - 2.4, top + 3, 1.6, low - top - 8, 1), 'rgba(255,255,255,.6)')
+  for (const yy of [top - 2, low + 2]) solid(c, box(x - 6, yy - 3, 12, 6, 2), '#c89b52', [x - 6, yy - 3, 12, 6], { width: 1.4 })
+  if (level < 0.15) {
+    // Червона мітка «мало води»
+    fill(c, oval(x, low - 4, 6.5), 'rgba(230,80,60,.25)')
+    line(c, poly([[x - 7, low - (low - top) * 0.15], [x + 7, low - (low - top) * 0.15]], false), 1.8, '#d9583c')
   }
 }
 
@@ -425,9 +435,10 @@ export function greenhouseScene(o: Options, maxShelves: number): Scene {
   const last = rows[rows.length - 1]
   const h = last + 188
   const grow = { x: 716, y: h - 60 }
+  const has = (id: string) => o.decor?.includes(id) ?? false
+  const ham = { x0: 140, x1: 420, y: h - 54 }
   const spots: Spot[] = [
     { id: 'work', label: 'Схрещування й сіянці', area: [44, 124, 274, 196], stand: { x: 176, y: 346, dir: 'up' } },
-    { id: 'guide', label: 'Довідник', area: [862, 108, 230, 206], stand: { x: 976, y: 340, dir: 'up' } },
     { id: 'water', label: 'Полити спраглих', area: [326, 190, 112, 126], stand: { x: 400, y: 342, dir: 'up' } },
     { id: 'exit', label: 'Надвір', area: [W / 2 - 66, h - 76, 132, 76], stand: { x: W / 2, y: h - 30, dir: 'down' } },
     ...(size < 4 ? [{ id: 'grow', label: 'Розширити теплицю', area: [grow.x - 4, grow.y - 106, GROW.w + 8, 110], stand: { x: 688, y: grow.y + 2, dir: 'right' } } satisfies Spot] : []),
@@ -452,18 +463,22 @@ export function greenhouseScene(o: Options, maxShelves: number): Scene {
   if (size > 1) walls.push([22, last + 86, 70, 24], [W - 92, last + 86, 70, 24])
   if (size < 4) walls.push([grow.x + 4, grow.y - 22, GROW.w - 6, 22])
   if (o.devices.includes('heater')) walls.push([768, 280, 66, 24])
+  if (has('gh-hammock')) walls.push([ham.x0 - 8, ham.y - 10, 16, 14], [ham.x1 - 8, ham.y - 10, 16, 14], [ham.x0 + 30, ham.y - 34, ham.x1 - ham.x0 - 60, 22])
   if (o.devices.includes('fan')) walls.push([470, 284, 48, 18])
   return {
     w: W,
     h,
     back: (c) => {
-      floor(c, o, h, size, rows)
-      wall(c, o, size)
+      floor(c, o, h, size, rows, o.look)
+      wall(c, o, size, has('gh-stained'), o.look)
     },
     props: [
       workTable(),
-      barrel(),
-      books(),
+      barrel(o.water),
+      seedCabinet({ radio: has('gh-radio') }),
+      ...(has('gh-radio') ? [radioNotes()] : []),
+      ...(has('gh-hammock') ? hammock(ham.x0, ham.x1, ham.y, o.season) : []),
+      ...(has('gh-birdhouse') ? [birdhouse(520)] : []),
       ...extras(o),
       ...o.shelves.flatMap((s, i) => benchProps(i, s, o)),
       ...Array.from({ length: places - n }, (_, i) => freePlace(n + i)),

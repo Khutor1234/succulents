@@ -1,4 +1,4 @@
-import { clamp, lerp, mix, type P2 } from './ink'
+import { clamp, lerp, mix, oval, type P2 } from './ink'
 import { deep } from './plantColor'
 import type { Plant } from './plantLeaf'
 import { along, curve, dist, GOLDEN, RAD } from './plantShape'
@@ -28,39 +28,49 @@ export function rosette(p: Plant, k: number, o: { pups?: boolean; n?: number; li
   pups.slice(2).forEach(pup)
 }
 
-/** Гребінчаста форма: хвилястий гребінь з рядами дрібного листя */
+/**
+ * Гребінчаста форма: точка росту розтягнулась у звивисту лінію, і вздовж неї щільно сидять десятки
+ * крихітних головок — як «мозок» чи корал на фото кристат
+ */
 export function crest(p: Plant, k: number) {
   const { look, s, r } = p
-  const h = (19 + s.stretch * 22) * k
-  const ridge = (t: number): P2 => [CX + 39 * k * t - s.stretch * 8, SOIL - h - 19 * k * (1 - t * t) + Math.sin(t * 7 + 0.6) * 5 * k]
-  const bark = p.tone(mix(p.body, '#b98e5c', 0.55))
-  const pts = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1].map((t) => ridge(t * 0.94))
-  const foot = (z: number): P2[] => [[CX + 11 * k * z, SOIL + 2], [CX + 24 * k * z, SOIL - h * 0.5]]
-  const body = curve([...foot(-1), ...pts, ...foot(1).reverse()])
+  const h = (15 + s.stretch * 22) * k
+  const ridge = (t: number): P2 => [CX + 38 * k * t - s.stretch * 8, SOIL - h - 15 * k * (1 - t * t) + Math.sin(t * 6.5 + 0.6) * 4.5 * k]
+  const bark = p.tone(mix(p.body, '#8f9a62', 0.4))
+  // Сплюснуте стебло — видно лише низ, решту ховають головки
+  const foot = (z: number): P2[] => [[CX + 8 * k * z, SOIL + 2], [CX + 15 * k * z, SOIL - h * 0.5]]
+  const body = curve([...foot(-1), ...[-0.6, -0.3, 0, 0.3, 0.6].map((t) => { const [x, y] = ridge(t); return [x, y + 12 * k] as P2 }), ...foot(1).reverse()])
   body.closePath()
-  p.fill(body, s.rot > 0.05 ? mix(bark, '#1e1512', 0.4 + s.rot * 0.6) : deep(bark, 0.2))
-  for (const x of [-8, -3, 3, 8]) p.stroke(curve([[CX + x * k * 0.8, SOIL + 1], [CX + x * k * 1.6, SOIL - h * 0.7]]), 0.8, deep(bark, 0.6))
-  p.stroke(body, p.w * 1.4, p.ink(bark))
-  const size = { round: 0.85, spoon: 0.98, oval: 1, pointed: 1, narrow: 1.2, finger: 1, tube: 1, bead: 0.66, window: 1 }[look.leaf]
-  // Ряди: кількість, довжина, нахил, до глядача чи назад, нижче гребеня, вік
-  const rows: [number, number, number, number, number, number][] = [
-    [12, 21, 48, -1, 0, 0.75],
-    [11, 25, -34, 1, 8, 1],
-    [12, 25, -10, 1, 5, 0.9],
-    [12, 23, 8, 1, 3, 0.7],
-    [13, 18, 32, 1, 0.5, 0.45],
-    [14, 12, 56, 1, -1.5, 0.15],
+  p.fill(body, s.rot > 0.05 ? mix(bark, '#1e1512', 0.4 + s.rot * 0.6) : deep(bark, 0.35))
+  const size = { round: 0.92, spoon: 1, oval: 1, pointed: 1.05, narrow: 1.15, finger: 1, tube: 1, bead: 0.8, window: 1 }[look.leaf]
+  // Ряди головок: скільки, вище чи нижче гребеня, ближче до глядача, розмір
+  const rows: [number, number, number][] = [
+    [8, -6, 0.9],
+    [9, 1, 1],
+    [8, 8, 0.96],
+    [6, 15, 0.88],
+    [4, 21, 0.8],
   ]
-  rows.forEach(([n0, len, up, side, down, age], row) => {
-    const n = Math.round(n0 * (0.88 + look.density * 0.12))
+  const heads: [number, number, number, number][] = []
+  rows.forEach(([n, dy, z], row) => {
     for (let i = 0; i < n; i++) {
-      // Від країв до середини — щоб передні лягали зверху
-      const q = i % 2 ? n - 1 - (i >> 1) : i >> 1
-      const t = ((q + 0.5) / n) * 2 - 1
-      const [x, y] = ridge(t * 0.97)
-      const e = up * RAD - s.dry * 0.15 - (s.dead ? 0.4 : 0)
-      p.leaf({ x, y: y + down * k, th: side * (90 - t * 66) * RAD, e0: e, e1: e + 0.35, len: len * size * k * (1 - 0.3 * t * t) * (0.86 + ((q * 7 + row * 3) % 5) * 0.045), wide: 1.1, cam: 40 * RAD, age: age * (0.7 + r() * 0.35) })
+      const t = ((i + 0.5 + (row % 2) * 0.35) / n) * 2 - 1
+      const [x, y] = ridge(t * [0.98, 0.98, 0.9, 0.72, 0.5][row])
+      heads.push([x + (r() - 0.5) * 3 * k, y + dy * k * (1 - t * t * 0.4) + (r() - 0.5) * 2.5 * k, z * (0.66 + r() * 0.6) * (1 - t * t * 0.25), t])
     }
+  })
+  heads.sort((a, b) => a[1] - b[1])
+  // Глибока тінь між головками: просвіти темні, а не кольору тла
+  const ts = [-0.95, -0.6, -0.3, 0, 0.3, 0.6, 0.95]
+  const mass = curve([...ts.map((t): P2 => { const [x, y] = ridge(t); return [x, y - 2 * k] }), ...ts.reverse().map((t): P2 => { const [x, y] = ridge(t * 0.8); return [x, y + 16 * k] })])
+  mass.closePath()
+  if (!s.dead) p.fill(mass, deep(p.body, 0.72))
+  const R = 16 * k * size
+  const leaves = [8, 9, 10, 11][look.density]
+  // Шарами по кілька головок: задні лягають у тінь передніх
+  heads.forEach(([x, y, z, t], i) => {
+    if (i && i % 6 === 0) p.flush()
+    p.rosette(x, y, R * z, { bare: true, n: leaves, cam: 50 * RAD, tilt: t * 0.45, old: 0.45 + r() * 0.55, low: 22 - s.dry * 10 - (s.dead ? 18 : 0) })
   })
 }
 
@@ -183,7 +193,7 @@ export function trailing(p: Plant, k: number) {
 export function leafCutting(p: Plant, size: number) {
   const x = CX - 4
   const y = SOIL - 4
-  for (let i = 0; i < 5 + size * 4; i++) {
+  for (let i = 0; i < 3 + size * 6; i++) {
     const l = 5 + i * 1.4 + size * 4
     const root = curve([[x + 2, y + 1], [x - l * 0.4, y + 2 + (i % 3)], [x - l * 0.75, y + 1.6 + (i % 4) * 1.5], [x - l, y + 3.4 + (i % 3) * 1.8]])
     p.stroke(root, 1.7, '#8c3d4b')
@@ -193,7 +203,13 @@ export function leafCutting(p: Plant, size: number) {
   const len = look.leaf === 'bead' ? 24 : look.leaf === 'narrow' ? 50 : 44
   const wide = look.leaf === 'narrow' ? 1.5 : look.leaf === 'round' ? 0.95 : 1.2
   p.leaf({ x, y, th: 0, e0: 4 * RAD, e1: 34 * RAD, len, wide, cam: 0, flat: true, age: 0.5 })
-  p.rosette(x - 1, y - 2 - size * 3, 8 + size * 13, { n: size > 0.5 ? 15 : 9, old: 0.5 })
+  // Спершу лише рожевий горбочок, далі — крихітна розетка
+  if (size < 0.3) {
+    const nub = oval(x - 1, y - 1.5, 2.2 + size * 4, 1.8 + size * 3)
+    p.fill(nub, '#e7a0a6')
+    p.stroke(nub, 0.5, '#8c3d4b')
+    p.fill(oval(x - 1.8, y - 2.4, 0.9, 0.6), 'rgba(255,255,255,.8)')
+  } else p.rosette(x - 1, y - 2 - size * 3, 5 + size * 15, { n: size < 0.6 ? 5 : 10, old: 0.3 })
 }
 
 /** Живець кущика чи звислої рослини: гілочка з голим низом */
@@ -208,7 +224,7 @@ export function branch(p: Plant, k: number) {
 /** Сіянці: багато крихіток, кожна зі своїм листям; більший size — більше листочків */
 export function seedlings(p: Plant, size: number, y0: number, wide: number) {
   const { r, s } = p
-  const count = 11
+  const count = Math.round(7 + size * 4)
   const spots = Array.from({ length: count }, (_, i): P2 => [CX + ((i + 0.5) / count * 2 - 1) * wide + (r() - 0.5) * 2, y0 + (i % 2 ? 3.6 : -3.4) + (r() - 0.5) * 1.4]).sort((a, b) => a[1] - b[1])
   for (const [x, y] of spots) {
     const z = lerp(8, 14, size) * (0.82 + r() * 0.36)
@@ -216,7 +232,7 @@ export function seedlings(p: Plant, size: number, y0: number, wide: number) {
     const stalk = curve([[x, y + 0.5], [x - s.stretch, y - h * 0.5], [x - s.stretch * 2, y - h]])
     p.stroke(stalk, 2.4, p.ink(p.body))
     p.stroke(stalk, 1.4, mix(p.body, '#f7c9b0', 0.5))
-    p.rosette(x - s.stretch * 2, y - h, z, { n: s.dead ? 5 : size < 0.35 ? 7 : 12, cam: 44 * RAD, low: 10, old: 0.2 + r() * 0.8 })
+    p.rosette(x - s.stretch * 2, y - h, z, { n: s.dead ? 4 : size < 0.35 ? 3 : size < 0.7 ? 6 : 9, cam: 44 * RAD, low: 10, old: 0.2 + r() * 0.8 })
   }
 }
 

@@ -4,11 +4,14 @@ import { alpha, castShadow, fill, oval } from './ink'
 import { at, decorPlant, moving, still } from './props'
 import { armchair, backShelves, benchDisplay, chalkStand, counter, cureCabinet, floorLamp, giftTable, ordersBoard, paperBasket, plantStand, potRack, shoppingBaskets, sideTable, sleepingCat, soilSacks, sprayer } from './shopFurniture'
 import { shopStories } from './shopDecor'
+import { shopDecor } from './shopExtras'
 import { DOOR, SHOP_H, SHOP_W, WALL, paintShopBack, shopNight } from './shopRoom'
 
 /** Крамниця. Вхід — знизу посередині (стати на 500, 672). */
-export function shopScene(o: SceneLook & { /** null — уже продано: стоїть табличка */ plants: (((c: Ctx) => void) | null)[]; keeper: (c: Ctx, time: number) => void; orders: number; /** ціна нової полиці — на ціннику */ shelf?: number }): Scene {
+export function shopScene(o: SceneLook & { /** null — уже продано: стоїть табличка */ plants: (((c: Ctx, time?: number) => void) | null)[]; keeper: (c: Ctx, time: number) => void; orders: number; /** ціна нової полиці — на ціннику */ shelf?: number; /** куплені прикраси: shop-sign, shop-garland, shop-rug, shop-terrarium, shop-armchair, shop-chandelier */ decor?: readonly string[] }): Scene {
+  const extra = shopDecor(o, o.decor)
   const props: Prop[] = [
+    ...extra.props,
     still(WALL + 1, [360, 40, 320, 130], (c) => backShelves(c, 384, 284)),
     still(WALL + 1, [262, 32, 116, 128], (c) => ordersBoard(c, 270, 50, 98, 98, o.orders)),
     still(250, [684, 6, 210, 270], (c) => {
@@ -21,7 +24,8 @@ export function shopScene(o: SceneLook & { /** null — уже продано: �
       decorPlant(c, 938, 258, 1.05, 'snake', { pot: '#e9dcc3', style: 'zig', seed: 4 })
     }),
     moving(316, [450, 160, 150, 165], (c, time) => at(c, 548, 314, () => o.keeper(c, time))),
-    still(346, [8, 90, 280, 290], (c) => plantStand(c, 26, 346, 238, o.plants)),
+    // Рослини на сходинках живі: хитаються й сяють за рідкісністю
+    moving(346, [8, 50, 280, 330], (c, time) => plantStand(c, 26, 346, 238, o.plants, time)),
     still(372, [366, 180, 330, 220], (c) => counter(c, 385, 372, 284)),
     still(366, [676, 260, 90, 120], (c) => paperBasket(c, 710, 364)),
     still(448, [700, 270, 290, 210], (c) => potRack(c, 736, 448, 232)),
@@ -30,7 +34,7 @@ export function shopScene(o: SceneLook & { /** null — уже продано: �
     still(700, [700, 550, 290, 180], (c) => benchDisplay(c, 728, 700, 240, o.shelf ? String(o.shelf) : 'нова')),
     still(668, [0, 500, 110, 185], (c) => floorLamp(c, 44, 668, o.night)),
     still(720, [30, 600, 200, 145], (c) => {
-      armchair(c, 106, 716)
+      if (!extra.armchair) armchair(c, 106, 716)
       sideTable(c, 192, 722)
     }),
     moving(721, [70, 650, 70, 50], (c, time) => sleepingCat(c, 106, 686, Math.sin(time * 1.7))),
@@ -87,6 +91,7 @@ export function shopScene(o: SceneLook & { /** null — уже продано: �
       [674, 494, 40, 18],
       [926, 572, 58, 16],
       [232, 716, 44, 12],
+      ...extra.walls,
     ],
     spots: [
       { id: 'plants', label: 'Рослини тижня', area: [22, 130, 246, 220], stand: { x: 145, y: 384, dir: 'up' } },

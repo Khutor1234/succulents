@@ -179,11 +179,12 @@ export function skinLeaf(sculpt: Sculpt, id: number, part: Part, g: ReturnType<t
   const { big, ruffle } = o
   const around = big < 14 ? 8 : ruffle ? 20 : big < 45 ? 12 : 16
   let rows = big < 14 ? 7 : big < 45 ? 11 : 15
-  if (ruffle && big > 12) rows = big < 45 ? 26 : 42
+  if (ruffle && big > 12) rows = big < 45 ? 32 : 54
   const inner = o.tube ? [0.97, 0.9, 0.78, 0.7] : []
   const { s } = g
-  const waves = 2.8 + ruffle * 0.8
-  const amp = [0, 0.11, 0.19, 0.26][ruffle]
+  // Хвилі краю — плавні складки, а не зубці
+  const waves = 2.6 + ruffle * 0.95
+  const amp = [0, 0.08, 0.13, 0.17][ruffle]
   let c = 0
   const put = (u: number, shrink: number, mark: number) => {
     const { p, n, w: w0, t: t1 } = g.ring(u)
@@ -201,8 +202,8 @@ export function skinLeaf(sculpt: Sculpt, id: number, part: Part, g: ReturnType<t
       h += body.cup * w * x * x
       if (env) {
         const f = u * waves * Math.PI * 2 + o.phase + (x > 0 ? 1.9 : 0)
-        h += part.half * amp * env * ax ** 3 * (Math.sin(f) + 0.18 * Math.sin(f * 1.7 + 1))
-        w *= 1 + env * ruffle * 0.04 * Math.sin(f + 1.4)
+        h += part.half * amp * env * ax ** 3.5 * (Math.sin(f) + 0.18 * Math.sin(f * 1.7 + 1))
+        w *= 1 + env * ruffle * 0.035 * Math.sin(f + 1.4)
       }
       VX[c] = p[0] + s[0] * w * x + n[0] * h
       VY[c] = p[1] + s[1] * w * x + n[1] * h
@@ -221,5 +222,5 @@ export function skinLeaf(sculpt: Sculpt, id: number, part: Part, g: ReturnType<t
   const m = g.ring(0.5).n
   const { d } = g
   const sign = -((d[1] * s[2] - d[2] * s[1]) * m[0] + (d[2] * s[0] - d[0] * s[2]) * m[1] + (d[0] * s[1] - d[1] * s[0]) * m[2])
-  sculpt.surface(id, rows + 1 + inner.length, around, sign > 0 ? 1 : -1)
+  sculpt.surface(id, rows + 1 + inner.length, around, sign > 0 ? 1 : -1, ruffle > 0 && big > 12)
 }

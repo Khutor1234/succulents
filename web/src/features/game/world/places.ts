@@ -5,30 +5,88 @@ import type { GameState, Plant } from '../engine/types'
 import { careAt, greenhouseScene, slotAt } from '../art/greenhouse'
 import type { Ctx } from '../art/ink'
 import { paintKeeper } from '../art/people'
+import { auraBack, auraFront } from '../art/aura'
 import { plantSprite } from '../art/plant'
+import { rarityOf, type Rarity } from '../engine/rarity'
 import type { Prop, Scene, Spot } from '../art/scene'
 import { shopScene } from '../art/shop'
 import { yardScene } from '../art/yard'
+import { libraryScene } from '../art/library'
+import { labScene } from '../art/lab'
+import { expoScene } from '../art/expo'
+import type { GreenhouseLook } from '../art/greenhouseLook'
+import { currentLook } from '../engine/decor'
+import { bedsOf, GARDEN_LEVEL } from '../engine/garden'
+import { capacityOf, waterLeft } from '../engine/water'
+
+/** Сад на подвір'ї: грядки з'являються з рівня GARDEN_LEVEL */
+export const gardenOf = (s: GameState) =>
+  levelOf(s.xp) < GARDEN_LEVEL
+    ? { beds: 0, garden: [] }
+    : { beds: bedsOf(s), garden: (s.garden ?? []).map((g) => ({ bed: g.bed, id: g.id, stage: g.stage, frost: !!g.covered, dead: !!g.dead })) }
 import { conditionOf, seedOf } from '../view'
 import type { MarkKind } from './marks'
 import type { Mark, Things } from './stage'
 
 /** Стан гри → місця, якими ходить героїня, і рослини в них */
-export type Place = 'greenhouse' | 'yard' | 'shop'
+export type Place = 'greenhouse' | 'yard' | 'shop' | 'library' | 'lab' | 'expo'
+/** З якого рівня відкриваються будівлі на подвір'ї (так само на карті, MiniMap.tsx) */
+export const OPENS: Partial<Record<Place, number>> = { library: 2, lab: 6, expo: 9 }
+const shut = (s: GameState) => (['lab', 'expo'] as const).filter((p) => levelOf(s.xp) < OPENS[p]!)
 
 /** Розмір рослини в теплиці: дно горщика — в (0, 0) */
 const PLANT = { w: 96, h: 112 }
 
+/** Де в рослини край горщика: нижче — горщик стоїть, вище — рослина хитається */
+const RIM = -PLANT.h + 5 + 96 * (PLANT.h / 140)
+
+/**
+ * Жива рослина: ледь дихає й хитається (кожна у свому ритмі), рідкісні — з аурою.
+ * Горщик стоїть на місці; хитається лише те, що над ним.
+ */
+function livePlant(c: Ctx, img: HTMLCanvasElement, time: number, seed: number, rarity: Rarity | null, scale: number) {
+  const x = (-PLANT.w / 2) * scale
+  const y = (-PLANT.h + 5) * scale
+  const w = PLANT.w * scale
+  const h = PLANT.h * scale
+  const rim = RIM * scale
+  const phase = (seed % 100) / 16
+  if (rarity) auraBack(c, rarity, time, seed, scale)
+  // Нижня частина — як є
+  c.save()
+  c.beginPath()
+  c.rect(x - 20, rim, w + 40, h)
+  c.clip()
+  c.drawImage(img, x, y, w, h)
+  c.restore()
+  // Верхня — нахил від краю горщика й легкий вдих
+  const lean = Math.sin(time * 0.9 + phase) * 0.035 + Math.sin(time * 2.3 + phase * 2) * 0.008
+  const breath = 1 + Math.sin(time * 1.4 + phase) * 0.012
+  c.save()
+  c.beginPath()
+  c.rect(x - 40, y - 40, w + 80, rim - y + 40)
+  c.clip()
+  c.translate(0, rim)
+  c.transform(1, 0, -lean, breath, 0, 0)
+  c.translate(0, -rim)
+  c.drawImage(img, x, y, w, h)
+  c.restore()
+  if (rarity) auraFront(c, rarity, time, seed, scale)
+}
+
 /** scale — у руках рослина трохи менша, щоб не закривала обличчя */
 export function plantPainter(s: GameState, p: Plant, scale = 1) {
   const o = { condition: conditionOf(s, p), seed: seedOf(p.id), pot: p.pot }
-  return (c: Ctx) => c.drawImage(plantSprite(p.breed.look, o, 220), (-PLANT.w / 2) * scale, (-PLANT.h + 5) * scale, PLANT.w * scale, PLANT.h * scale)
+  // Аура — лише в здорової дорослої чи молодої рослини: у листка й паростка її не видно
+  const rarity = p.dead || p.stage === 'leaf' || p.stage === 'seedling' ? null : rarityOf(p.breed)
+  const seed = Math.abs(o.seed)
+  return (c: Ctx, time = 0) => (p.dead ? c.drawImage(plantSprite(p.breed.look, o, 220), (-PLANT.w / 2) * scale, (-PLANT.h + 5) * scale, PLANT.w * scale, PLANT.h * scale) : livePlant(c, plantSprite(p.breed.look, o, 220), time, seed, rarity, scale))
 }
 
 /** Найважливіше, що зараз із рослиною */
 export function markOf(s: GameState, p: Plant): MarkKind | null {
   if (p.dead) return 'dead'
-  if (p.pest?.seen) return 'bug'
+  if (p.pest?.seen) return `pest:${p.pest.id}`
   if (broodReady(p)) return 'gift'
   if (podsReady(s, p)) return 'seed'
   if (thirsty(s, p)) return 'drop'
@@ -37,21 +95,28 @@ export function markOf(s: GameState, p: Plant): MarkKind | null {
 
 export function sceneOf(place: Place, s: GameState, night: boolean): Scene {
   const look = { season: seasonOf(s.day), night }
-  if (place === 'greenhouse') return greenhouseScene({ ...look, shelves: s.shelves, devices: s.devices, size: s.size }, roomOf(s))
-  if (place === 'yard') return yardScene({ ...look, level: levelOf(s.xp), size: s.size })
+  const frame = currentLook(s) as GreenhouseLook
+  if (place === 'greenhouse') return greenhouseScene({ ...look, shelves: s.shelves, devices: s.devices, size: s.size, decor: s.decor, look: frame, water: waterLeft(s) / capacityOf(s) }, roomOf(s))
+  if (place === 'yard') return yardScene({ ...look, level: levelOf(s.xp), size: s.size, decor: s.decor, look: frame, ...gardenOf(s), locked: shut(s) })
+  if (place === 'library') return libraryScene({ ...look, decor: s.decor })
+  if (place === 'lab') return labScene({ ...look, decor: s.decor })
+  if (place === 'expo') return expoScene({ ...look, decor: s.decor })
   const plants = s.lots.map((l) => {
     const p = shopPlant(l.shopId)
     if (!p || l.sold) return null
     const o = { condition: {}, seed: seedOf(p.id), pot: 'terracotta' as const }
-    return (c: Ctx) => c.drawImage(plantSprite(p.look, o, 220), -PLANT.w / 2, -PLANT.h + 5, PLANT.w, PLANT.h)
+    const rarity = rarityOf({ shopId: p.id } as never)
+    return (c: Ctx, time = 0) => livePlant(c, plantSprite(p.look, o, 220), time, Math.abs(o.seed), rarity, 1)
   })
-  return shopScene({ ...look, plants, keeper: paintKeeper, orders: s.orders.length, shelf: shelfPrice(s) })
+  return shopScene({ ...look, plants, keeper: paintKeeper, orders: s.orders.length, shelf: shelfPrice(s), decor: s.decor })
 }
 /** Від чого залежить вигляд місця: змінилось щось інше — сцену не перемальовуємо */
 export const sceneKey = (place: Place, s: GameState, night: boolean) =>
   JSON.stringify([
     place, night, seasonOf(s.day),
-    place === 'greenhouse' ? [s.shelves, s.devices, s.size] : place === 'yard' ? [levelOf(s.xp), s.size] : [s.lots.map((l) => [l.shopId, l.sold]), s.orders.length, s.shelves.length],
+    s.decor,
+    s.look,
+    place === 'greenhouse' ? [s.shelves, s.devices, s.size, Math.round((waterLeft(s) / capacityOf(s)) * 20)] : place === 'yard' ? [levelOf(s.xp), s.size, gardenOf(s)] : place === 'library' || place === 'lab' || place === 'expo' ? [] : [s.lots.map((l) => [l.shopId, l.sold]), s.orders.length, s.shelves.length],
   ])
 
 export const plantSpot = (p: Plant): Spot => {
@@ -72,10 +137,10 @@ export function thingsOf(s: GameState, hidden: ReadonlySet<string>, selected: st
     const paint = plantPainter(s, p)
     props.push({
       base: at.base + p.slot * 0.01,
-      bounds: [at.x - 50, at.y - 112, 100, 124],
-      paint: (c) => {
+      bounds: [at.x - 64, at.y - 132, 128, 146],
+      paint: (c, time) => {
         c.translate(at.x, at.y)
-        paint(c)
+        paint(c, time)
       },
     })
     spots.push(spot)
