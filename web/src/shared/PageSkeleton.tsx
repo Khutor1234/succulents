@@ -29,11 +29,12 @@ function skeletonFor(path: string, seller: boolean) {
   }
   if (path === '/game') return <GameSkeleton />
   if (path.startsWith('/blog/')) return <TextSkeleton lines={16} />
-  if (path.startsWith('/collections')) {
+  if (path.startsWith('/collections') || path === '/account/collection') {
     const list = path === '/collections'
+    // «Моя колекція» — як чужа: «Мій кабінет», шапка-профіль, рослини
     return (
       <div className="space-y-6">
-        <Bone className={list ? 'h-12 w-80 max-w-full rounded-full' : 'h-11 w-44 rounded-full'} />
+        {!list && <Bone className="h-11 w-44 rounded-full" />}
         <Bone className="h-44 w-full rounded-[32px]" />
         {list ? <CollectionsSkeleton /> : <CollectionSkeleton />}
       </div>

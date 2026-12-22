@@ -127,10 +127,15 @@ service cloud.firestore {
         return isSignedIn() && request.auth.uid == uid;
       }
       function validProfile(d) {
-        return d.keys().hasOnly(['public', 'blocked', 'name', 'about', 'updatedAt'])
+        return d.keys().hasOnly(['public', 'blocked', 'name', 'about', 'nick', 'started', 'city', 'favorite', 'updatedAt'])
           && d.public is bool && d.blocked is bool
           && d.name is string && d.name.size() <= 40 && (d.public == false || d.name.size() >= 1)
           && d.about is string && d.about.size() <= 300
+          // Профіль як в Instagram (усе за бажанням; старі колекції — без цих полів)
+          && (!('nick' in d) || (d.nick is string && d.nick.matches('^[a-z0-9._]{0,30}$')))
+          && (!('started' in d) || (d.started is string && d.started.matches('^([0-9]{4}-[0-9]{2})?$')))
+          && (!('city' in d) || (d.city is string && d.city.size() <= 40))
+          && (!('favorite' in d) || (d.favorite is string && d.favorite.size() <= 60))
           && d.updatedAt == request.time;
       }
       allow read: if isOwner() || isSeller() || (resource.data.public == true && resource.data.blocked == false);

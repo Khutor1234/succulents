@@ -7,6 +7,7 @@ import {
   LogIn,
   ShoppingBag,
   Store,
+  Users,
 } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -81,7 +82,7 @@ function Bar({ children, cols, label }: { children: ReactNode; cols: number; lab
 }
 
 const itemClass = (active: boolean) =>
-  `flex min-h-16 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors ${active ? 'text-brand-600' : 'text-sand-700'}`
+  `flex min-h-16 min-w-0 flex-col items-center justify-center gap-0.5 text-[11px] font-bold max-[359px]:text-[10px] transition-colors ${active ? 'text-brand-600' : 'text-sand-700'}`
 
 /** Пункт меню. `match` — підсвічувати на всіх адресах, що так починаються (напр. будь-яка категорія /c/…). */
 function Item({
@@ -121,17 +122,19 @@ function Item({
   )
 }
 
-/** «Каталог» — категорії й колекції людей */
-const inCatalog = (path: string) => path.startsWith('/c/') || path.startsWith('/collections')
+const inCatalog = (path: string) => path.startsWith('/c/')
+/** «Колекції» людей — окремо від каталогу магазину (прохання власниці 22.12.2026) */
+const collectionsItem = (label: string) => <Item to="/collections" icon={<Users {...ICON} />} label={label} />
 
 function BuyerNav() {
   const { t } = useTranslation()
   const count = useCart(selectCount)
   const user = useWho() !== 'guest'
   return (
-    <Bar cols={5} label={t('nav.bottom')}>
+    <Bar cols={6} label={t('nav.bottom')}>
       <Item to="/" end icon={<Home {...ICON} />} label={t('nav.home')} />
       <Item to="/c/plants" match={inCatalog} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
+      {collectionsItem(t('nav.collections'))}
       <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/cart" icon={<ShoppingBag {...ICON} />} label={t('nav.cart')} badge={count} />
       {user ? (
@@ -148,10 +151,11 @@ function SellerNav() {
   const { data: orders } = useOrders()
   const newCount = orders?.filter((o) => o.status === 'new').length ?? 0
   return (
-    <Bar cols={5} label={t('admin.menu')}>
+    <Bar cols={6} label={t('admin.menu')}>
       {/* «Магазин» — швидкий перехід із адмінки на вітрину; підсвічений на будь-якій сторінці магазину */}
-      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !inCatalog(p) && !p.startsWith('/blog')} />
+      <Item to="/" end icon={<Store {...ICON} />} label={t('nav.shop')} match={(p) => !p.startsWith('/admin') && !inCatalog(p) && !p.startsWith('/blog') && !p.startsWith('/collections')} />
       <Item to="/c/plants" match={inCatalog} icon={<LayoutGrid {...ICON} />} label={t('nav.catalog')} />
+      {collectionsItem(t('nav.collections'))}
       <Item to="/blog" icon={<BookOpen {...ICON} />} label={t('blog.title')} />
       <Item to="/admin/orders" icon={<ClipboardList {...ICON} />} label={t('admin.orders')} badge={newCount} />
       {/* Адмінка — огляд з усіма розділами; підсвічена в кожному з них (крім «Замовлень» — вони поруч) */}

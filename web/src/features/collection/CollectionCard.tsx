@@ -56,7 +56,9 @@ export function CollectionCard({ collection: c }: { collection: CollectionSummar
         <OwnerAvatar uid={c.uid} className="relative -mt-5 h-16 w-16 border-4 border-sand-50" />
         <span className="min-w-0 flex-1 pt-2.5">
           <span className="block font-display text-xl leading-tight font-extrabold break-words text-brand-700">{c.name}</span>
-          <span className="block text-sm font-bold text-sand-700">{t('collection.count', { count: c.count })}</span>
+          <span className="block text-sm font-bold break-words text-sand-700">
+            {[c.nick && `@${c.nick}`, t('collection.count', { count: c.count }), c.city].filter(Boolean).join(' · ')}
+          </span>
           {c.about && <span className="mt-1.5 line-clamp-2 text-sm break-words">{c.about}</span>}
         </span>
       </span>

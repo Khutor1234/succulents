@@ -30,8 +30,15 @@ export interface CollectionProfile {
   blocked: boolean
   name: string
   about: string
+  /** Профіль як в Instagram: нікнейм (без @), з якого місяця збирає «2021-05», місто, улюблені рослини — усе за бажанням */
+  nick: string
+  started: string
+  city: string
+  favorite: string
   updatedAt?: Timestamp
 }
+export type ProfileInput = Pick<CollectionProfile, 'public' | 'blocked' | 'name' | 'about' | 'nick' | 'started' | 'city' | 'favorite'>
+const PROFILE_DEFAULTS = { public: false, blocked: false, name: '', about: '', nick: '', started: '', city: '', favorite: '' }
 
 /** Рослина в колекції — collections/{uid}/plants/{id} */
 export interface CollectionPlant {
@@ -97,7 +104,7 @@ export function useCollection(uid: string | undefined) {
       if (mine || seller) await syncOnce(uid!, mine)
       const snap = await getDoc(profileRef(uid!)).catch(orNull)
       if (!snap || (!snap.exists() && !mine && !seller)) return null
-      const profile: CollectionProfile = { public: false, blocked: false, name: '', about: '', ...snap.data(), uid: uid! }
+      const profile: CollectionProfile = { ...PROFILE_DEFAULTS, ...snap.data(), uid: uid! }
       const plants = await getDocs(query(plantsRef(uid!), orderBy('createdAt', 'desc'), limit(MAX_PLANTS)))
       return { profile, plants: plants.docs.map((d) => ({ id: d.id, ...d.data() }) as CollectionPlant) }
     },
@@ -145,7 +152,7 @@ export function usePublicCollections() {
       const snap = await getDocs(
         query(collection(db, 'collections'), where('public', '==', true), where('blocked', '==', false), orderBy('updatedAt', 'desc'), limit(30)),
       )
-      return summaries(snap.docs.map((d) => ({ ...d.data(), uid: d.id }) as CollectionProfile), false)
+      return summaries(snap.docs.map((d) => ({ ...PROFILE_DEFAULTS, ...d.data(), uid: d.id }) as CollectionProfile), false)
     },
   })
 }
@@ -170,7 +177,7 @@ export function useAllCollections() {
         getDocs(collection(db, 'collectionReports')),
       ])
       return {
-        collections: await summaries(list.docs.map((d) => ({ ...d.data(), uid: d.id }) as CollectionProfile), true),
+        collections: await summaries(list.docs.map((d) => ({ ...PROFILE_DEFAULTS, ...d.data(), uid: d.id }) as CollectionProfile), true),
         reports: reports.docs.map((d) => ({ id: d.id, ...d.data() }) as CollectionReport),
       }
     },
@@ -222,8 +229,18 @@ export function useSaveProfile(uid: string) {
   const refresh = useRefresh()
   return useMutation({
     mutationKey: ['collection_profile'],
-    mutationFn: (p: Pick<CollectionProfile, 'public' | 'blocked' | 'name' | 'about'>) =>
-      setDoc(profileRef(uid), { public: p.public, blocked: p.blocked, name: p.name, about: p.about, updatedAt: serverTimestamp() }),
+    mutationFn: (p: ProfileInput) =>
+      setDoc(profileRef(uid), {
+        public: p.public,
+        blocked: p.blocked,
+        name: p.name,
+        about: p.about,
+        nick: p.nick,
+        started: p.started,
+        city: p.city,
+        favorite: p.favorite,
+        updatedAt: serverTimestamp(),
+      }),
     onSuccess: refresh,
   })
 }
