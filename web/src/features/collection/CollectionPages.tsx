@@ -1,22 +1,22 @@
 import { useQuery } from '@tanstack/react-query'
 import { doc, getDoc } from 'firebase/firestore'
 import { ArrowLeft, Eye, EyeOff, Flag, Lock, ShoppingBag, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useLocation, useParams } from 'react-router'
 import { db } from '../../firebase/config'
 import type { Product } from '../../lib/types'
-import { Aloe, BarrelCactus, Cactus, DesertScene, SunMoon } from '../../shared/desert'
+import { DesertScene } from '../../shared/desert'
 import { ICON } from '../../shared/icon'
 import { Bone, CollectionSkeleton, CollectionsSkeleton } from '../../shared/Skeleton'
 import { Button } from '../../shared/ui'
 import { useAuth, useIsSeller, useWho } from '../auth/authStore'
 import { buyerStock } from '../catalog/api'
-import { CategoryPills } from '../catalog/pages'
 import { REPORT_REASONS, useBlockCollection, useCollection, useDeletePlant, usePublicCollections, useReport, type CollectionPlant } from './api'
-import { CollectionCard, OwnerAvatar } from './CollectionCard'
+import { CollectionCard } from './CollectionCard'
 import { Dialog } from './Dialog'
 import { PlantGrid, PlantPhoto } from './PlantGrid'
+import { DunePanel, ProfileHeader } from './Profile'
 import { TraitsList } from './TraitsEditor'
 
 /** Обкладинка колекції — чотири найновіші рослини */
@@ -37,23 +37,7 @@ const Empty = ({ text }: { text: string }) => (
   </div>
 )
 
-/** Пісочна картка з дюною вгорі сторінки; праворуч на ширшому екрані — кактуси й сонце */
-const DunePanel = ({ children }: { children: ReactNode }) => (
-  <section className="relative overflow-hidden rounded-[32px] bg-sand-200 px-5 pt-6 pb-10 sm:px-8 md:pr-72">
-    <div className="absolute inset-y-0 right-0 hidden w-72 md:block" aria-hidden>
-      <SunMoon className="absolute right-12 bottom-14 h-16 dark:bottom-24 dark:h-10" />
-      <Cactus className="absolute right-36 bottom-1 h-24" />
-      <BarrelCactus className="absolute right-20 bottom-1 h-12" />
-      <Aloe className="absolute right-52 bottom-1.5 h-9" />
-    </div>
-    <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden className="absolute inset-x-0 -bottom-px h-6 w-full fill-sand-300">
-      <path d="M0 12C30 2 70 4 100 11s70 8 100-3V20H0Z" />
-    </svg>
-    <div className="relative">{children}</div>
-  </section>
-)
-
-/** /collections — вкладка каталогу «Колекції людей»: відкриті колекції покупців */
+/** /collections — «Колекції людей» (окремий пункт меню поруч із каталогом): відкриті колекції покупців */
 export function CollectionsPage() {
   const { t } = useTranslation()
   const who = useWho()
@@ -61,7 +45,6 @@ export function CollectionsPage() {
   return (
     <div className="space-y-6">
       <h1 className="sr-only">{t('collection.all')}</h1>
-      <CategoryPills people />
       <DunePanel>
         <p className="font-display text-2xl leading-tight font-extrabold text-brand-700 sm:text-3xl">{t('collection.allTitle')}</p>
         <p className="mt-1.5 text-sand-700">{t('collection.allHint')}</p>
@@ -123,17 +106,13 @@ export function CollectionPage() {
       {data === null && <Empty text={t('collection.notVisible')} />}
       {profile && (
         <div className="space-y-6">
-          <DunePanel>
-            <div className="flex items-center gap-4">
-              <OwnerAvatar uid={profile.uid} className="h-20 w-20 border-4 border-sand-50 sm:h-24 sm:w-24" />
-              <div className="min-w-0 flex-1">
-                <h1 className="font-display text-2xl leading-tight font-extrabold break-words text-brand-700 sm:text-4xl">{profile.name || customer || t('collection.noName')}</h1>
-                <p className="mt-1 font-bold text-sand-700">{t('collection.count', { count: data.plants.length })}</p>
-              </div>
-            </div>
-            {profile.about && <p className="mt-4 max-w-2xl break-words whitespace-pre-line">{profile.about}</p>}
-            {seller && (
-              <div className="mt-4 flex flex-wrap items-center gap-3">
+          <ProfileHeader
+            profile={profile}
+            plants={data.plants}
+            name={profile.name || customer || t('collection.noName')}
+            actions={
+              seller && (
+              <>
                 {!profile.public && (
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-sand-50 px-3 py-1 text-sm font-bold">
                     <Lock size={15} strokeWidth={2.25} aria-hidden />
@@ -147,9 +126,10 @@ export function CollectionPage() {
                   </Button>
                 )}
                 {block.isError && <span className="text-sm font-bold text-red-700">{t('admin.saveError')}</span>}
-              </div>
-            )}
-          </DunePanel>
+              </>
+              )
+            }
+          />
           {data.plants.length ? <PlantGrid plants={data.plants} onOpen={setOpen} /> : <p className="text-sand-700">{t('collection.emptyOther')}</p>}
           {me && me !== uid && !seller && (
             <button type="button" onClick={() => setReporting(true)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-bold text-sand-700 hover:underline">

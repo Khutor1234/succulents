@@ -23,7 +23,7 @@ import { Logo } from './Logo'
 import { Stars } from './Stars'
 import { usePop } from '../shared/usePop'
 import { useTheme } from './theme'
-import { BookOpen, Construction, Gamepad2, LayoutGrid, LogIn, LogOut, Moon, Search, ShieldCheck, ShoppingBag, Sun } from 'lucide-react'
+import { BookOpen, Construction, Gamepad2, LayoutGrid, Users, LogIn, LogOut, Moon, Search, ShieldCheck, ShoppingBag, Sun } from 'lucide-react'
 
 /** Плашка «у розробці» над шапкою, зараз вимкнена. Повернути — VITE_UNDER_CONSTRUCTION=true у web/.env.production і опублікувати. */
 const UNDER_CONSTRUCTION = import.meta.env.VITE_UNDER_CONSTRUCTION === 'true'
@@ -146,6 +146,11 @@ export function Layout() {
             <LayoutGrid {...ICON} />
             <span>{t('nav.catalog')}</span>
           </Link>
+          {/* «Колекції» людей — окремо від каталогу магазину, поруч із ним (прохання власниці 22.12.2026) */}
+          <Link to="/collections" className={NAV_BTN + ' -ml-1 hidden bg-brand-100 text-sm font-bold text-brand-700 hover:brightness-95 md:inline-flex md:-ml-2 lg:-ml-5'}>
+            <Users {...ICON} />
+            <span>{t('nav.collections')}</span>
+          </Link>
           {/* Гра «Теплиця» — вгорі, і на телефоні; поки лише продавцю (прохання власниці 20.12.2026); на найвужчому екрані — лише значок */}
           {who === 'seller' && <Link to="/game" aria-label={t('game.title')} title={t('game.title')} className={NAV_BTN + ' ml-auto inline-flex bg-brand-100 text-sm font-bold text-brand-700 hover:brightness-95 md:-ml-2 lg:-ml-5'}>
             <Gamepad2 {...ICON} />
@@ -159,7 +164,8 @@ export function Layout() {
             <ThemeToggle />
             <Link to="/blog" aria-label={t('blog.title')} title={t('blog.title')} className={NAV_BTN + ' hidden hover:bg-sand-200 md:inline-flex'}>
               <BookOpen {...ICON} />
-              <span>{t('blog.title')}</span>
+              {/* Підпис — лише на широкому екрані, щоб шапка з «Колекціями» вміщалась в один рядок */}
+              <span className="hidden xl:inline">{t('blog.title')}</span>
             </Link>
             {who === 'seller' && (
               // Продавцю кошик і кабінет у шапці не потрібні — на їхньому місці адмінка, і на телефоні теж
